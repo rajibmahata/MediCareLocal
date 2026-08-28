@@ -739,6 +739,34 @@ class OfflineDatabaseEngine {
     return slot;
   }
 
+  public async createCustomSlot(params: {
+    doctorId: string;
+    clinicId: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    price?: number;
+  }): Promise<Slot> {
+    return this.createSingleDoctorSlot(
+      params.doctorId,
+      params.clinicId,
+      params.date,
+      params.startTime,
+      params.endTime,
+      params.price || 500
+    );
+  }
+
+  public async bulkCancelSlotsByDate(
+    doctorId: string,
+    clinicId: string,
+    date: string,
+    reason: string,
+    alternateDate?: string
+  ): Promise<{ success: boolean; affectedSlotsCount: number; affectedBookingsCount: number }> {
+    return this.bulkCancelDoctorDay(doctorId, date, reason, alternateDate);
+  }
+
   // --- SLOT & CONCURRENCY-SAFE HOLD OPERATIONS ---
   public async getSlotsByDoctor(doctorId: string, clinicId?: string, date?: string): Promise<Slot[]> {
     await this.init();
