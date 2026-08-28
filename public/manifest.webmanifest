@@ -1,0 +1,50 @@
+{
+  "name": "CareLocal: Local Doctor & Clinic Discovery",
+  "short_name": "CareLocal",
+  "description": "Hyperlocal verified clinic discovery, atomic slot booking, live OPD queue tracking, and offline sync for India.",
+  "start_url": "/",
+  "id": "/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#0d9488",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Find Doctors Near Me",
+      "short_name": "Nearby Doctors",
+      "description": "Search local verified clinics in your PIN code",
+      "url": "/?action=search",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "My OPD Tokens & Queue",
+      "short_name": "My Queue",
+      "description": "View appointment serial token and live queue",
+      "url": "/?action=queue",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Privacy & Consent Center",
+      "short_name": "DPDP Privacy",
+      "description": "Manage consent, data export and erasure",
+      "url": "/?action=privacy",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "categories": ["medical", "health", "lifestyle", "productivity"],
+  "screenshots": []
+}
