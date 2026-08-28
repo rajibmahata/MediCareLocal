@@ -1,31 +1,31 @@
 <!doctype html>
-<html lang="en">
+<html class="light" lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>CareLocal - Clinic & Doctor Marketplace PWA</title>
+    <title>MediCareLocal - Verified Clinic &amp; Doctor Marketplace PWA</title>
     <meta name="description" content="Hyperlocal offline-first progressive web app for discovering verified independent clinics, doctors, atomic slot booking with live queue tracking, and DPDP privacy rights." />
     
     <!-- PWA Settings -->
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#0d9488" />
+    <meta name="theme-color" content="#003d9b" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="CareLocal" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="MediCareLocal" />
     
     <!-- Open Graph -->
-    <meta property="og:title" content="CareLocal - Clinic & Doctor Marketplace PWA" />
+    <meta property="og:title" content="MediCareLocal - Verified Clinic &amp; Doctor Marketplace PWA" />
     <meta property="og:description" content="Hyperlocal offline-first progressive web app for discovering verified independent clinics, doctors, atomic slot booking with live queue tracking, and DPDP privacy rights." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
 
-    <!-- Google Fonts for crisp native typography -->
+    <!-- Google Fonts for Inter typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   </head>
-  <body class="bg-slate-900 text-slate-100 antialiased selection:bg-teal-500 selection:text-white select-none overflow-x-hidden font-sans">
+  <body class="bg-[#f8f9ff] text-[#0b1c30] antialiased selection:bg-[#c4d2ff] selection:text-[#003d9b] select-none overflow-x-hidden font-sans">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script>
@@ -34,10 +34,10 @@
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js')
             .then((registration) => {
-              console.log('CareLocal SW registered: ', registration.scope);
+              console.log('MedLink SW registered: ', registration.scope);
             })
             .catch((registrationError) => {
-              console.log('CareLocal SW registration failed: ', registrationError);
+              console.log('MedLink SW registration failed: ', registrationError);
             });
         });
       }

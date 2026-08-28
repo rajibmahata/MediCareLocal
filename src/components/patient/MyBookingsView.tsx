@@ -89,29 +89,29 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
       <div className="flex items-center justify-between">
         <button
           onClick={() => { onBack(); nativeFeedback.tap(); }}
-          className="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl text-xs flex items-center space-x-1 transition-colors"
+          className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-3 py-2 rounded-2xl text-xs font-bold flex items-center space-x-1.5 transition-all shadow-xs"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 text-teal-600" />
           <span>Back to Search</span>
         </button>
 
-        <span className="text-xs font-bold text-teal-300">
+        <span className="text-xs font-extrabold text-teal-800 bg-teal-50 px-3 py-1.5 rounded-full border border-teal-200">
           My OPD Passes ({bookings.length})
         </span>
       </div>
 
       {/* Bookings List */}
-      <div className="space-y-3">
+      <div className="space-y-3.5">
         {bookings.length === 0 ? (
-          <div className="bg-slate-950 p-8 rounded-2xl border border-slate-800 text-center space-y-2">
-            <Ticket className="w-10 h-10 text-slate-600 mx-auto" />
-            <h4 className="text-sm font-bold text-slate-300">No Appointments Booked Yet</h4>
-            <p className="text-xs text-slate-500">
-              Select a doctor and book an instant OPD token with zero waiting fees.
+          <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center space-y-3 shadow-xs">
+            <Ticket className="w-12 h-12 text-slate-300 mx-auto" />
+            <h4 className="text-sm font-bold text-slate-800">No Appointments Booked Yet</h4>
+            <p className="text-xs text-slate-500 max-w-xs mx-auto font-medium">
+              Select a doctor and book an instant OPD token with zero advance waiting fees.
             </p>
             <button
               onClick={onBack}
-              className="bg-teal-600 text-white text-xs font-bold px-4 py-2 rounded-xl mt-2 shadow-lg shadow-teal-950"
+              className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-2xl shadow-xs active:scale-95 transition-all"
             >
               Find Doctors
             </button>
@@ -130,30 +130,30 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
             return (
               <div
                 key={booking.id}
-                className="bg-slate-950 rounded-2xl border border-slate-800 p-4 space-y-3 shadow-xl relative overflow-hidden"
+                className="bg-white rounded-3xl border border-slate-200/90 p-5 space-y-3.5 shadow-xs relative overflow-hidden"
               >
                 {/* Header with Serial and Status */}
-                <div className="flex items-start justify-between border-b border-slate-800/80 pb-2.5">
+                <div className="flex items-start justify-between border-b border-slate-100 pb-3">
                   <div>
-                    <span className="text-[10px] font-mono text-slate-400">SERIAL NUMBER</span>
-                    <h3 className="text-base font-extrabold text-teal-300 font-mono">{booking.serialNumber}</h3>
+                    <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">SERIAL NUMBER</span>
+                    <h3 className="text-base font-extrabold text-teal-800 font-mono">{booking.serialNumber}</h3>
                   </div>
 
                   <div className="text-right">
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase ${
+                      className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${
                         isWaiting
-                          ? 'bg-amber-950/90 text-amber-300 border-amber-700'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
                           : isInProgress
-                          ? 'bg-emerald-950/90 text-emerald-300 border-emerald-700 animate-pulse'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300 animate-pulse'
                           : isDone
-                          ? 'bg-slate-900 text-slate-300 border-slate-700'
-                          : 'bg-rose-950/80 text-rose-300 border-rose-800'
+                          ? 'bg-slate-100 text-slate-700 border-slate-200'
+                          : 'bg-rose-50 text-rose-800 border-rose-200'
                       }`}
                     >
                       {booking.status.replace('_', ' ')}
                     </span>
-                    <p className="text-xs font-mono font-bold text-slate-300 mt-1">
+                    <p className="text-xs font-mono font-extrabold text-slate-700 mt-1">
                       Token #{booking.queueToken}
                     </p>
                   </div>
@@ -161,40 +161,42 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
 
                 {/* Live OPD Queue Position Tracker (If waiting) */}
                 {isWaiting && (
-                  <div className="bg-gradient-to-r from-amber-950/70 to-slate-900 border border-amber-700/60 p-3 rounded-xl space-y-1.5 shadow-inner">
-                    <div className="flex items-center justify-between text-xs text-amber-200">
-                      <span className="font-bold flex items-center space-x-1">
-                        <Activity className="w-3.5 h-3.5 text-amber-400 animate-spin" />
+                  <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-3.5 rounded-2xl space-y-1.5 shadow-xs">
+                    <div className="flex items-center justify-between text-xs text-amber-900">
+                      <span className="font-extrabold flex items-center space-x-1.5">
+                        <Activity className="w-4 h-4 text-amber-600 animate-spin" />
                         <span>Live OPD Queue Status</span>
                       </span>
-                      <span className="font-mono text-slate-300 text-[11px]">Doctor seeing Token #{currentServingToken}</span>
+                      <span className="font-mono text-slate-600 text-[11px] font-bold">Doctor seeing Token #{currentServingToken}</span>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-amber-900/60">
-                      <span className="text-slate-300 font-medium">Patients ahead of you:</span>
-                      <span className="font-bold text-amber-300 text-sm">{patientsAhead} Patient{patientsAhead === 1 ? '' : 's'}</span>
+                    <div className="flex items-center justify-between text-xs pt-1.5 border-t border-amber-200/60">
+                      <span className="text-slate-600 font-semibold">Patients ahead of you:</span>
+                      <span className="font-extrabold text-amber-700 text-sm bg-white px-2 py-0.5 rounded-xl border border-amber-200 shadow-xs">
+                        {patientsAhead} Patient{patientsAhead === 1 ? '' : 's'}
+                      </span>
                     </div>
                   </div>
                 )}
 
                 {/* Appointment details */}
-                <div className="grid grid-cols-2 gap-2 text-xs text-slate-300 bg-slate-900/60 p-2.5 rounded-xl">
+                <div className="grid grid-cols-2 gap-2.5 text-xs text-slate-700 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
                   <div>
-                    <span className="text-[10px] text-slate-400">Doctor</span>
-                    <p className="font-bold text-slate-100 truncate">{booking.doctorName}</p>
-                    <p className="text-[10px] text-slate-400 truncate">{booking.doctorSpecialization}</p>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Doctor</span>
+                    <p className="font-extrabold text-slate-900 truncate">{booking.doctorName}</p>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">{booking.doctorSpecialization}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-400">Clinic</span>
-                    <p className="font-bold text-slate-100 truncate">{booking.clinicName}</p>
-                    <p className="text-[10px] text-slate-400 truncate">{booking.slotTime}, {booking.slotDate}</p>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Clinic</span>
+                    <p className="font-extrabold text-slate-900 truncate">{booking.clinicName}</p>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">{booking.slotTime}, {booking.slotDate}</p>
                   </div>
                 </div>
 
                 {/* Actions (Cancel or Review) */}
-                <div className="flex items-center justify-between pt-1 border-t border-slate-900 text-xs">
+                <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">
                   {booking.isOfflineCreated && (
-                    <span className="text-[10px] text-amber-400 font-mono">
+                    <span className="text-[10px] text-amber-700 font-mono font-bold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
                       Offline Token (Synced)
                     </span>
                   )}
@@ -207,9 +209,9 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                           setSelectedBookingForReview(booking);
                           nativeFeedback.tap();
                         }}
-                        className="bg-teal-600/20 hover:bg-teal-600/30 border border-teal-500/40 text-teal-300 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1"
+                        className="bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 px-3.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center space-x-1.5 transition-all shadow-xs"
                       >
-                        <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                        <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
                         <span>Leave Review</span>
                       </button>
                     )}
@@ -218,7 +220,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                     {(isWaiting || booking.status === 'booked') && (
                       <button
                         onClick={() => handleCancelBooking(booking)}
-                        className="text-rose-400 hover:text-rose-300 font-semibold px-2 py-1 text-xs"
+                        className="text-rose-600 hover:text-rose-700 font-bold px-2 py-1 text-xs"
                       >
                         Cancel Token
                       </button>
@@ -233,22 +235,22 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
 
       {/* Verified Review Modal */}
       {selectedBookingForReview && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-5 text-slate-100 shadow-2xl relative">
-            <h3 className="text-sm font-extrabold text-white mb-1">Post Verified Review</h3>
-            <p className="text-xs text-slate-400 mb-3">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-md p-6 text-slate-800 shadow-2xl relative">
+            <h3 className="text-base font-extrabold text-slate-900 mb-0.5">Post Verified Review</h3>
+            <p className="text-xs text-slate-500 mb-4 font-medium">
               Review for {selectedBookingForReview.doctorName} at {selectedBookingForReview.clinicName}
             </p>
 
             {reviewSuccessMsg ? (
-              <div className="bg-emerald-950 border border-emerald-700 p-3 rounded-xl text-xs text-emerald-200 flex items-center space-x-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl text-xs text-emerald-800 flex items-center space-x-2 font-bold">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>{reviewSuccessMsg}</span>
               </div>
             ) : (
-              <form onSubmit={handleSubmitReview} className="space-y-3 text-xs">
+              <form onSubmit={handleSubmitReview} className="space-y-3.5 text-xs">
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Star Rating</label>
+                  <label className="block text-slate-700 font-bold mb-1.5">Star Rating</label>
                   <div className="flex items-center space-x-2">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
@@ -258,20 +260,20 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                         className="p-1"
                       >
                         <Star
-                          className={`w-6 h-6 transition-transform hover:scale-110 ${
+                          className={`w-7 h-7 transition-transform hover:scale-110 ${
                             star <= rating
                               ? 'text-amber-400 fill-amber-400'
-                              : 'text-slate-700'
+                              : 'text-slate-300'
                           }`}
                         />
                       </button>
                     ))}
-                    <span className="text-amber-300 font-bold ml-2">{rating} / 5 Stars</span>
+                    <span className="text-amber-700 font-extrabold ml-2">{rating} / 5 Stars</span>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">
+                  <label className="block text-slate-700 font-bold mb-1.5">
                     Your Experience &amp; Feedback
                   </label>
                   <textarea
@@ -280,22 +282,22 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                     value={reviewText}
                     onChange={(e) => setReviewText(e.target.value)}
                     placeholder="Describe the doctor's consultation, clinic cleanliness, and waiting time..."
-                    className="w-full bg-slate-950 border border-slate-700 focus:border-teal-500 rounded-xl p-2.5 text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                    className="w-full bg-slate-50 border border-slate-200 focus:border-teal-500 focus:bg-white rounded-2xl p-3 text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all shadow-xs"
                   />
                 </div>
 
-                <div className="flex items-center space-x-2 pt-2">
+                <div className="flex items-center space-x-2.5 pt-2">
                   <button
                     type="button"
                     onClick={() => setSelectedBookingForReview(null)}
-                    className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-2 rounded-xl"
+                    className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-2xl transition-all"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingReview}
-                    className="flex-1 bg-teal-600 hover:bg-teal-500 text-white font-bold py-2 rounded-xl flex items-center justify-center space-x-1"
+                    className="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-2xl flex items-center justify-center space-x-1.5 shadow-sm shadow-teal-600/20 active:scale-95 transition-all"
                   >
                     {isSubmittingReview && <RotateCw className="w-3.5 h-3.5 animate-spin" />}
                     <span>Submit Review</span>

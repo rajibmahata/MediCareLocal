@@ -11,9 +11,9 @@ export type ClinicStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
 
 export type DoctorVerificationStatus = 'unverified' | 'documents_submitted' | 'verified';
 
-export type SlotStatus = 'open' | 'held' | 'booked' | 'cancelled';
+export type SlotStatus = 'open' | 'held' | 'booked' | 'cancelled' | 'rescheduled';
 
-export type BookingStatus = 'booked' | 'waiting' | 'in_progress' | 'done' | 'cancelled' | 'no_show';
+export type BookingStatus = 'booked' | 'waiting' | 'in_progress' | 'done' | 'cancelled' | 'no_show' | 'rescheduled';
 
 export type DataRequestType = 'export' | 'erase';
 
@@ -59,6 +59,17 @@ export interface DoctorCategory {
   specialtyTag: string;
 }
 
+export interface DoctorSocialLinks {
+  website?: string;
+  linkedin?: string;
+  twitter?: string;
+  instagram?: string;
+  youtube?: string;
+  researchGate?: string;
+  practoOrHprUrl?: string;
+  other?: string;
+}
+
 export interface Doctor {
   id: string;
   name: string;
@@ -80,6 +91,11 @@ export interface Doctor {
   avatarUrl?: string;
   verificationDocName?: string;
   hiddenReviewCount: number; // Cap of 10 reviews
+  socialLinks?: DoctorSocialLinks;
+  awards?: string[];
+  education?: string[];
+  specialistInterests?: string[];
+  opdScheduleInfo?: string;
 }
 
 export interface Slot {
@@ -93,6 +109,11 @@ export interface Slot {
   holdExpiresAt: number | null; // TTL for atomic holds
   holdToken: string | null;
   price: number;
+  rescheduledToDate?: string;
+  rescheduledToTime?: string;
+  cancellationReason?: string;
+  alternateDateNote?: string;
+  updatedAt?: number;
 }
 
 export interface Booking {

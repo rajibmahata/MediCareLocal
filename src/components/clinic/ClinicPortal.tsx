@@ -13,12 +13,16 @@ import {
   MapPin, 
   Phone,
   RotateCw,
-  UserCheck
+  UserCheck,
+  UserPlus,
+  ArrowLeft
 } from 'lucide-react';
 import { Clinic, Doctor, Booking, LanguageCode } from '../../types';
 import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
+import { ClinicRegistrationModal } from './ClinicRegistrationModal';
+import { AddDoctorModal } from './AddDoctorModal';
 
 interface ClinicPortalProps {
   currentLanguage: LanguageCode;
@@ -32,8 +36,12 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ currentLanguage }) =
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
 
-  // Walk-in quick token modal
-  const [showWalkinModal, setShowWalkinModal] = useState<boolean>(false);
+  // In-flow subview management (No popup modals)
+  const [activeSubView, setActiveSubView] = useState<'queue' | 'add_doctor' | 'register_clinic'>('queue');
+  const [isWalkinExpanded, setIsWalkinExpanded] = useState<boolean>(false);
+  const [queueNotice, setQueueNotice] = useState<string | null>(null);
+
+  // Walk-in form
   const [walkinName, setWalkinName] = useState<string>('');
   const [walkinPhone, setWalkinPhone] = useState<string>('');
   const [walkinDocId, setWalkinDocId] = useState<string>('');
@@ -82,7 +90,8 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ currentLanguage }) =
     const waitingList = bookings.filter((b) => b.status === 'waiting');
     if (waitingList.length === 0) {
       nativeFeedback.warning();
-      alert('No patients currently in waiting queue.');
+      setQueueNotice('No patients currently waiting in queue.');
+      setTimeout(() => setQueueNotice(null), 3000);
       return;
     }
 
@@ -105,88 +114,202 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ currentLanguage }) =
 
     await dbService.confirmBooking({
       slotId: targetSlotId,
+      holdToken: `walkin-token-${Date.now()}`,
       patientName: walkinName.trim(),
       patientPhone: walkinPhone.trim(),
       patientEmail: 'walkin@carelocal.in',
-      notes: 'Walk-in desk registration',
-      isOffline: !navigator.onLine,
+      notes: 'Walk-in front desk registration',
     });
 
     setIsSubmittingWalkin(false);
-    setShowWalkinModal(false);
+    setIsWalkinExpanded(false);
     setWalkinName('');
     setWalkinPhone('');
     nativeFeedback.success();
     loadClinicData(selectedClinicId);
   };
 
+  if (activeSubView === 'add_doctor' && clinic) {
+    return (
+      <AddDoctorModal
+        clinicId={clinic.id}
+        clinicName={clinic.name}
+        onClose={() => setActiveSubView('queue')}
+        onSuccess={() => {
+          setActiveSubView('queue');
+          loadClinicData(clinic.id);
+        }}
+      />
+    );
+  }
+
+  if (activeSubView === 'register_clinic') {
+    return (
+      <ClinicRegistrationModal
+        onClose={() => setActiveSubView('queue')}
+        onSuccess={() => {
+          setActiveSubView('queue');
+          loadAllClinics();
+        }}
+      />
+    );
+  }
+
   const inProgressBooking = bookings.find((b) => b.status === 'in_progress');
   const waitingBookings = bookings.filter((b) => b.status === 'waiting');
   const completedBookings = bookings.filter((b) => b.status === 'done' || b.status === 'no_show');
 
   return (
-    <div className="space-y-4">
-      {/* Clinic Selector Dropdown (Simulates Clinic Front Desk Login) */}
-      <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800 flex items-center justify-between">
-        <div className="flex items-center space-x-2">
-          <Building2 className="w-4 h-4 text-teal-400" />
-          <span className="text-xs font-bold text-slate-300">Front Desk:</span>
+    <div className="space-y-4 max-w-4xl mx-auto pb-12 animate-in fade-in-50 duration-200">
+      {/* Clinic Selector & Quick Action Bar */}
+      <div className="bg-white border border-[#c3c6d6]/60 rounded-2xl p-3.5 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center space-x-2">
+            <Building2 className="w-4 h-4 text-[#003d9b]" />
+            <span className="text-xs font-bold text-slate-700">Front Desk:</span>
+            <select
+              value={selectedClinicId}
+              onChange={(e) => { setSelectedClinicId(e.target.value); nativeFeedback.tap(); }}
+              className="bg-slate-50 border border-slate-200 text-[#003d9b] text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:border-[#003d9b]"
+            >
+              {clinics.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.pinCode})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Inline Navigation Buttons */}
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={() => { setActiveSubView('add_doctor'); nativeFeedback.tap(); }}
+              className="bg-[#eff4ff] hover:bg-[#dce9ff] border border-[#d3e4fe] text-[#003d9b] text-xs font-bold py-1.5 px-3 rounded-xl flex items-center space-x-1.5 transition-colors cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Add Doctor</span>
+            </button>
+            <button
+              onClick={() => { setActiveSubView('register_clinic'); nativeFeedback.tap(); }}
+              className="bg-[#eff4ff] hover:bg-[#dce9ff] border border-[#d3e4fe] text-[#003d9b] text-xs font-bold py-1.5 px-3 rounded-xl flex items-center space-x-1.5 transition-colors cursor-pointer"
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              <span>Register Clinic</span>
+            </button>
+          </div>
         </div>
-        <select
-          value={selectedClinicId}
-          onChange={(e) => { setSelectedClinicId(e.target.value); nativeFeedback.tap(); }}
-          className="bg-slate-900 border border-slate-700 text-teal-300 text-xs font-semibold rounded-lg px-2.5 py-1 focus:outline-none"
-        >
-          {clinics.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name} ({c.pinCode})
-            </option>
-          ))}
-        </select>
       </div>
 
+      {queueNotice && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-2.5 rounded-2xl text-xs flex items-center space-x-2 animate-in fade-in-50">
+          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>{queueNotice}</span>
+        </div>
+      )}
+
       {clinic && (
-        <div className="bg-slate-950 rounded-2xl border border-slate-800 p-4 shadow-xl space-y-3">
-          <div className="flex items-start justify-between">
+        <div className="bg-white rounded-3xl border border-[#c3c6d6]/60 p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-extrabold text-white flex items-center space-x-1.5">
+              <h2 className="text-base sm:text-lg font-extrabold text-[#0b1c30] flex items-center space-x-1.5">
                 <span>{clinic.name}</span>
-                <ShieldCheck className="w-4 h-4 text-teal-400" />
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
               </h2>
-              <p className="text-xs text-slate-400 flex items-center space-x-1 mt-0.5">
-                <MapPin className="w-3 h-3 text-slate-500" />
+              <p className="text-xs text-slate-500 flex items-center space-x-1 mt-0.5">
+                <MapPin className="w-3.5 h-3.5 text-slate-400" />
                 <span>{clinic.address}, PIN {clinic.pinCode}</span>
               </p>
             </div>
 
             <button
-              onClick={() => { setShowWalkinModal(true); nativeFeedback.tap(); }}
-              className="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-3 py-1.5 rounded-xl flex items-center space-x-1 shadow-lg shadow-teal-950 shrink-0"
+              onClick={() => { setIsWalkinExpanded(!isWalkinExpanded); nativeFeedback.tap(); }}
+              className="bg-[#003d9b] hover:bg-[#002d73] text-white font-bold text-xs px-3.5 py-2 rounded-xl flex items-center space-x-1.5 shadow-md shadow-[#003d9b]/20 shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Walk-in Token</span>
+              <span>{isWalkinExpanded ? 'Close Form' : 'Issue Walk-in Pass'}</span>
             </button>
           </div>
 
+          {/* Inline Walk-in Issuance Panel */}
+          {isWalkinExpanded && (
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 animate-in slide-in-from-top-2 duration-200">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                <span className="text-xs font-bold text-[#0b1c30] flex items-center space-x-1.5">
+                  <Ticket className="w-4 h-4 text-[#003d9b]" />
+                  <span>Issue Walk-in OPD Serial Token</span>
+                </span>
+                <span className="text-[10px] text-slate-500">Instant offline pass</span>
+              </div>
+
+              <form onSubmit={handleCreateWalkin} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                <input
+                  type="text"
+                  required
+                  value={walkinName}
+                  onChange={(e) => setWalkinName(e.target.value)}
+                  placeholder="Patient Name"
+                  className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-[#003d9b]"
+                />
+                <input
+                  type="tel"
+                  required
+                  maxLength={10}
+                  value={walkinPhone}
+                  onChange={(e) => setWalkinPhone(e.target.value)}
+                  placeholder="Mobile Number"
+                  className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-[#003d9b]"
+                />
+                <select
+                  value={walkinDocId}
+                  onChange={(e) => setWalkinDocId(e.target.value)}
+                  className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-[#003d9b]"
+                >
+                  {doctors.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.specialization.split('•')[0]})
+                    </option>
+                  ))}
+                </select>
+                <div className="sm:col-span-3 flex justify-end space-x-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsWalkinExpanded(false)}
+                    className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingWalkin}
+                    className="bg-[#003d9b] hover:bg-[#002d73] text-white font-bold px-4 py-1.5 rounded-xl text-xs flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                  >
+                    {isSubmittingWalkin ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Ticket className="w-3.5 h-3.5" />}
+                    <span>Generate Pass</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
           {/* OPD Live Control Banner */}
-          <div className="bg-gradient-to-r from-teal-950 to-slate-900 border border-teal-700/60 p-3.5 rounded-xl flex items-center justify-between shadow-inner">
+          <div className="bg-[#eff4ff] border border-[#d3e4fe] p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <span className="text-[10px] text-teal-300 font-mono uppercase tracking-wider">CURRENTLY IN CONSULTATION</span>
+              <span className="text-[10px] text-[#003d9b] font-mono uppercase tracking-wider font-extrabold">CURRENTLY IN CONSULTATION</span>
               {inProgressBooking ? (
                 <div>
-                  <h3 className="text-sm font-extrabold text-white">
+                  <h3 className="text-sm font-extrabold text-[#0b1c30]">
                     Token #{inProgressBooking.queueToken} - {inProgressBooking.patientName}
                   </h3>
-                  <p className="text-[11px] text-teal-200">{inProgressBooking.doctorName}</p>
+                  <p className="text-xs text-slate-600">{inProgressBooking.doctorName}</p>
                 </div>
               ) : (
-                <p className="text-xs text-slate-400 italic">Doctor chamber is currently idle.</p>
+                <p className="text-xs text-slate-500 italic mt-0.5">Doctor chamber is currently ready for next patient.</p>
               )}
             </div>
 
             <button
               onClick={handleCallNextPatient}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3 py-2 rounded-xl flex items-center space-x-1.5 shadow-lg shadow-emerald-950 shrink-0 active:scale-95 transition-transform"
+              className="bg-[#003d9b] hover:bg-[#002d73] text-white font-bold text-xs px-4 py-2.5 rounded-xl flex items-center justify-center space-x-1.5 shadow-md shadow-[#003d9b]/20 shrink-0 active:scale-95 transition-transform cursor-pointer"
             >
               <Volume2 className="w-4 h-4" />
               <span>Call Next Token</span>
@@ -198,144 +321,54 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ currentLanguage }) =
       {/* Live Queue Boards */}
       <div className="space-y-3">
         <div className="flex items-center justify-between px-1">
-          <span className="text-xs font-bold text-slate-200">
+          <span className="text-xs font-bold text-slate-800">
             Waiting Queue ({waitingBookings.length})
           </span>
-          <span className="text-[11px] text-amber-400 font-semibold">
+          <span className="text-xs text-emerald-700 font-bold">
             {completedBookings.length} Completed Today
           </span>
         </div>
 
         {waitingBookings.length === 0 ? (
-          <div className="bg-slate-950 p-6 rounded-2xl border border-slate-800 text-center text-xs text-slate-400">
+          <div className="bg-white p-6 rounded-2xl border border-[#c3c6d6]/60 text-center text-xs text-slate-500 shadow-xs">
             No patients waiting in queue right now.
           </div>
         ) : (
-          waitingBookings.map((b) => (
-            <div
-              key={b.id}
-              className="bg-slate-950 rounded-2xl border border-slate-800 p-3.5 flex items-center justify-between shadow-md"
-            >
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-950 text-amber-300 border border-amber-700 flex items-center justify-center font-mono font-extrabold text-sm shrink-0">
-                  #{b.queueToken}
-                </div>
-                <div>
-                  <div className="flex items-center space-x-1.5">
-                    <h4 className="text-xs font-bold text-white">{b.patientName}</h4>
-                    <span className="text-[10px] text-teal-300 font-mono">{b.serialNumber}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-400">{b.doctorName} &bull; {b.slotTime}</p>
-                </div>
-              </div>
-
-              <div className="flex items-center space-x-1.5">
-                <button
-                  onClick={() => handleStatusTransition(b.id, 'in_progress')}
-                  className="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-2.5 py-1.5 rounded-xl shadow"
-                >
-                  Send In
-                </button>
-                <button
-                  onClick={() => handleStatusTransition(b.id, 'no_show')}
-                  className="bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-rose-400 text-xs px-2 py-1.5 rounded-xl border border-slate-800"
-                >
-                  No Show
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      {/* Completed Patients Log */}
-      {completedBookings.length > 0 && (
-        <div className="space-y-2 pt-2">
-          <span className="text-xs font-bold text-slate-400 px-1">Completed / Consulted Log</span>
-          <div className="space-y-1.5">
-            {completedBookings.map((b) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {waitingBookings.map((b) => (
               <div
                 key={b.id}
-                className="bg-slate-950/60 border border-slate-900 rounded-xl p-2.5 flex items-center justify-between text-xs text-slate-400"
+                className="bg-white border border-[#c3c6d6]/60 rounded-2xl p-3.5 flex items-center justify-between shadow-xs hover:border-[#003d9b]/40 transition-colors"
               >
-                <span>Token #{b.queueToken} - {b.patientName} ({b.doctorName})</span>
-                <span className="text-[10px] font-semibold text-emerald-400 uppercase">
-                  {b.status.replace('_', ' ')}
-                </span>
+                <div className="space-y-0.5">
+                  <div className="flex items-center space-x-2">
+                    <span className="bg-[#eff4ff] text-[#003d9b] font-extrabold text-xs px-2 py-0.5 rounded-md border border-[#d3e4fe]">
+                      #{b.queueToken}
+                    </span>
+                    <span className="font-extrabold text-xs text-[#0b1c30]">{b.patientName}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">{b.doctorName}</p>
+                </div>
+
+                <div className="flex items-center space-x-1.5">
+                  <button
+                    onClick={() => handleStatusTransition(b.id, 'in_progress')}
+                    className="bg-[#003d9b] hover:bg-[#002d73] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition-colors cursor-pointer"
+                  >
+                    Start OPD
+                  </button>
+                  <button
+                    onClick={() => handleStatusTransition(b.id, 'done')}
+                    className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold px-2 py-1.5 rounded-xl transition-colors cursor-pointer"
+                  >
+                    Done
+                  </button>
+                </div>
               </div>
             ))}
           </div>
-        </div>
-      )}
-
-      {/* Walk-in Modal */}
-      {showWalkinModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-5 text-slate-100 shadow-2xl relative">
-            <h3 className="text-sm font-extrabold text-white mb-1">Issue Walk-in OPD Token</h3>
-            <p className="text-xs text-slate-400 mb-3">For patients visiting the clinic desk directly.</p>
-
-            <form onSubmit={handleCreateWalkin} className="space-y-3 text-xs">
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">Select Doctor</label>
-                <select
-                  value={walkinDocId}
-                  onChange={(e) => setWalkinDocId(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-700 focus:border-teal-500 rounded-xl px-3 py-2 text-slate-100 focus:outline-none"
-                >
-                  {doctors.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} ({d.specialization}) - ₹{d.consultationFee}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">Patient Full Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={walkinName}
-                  onChange={(e) => setWalkinName(e.target.value)}
-                  placeholder="e.g. Anand Kumar"
-                  className="w-full bg-slate-950 border border-slate-700 focus:border-teal-500 rounded-xl px-3 py-2 text-slate-100 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">Mobile Number *</label>
-                <input
-                  type="tel"
-                  required
-                  value={walkinPhone}
-                  onChange={(e) => setWalkinPhone(e.target.value)}
-                  placeholder="98450 11223"
-                  className="w-full bg-slate-950 border border-slate-700 focus:border-teal-500 rounded-xl px-3 py-2 text-slate-100 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center space-x-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowWalkinModal(false)}
-                  className="flex-1 bg-slate-800 text-slate-300 font-semibold py-2 rounded-xl"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingWalkin}
-                  className="flex-1 bg-teal-600 hover:bg-teal-500 text-white font-bold py-2 rounded-xl flex items-center justify-center space-x-1"
-                >
-                  {isSubmittingWalkin ? <RotateCw className="w-4 h-4 animate-spin" /> : <Ticket className="w-4 h-4" />}
-                  <span>Issue Pass</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };

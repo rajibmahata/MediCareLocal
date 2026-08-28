@@ -1,5 +1,5 @@
 {
-  "name": "CareLocal - Clinic & Doctor Marketplace PWA",
+  "name": "MediCareLocal - Verified Clinic & Doctor Marketplace PWA",
   "description": "Hyperlocal offline-first progressive web app for discovering verified independent clinics, doctors, atomic slot booking with live queue tracking, and DPDP privacy rights.",
   "requestFramePermissions": ["geolocation", "camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

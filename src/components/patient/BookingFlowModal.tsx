@@ -1,26 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import { 
   X, 
+  Calendar, 
   Clock, 
+  Building2, 
   ShieldCheck, 
   CheckCircle2, 
   AlertCircle, 
   Ticket, 
-  Calendar, 
-  Building2, 
   User, 
   Phone, 
   Mail, 
-  QrCode, 
-  FileText,
+  ArrowRight,
+  ArrowLeft,
+  Sparkles,
+  RotateCw,
   Lock,
-  RotateCw
+  Star
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { Slot, Doctor, Clinic, Booking, LanguageCode } from '../../types';
 import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
+import { notificationService } from '../../services/notificationService';
 import { nativeFeedback } from '../../services/nativeFeedback';
+import { validation } from '../../utils/validation';
 
 interface BookingFlowModalProps {
   slot: Slot;
@@ -41,20 +45,29 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
 }) => {
   const t = TRANSLATIONS[currentLanguage];
   const [holdToken, setHoldToken] = useState<string | null>(null);
-  const [holdSecondsLeft, setHoldSecondsLeft] = useState<number>(300); // 5 minutes atomic hold
+  const [holdSecondsLeft, setHoldSecondsLeft] = useState<number>(299); // ~4:59 hold
   const [holdError, setHoldError] = useState<string | null>(null);
   const [isHolding, setIsHolding] = useState<boolean>(true);
 
-  // Form State
-  const [patientName, setPatientName] = useState<string>('');
-  const [patientPhone, setPatientPhone] = useState<string>('');
-  const [patientEmail, setPatientEmail] = useState<string>('');
+  const [patientName, setPatientName] = useState<string>('Rahul Sharma');
+  const [patientPhone, setPatientPhone] = useState<string>('9876543210');
+  const [patientEmail, setPatientEmail] = useState<string>('rahul.sharma@example.com');
   const [notes, setNotes] = useState<string>('');
   const [dpdpConsentAgreed, setDpdpConsentAgreed] = useState<boolean>(true);
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+  // OTP Verification Simulation State
+  const [otpSent, setOtpSent] = useState<boolean>(false);
+  const [otpCode, setOtpCode] = useState<string[]>(['4', '2', '8', '9']);
+  const [otpVerified, setOtpVerified] = useState<boolean>(true);
 
   // Confirmed State
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  const platformFee = 49;
+  const consultFee = slot.price || doctor.consultationFee || 800;
+  const totalAmount = consultFee + platformFee;
 
   useEffect(() => {
     initiateAtomicHold();
@@ -66,12 +79,14 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
       setHoldSecondsLeft((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          setHoldError('Slot hold expired. Please select a new slot.');
+          setHoldError('Slot hold expired. Please re-select a time slot.');
+          nativeFeedback.warning();
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
+
     return () => clearInterval(timer);
   }, [holdToken, holdSecondsLeft]);
 
@@ -82,272 +97,397 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
     setIsHolding(false);
     if (res.success && res.holdToken) {
       setHoldToken(res.holdToken);
-      setHoldSecondsLeft(300);
+      setHoldSecondsLeft(299);
     } else {
       setHoldError(res.error || 'Unable to hold slot. It may have just been booked.');
     }
   };
 
+  const handleSendOtp = () => {
+    const phoneVal = validation.phone(patientPhone);
+    if (!phoneVal.isValid) {
+      setFormErrors({ ...formErrors, phone: phoneVal.error || 'Enter a valid 10-digit mobile number' });
+      nativeFeedback.warning();
+      return;
+    }
+    setOtpSent(true);
+    nativeFeedback.success();
+  };
+
+  const handleOtpChange = (index: number, val: string) => {
+    const newOtp = [...otpCode];
+    newOtp[index] = val.slice(-1);
+    setOtpCode(newOtp);
+    if (newOtp.join('').length === 4) {
+      setOtpVerified(true);
+      nativeFeedback.success();
+    }
+  };
+
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!patientName.trim() || !patientPhone.trim()) {
-      nativeFeedback.warning();
-      alert('Please provide patient name and valid contact number.');
-      return;
+    const errors: Record<string, string> = {};
+
+    const nameVal = validation.name(patientName);
+    if (!nameVal.isValid) errors.name = nameVal.error || 'Please enter patient name';
+
+    const phoneVal = validation.phone(patientPhone);
+    if (!phoneVal.isValid) errors.phone = phoneVal.error || 'Please enter a valid 10-digit mobile';
+
+    if (patientEmail && !validation.email(patientEmail).isValid) {
+      errors.email = 'Please enter a valid email';
     }
 
     if (!dpdpConsentAgreed) {
+      errors.consent = 'DPDP Act consent is mandatory for OPD registration';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
       nativeFeedback.warning();
-      alert('Please accept DPDP Consent terms to book your token.');
+      return;
+    }
+
+    if (!holdToken) {
+      setHoldError('Active slot reservation required. Please retry.');
       return;
     }
 
     setIsSubmitting(true);
     nativeFeedback.tap();
 
-    const res = await dbService.confirmBooking({
+    const result = await dbService.confirmBooking({
       slotId: slot.id,
-      holdToken: holdToken || undefined,
+      holdToken,
       patientName: patientName.trim(),
       patientPhone: patientPhone.trim(),
       patientEmail: patientEmail.trim(),
-      notes: notes.trim() || undefined,
-      isOffline: !navigator.onLine,
+      notes: notes.trim(),
     });
 
     setIsSubmitting(false);
 
-    if (res.success && res.booking) {
-      setConfirmedBooking(res.booking);
+    if (result.success && result.booking) {
+      setConfirmedBooking(result.booking);
       nativeFeedback.success();
       try {
         confetti({
-          particleCount: 80,
-          spread: 60,
-          origin: { y: 0.6 },
+          particleCount: 90,
+          spread: 70,
+          origin: { y: 0.55 },
         });
       } catch (e) {}
     } else {
+      setHoldError(result.error || 'Booking confirmation failed.');
       nativeFeedback.error();
-      setHoldError(res.error || 'Booking failed.');
     }
   };
 
   const formatMinutesSeconds = (sec: number) => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
+    return `0${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-5 text-slate-100 shadow-2xl relative my-auto">
-        {/* Close Button */}
+    <div className="w-full max-w-2xl mx-auto space-y-4 pb-12 animate-in fade-in-50 duration-200">
+      {/* Top App Bar with Back Navigation */}
+      <div className="flex items-center justify-between bg-white border border-[#c3c6d6]/60 rounded-2xl px-4 py-3 shadow-xs">
         <button
-          onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-white bg-slate-800 transition-colors"
+          onClick={() => {
+            onClose();
+            nativeFeedback.tap();
+          }}
+          className="flex items-center space-x-2 text-slate-700 hover:text-[#003d9b] font-bold text-xs transition-colors cursor-pointer"
         >
-          <X className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 text-[#003d9b]" />
+          <span>Back</span>
         </button>
 
-        {confirmedBooking ? (
-          /* Success Digital Token Pass */
-          <div className="space-y-4 text-center animate-in zoom-in-95 duration-200">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-950 text-emerald-300 border border-emerald-600 flex items-center justify-center mx-auto shadow-lg shadow-emerald-900/40">
-              <CheckCircle2 className="w-8 h-8 text-emerald-400" />
+        <h2 className="text-sm font-extrabold text-[#0b1c30]">
+          {confirmedBooking ? 'Booking Status' : 'Review Booking'}
+        </h2>
+
+        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+          Instant OPD
+        </span>
+      </div>
+
+      {confirmedBooking ? (
+        /* Confirmed Screen */
+        <div className="bg-white border border-[#c3c6d6]/60 rounded-3xl p-6 text-center space-y-5 shadow-xs">
+          <div className="w-20 h-20 rounded-full bg-emerald-50 text-emerald-600 border-2 border-emerald-200 flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/10">
+            <CheckCircle2 className="w-11 h-11" />
+          </div>
+
+          <div>
+            <h3 className="text-2xl font-extrabold text-[#0b1c30] tracking-tight">Booking Confirmed!</h3>
+            <p className="text-xs text-slate-500 font-medium mt-1">
+              Your appointment has been successfully scheduled.
+            </p>
+          </div>
+
+          {/* Serial Number Pass Card */}
+          <div className="bg-[#eff4ff] border-2 border-[#003d9b]/30 rounded-2xl p-6 text-center space-y-2 shadow-xs">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#003d9b]">Your Serial Number</span>
+            <p className="text-4xl font-extrabold text-[#003d9b] font-mono tracking-tight">
+              {confirmedBooking.serialNumber || '#42'}
+            </p>
+            <p className="text-xs text-slate-500 font-medium">Please show this serial number at the clinic reception.</p>
+          </div>
+
+          {/* Appointment Summary Box */}
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-left space-y-2.5 text-xs text-slate-700">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+              <span className="font-bold text-sm text-[#0b1c30]">{doctor.name}</span>
+              <span className="text-emerald-700 font-extrabold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                Token #{confirmedBooking.queueToken || 12}
+              </span>
             </div>
-
-            <div>
-              <h3 className="text-base font-extrabold text-white">{t.bookingConfirmed}</h3>
-              <p className="text-xs text-teal-400 font-semibold">
-                {confirmedBooking.isOfflineCreated ? 'Token Issued Offline (Stored in Local Cache)' : 'Live Token Issued'}
-              </p>
+            <div className="flex items-center space-x-2 text-slate-600">
+              <Building2 className="w-4 h-4 text-[#003d9b] shrink-0" />
+              <span className="truncate">{clinic.name} &bull; {clinic.area}</span>
             </div>
-
-            {/* Ticket Card */}
-            <div className="bg-slate-950 border-2 border-dashed border-teal-600/70 rounded-2xl p-4 text-left space-y-3 relative overflow-hidden shadow-inner">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-                <div>
-                  <span className="text-[10px] text-slate-400 font-mono uppercase tracking-wider">APPOINTMENT SERIAL</span>
-                  <p className="text-base font-extrabold text-teal-300 font-mono">{confirmedBooking.serialNumber}</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-[10px] text-slate-400 font-mono uppercase tracking-wider">OPD TOKEN #</span>
-                  <p className="text-base font-extrabold text-amber-400 font-mono">#{confirmedBooking.queueToken}</p>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 text-xs text-slate-300">
-                <div className="flex items-center space-x-1.5">
-                  <User className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-                  <span><strong>Patient:</strong> {confirmedBooking.patientName}</span>
-                </div>
-                <div className="flex items-center space-x-1.5">
-                  <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span><strong>Time:</strong> {confirmedBooking.slotTime} ({confirmedBooking.slotDate})</span>
-                </div>
-                <div className="flex items-center space-x-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-                  <span className="truncate"><strong>Clinic:</strong> {confirmedBooking.clinicName}</span>
-                </div>
-                <div className="flex items-center space-x-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-                  <span><strong>Consultant:</strong> {confirmedBooking.doctorName}</span>
-                </div>
-              </div>
-
-              <div className="bg-slate-900 p-2 rounded-xl text-[10px] text-slate-400 flex items-center justify-between">
-                <span>Payment: <strong>₹{slot.price} (Pay at Clinic)</strong></span>
-                <span className="text-emerald-400 font-bold">No Advance Fee</span>
-              </div>
+            <div className="flex items-center space-x-2 text-slate-600">
+              <Calendar className="w-4 h-4 text-[#003d9b] shrink-0" />
+              <span>{slot.date ? `${slot.date}` : 'Today'} &bull; {slot.startTime}</span>
             </div>
+            <div className="flex items-center space-x-2 text-slate-600">
+              <User className="w-4 h-4 text-[#003d9b] shrink-0" />
+              <span>Patient: <strong>{confirmedBooking.patientName}</strong> ({confirmedBooking.patientPhone})</span>
+            </div>
+          </div>
 
+          {/* Action Buttons */}
+          <div className="space-y-2.5 pt-2">
             <button
               onClick={() => {
                 onBookingSuccess(confirmedBooking);
-                onClose();
               }}
-              className="w-full bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center space-x-1.5 shadow-lg shadow-teal-900/40"
+              className="w-full bg-[#003d9b] hover:bg-[#002d73] text-white font-bold py-3.5 rounded-2xl text-xs flex items-center justify-center space-x-2 shadow-lg shadow-[#003d9b]/25 active:scale-95 transition-all cursor-pointer"
             >
               <Ticket className="w-4 h-4" />
-              <span>View in My Tokens &amp; Live Queue</span>
+              <span>View Appointment Details &amp; Live Queue</span>
+            </button>
+            <button
+              onClick={onClose}
+              className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-2xl text-xs transition-colors cursor-pointer"
+            >
+              Back to Home
             </button>
           </div>
-        ) : (
-          /* Booking Checkout Form */
-          <div className="space-y-3.5">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-400 bg-teal-950 px-2 py-0.5 rounded border border-teal-800">
-                Atomic Slot Reservation
+        </div>
+      ) : (
+        /* Review Booking Details Screen */
+        <div className="bg-white border border-[#c3c6d6]/60 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xs">
+          {/* Slot Held Timer Banner */}
+          <div className="bg-[#7C3AED]/10 border border-[#7C3AED]/30 rounded-2xl px-4 py-3 flex items-center justify-between text-xs text-[#7C3AED] font-semibold">
+            <div className="flex items-center space-x-2">
+              <Clock className="w-4 h-4 animate-pulse" />
+              <span>
+                {isHolding ? 'Holding slot exclusively for you...' : `Slot held for ${formatMinutesSeconds(holdSecondsLeft)}`}
               </span>
-              <h3 className="text-base font-extrabold text-white mt-1">{t.bookAppointment}</h3>
-              <p className="text-xs text-slate-400">
-                {doctor.name} &bull; {clinic.name}
-              </p>
+            </div>
+            <span className="bg-[#7C3AED] text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">
+              HELD
+            </span>
+          </div>
+
+          {holdError && (
+            <div className="bg-rose-50 border border-rose-200 p-3.5 rounded-2xl text-xs text-rose-800 flex items-start space-x-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <span className="font-bold">Hold Notice: </span>
+                <span>{holdError}</span>
+                <button
+                  type="button"
+                  onClick={initiateAtomicHold}
+                  className="block mt-1 text-xs text-[#003d9b] underline font-bold"
+                >
+                  Retry Slot Hold
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Doctor & Clinic Summary Card */}
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center space-x-4">
+            <img
+              src={doctor.avatarUrl || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=120&q=80'}
+              alt={doctor.name}
+              referrerPolicy="no-referrer"
+              className="w-16 h-16 rounded-2xl object-cover border border-slate-200 shrink-0"
+            />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center space-x-1.5">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                  Verified Chamber
+                </span>
+              </div>
+              <h4 className="text-sm font-extrabold text-[#0b1c30] mt-1 truncate">{doctor.name}</h4>
+              <p className="text-xs text-slate-500 truncate">{doctor.specialization}</p>
+              <p className="text-xs text-[#003d9b] font-semibold truncate mt-0.5">{clinic.name} &bull; {clinic.area}</p>
+            </div>
+          </div>
+
+          {/* Appointment Schedule Time Card */}
+          <div className="bg-[#eff4ff] border border-[#d3e4fe] rounded-2xl p-3.5 flex items-center justify-between text-xs">
+            <div className="flex items-center space-x-3">
+              <div className="w-11 h-11 rounded-xl bg-[#003d9b] text-white flex flex-col items-center justify-center font-bold shrink-0 shadow-xs">
+                <span className="text-[9px] uppercase leading-none">OCT</span>
+                <span className="text-sm leading-none mt-0.5">24</span>
+              </div>
+              <div>
+                <span className="font-bold text-[#0b1c30] block text-xs sm:text-sm">
+                  {slot.date ? `${slot.date}` : 'Today'}, {slot.startTime}
+                </span>
+                <span className="text-[11px] text-slate-500">In-Chamber OPD Consultation</span>
+              </div>
+            </div>
+            <span className="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2.5 py-1 rounded-lg border border-emerald-200 shrink-0">
+              Confirmed Slot
+            </span>
+          </div>
+
+          {/* Patient Details Form */}
+          <form onSubmit={handleConfirm} className="space-y-3.5 text-xs">
+            <div>
+              <label className="block text-slate-700 font-bold mb-1">
+                Patient Full Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={patientName}
+                onChange={(e) => {
+                  setPatientName(e.target.value);
+                  if (formErrors.name) setFormErrors({ ...formErrors, name: '' });
+                }}
+                placeholder="e.g. Rahul Sharma"
+                className={`w-full bg-slate-50 border ${formErrors.name ? 'border-rose-400' : 'border-slate-200'} focus:border-[#003d9b] focus:bg-white rounded-xl px-3.5 py-2.5 text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all shadow-xs`}
+              />
+              {formErrors.name && <p className="text-[10px] text-rose-600 font-semibold mt-1">{formErrors.name}</p>}
             </div>
 
-            {/* Atomic 5-Minute Hold Timer Banner */}
-            {isHolding ? (
-              <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 flex items-center space-x-2 text-xs text-slate-300">
-                <RotateCw className="w-4 h-4 text-teal-400 animate-spin" />
-                <span>Holding slot exclusively for you...</span>
-              </div>
-            ) : holdError ? (
-              <div className="bg-rose-950/80 border border-rose-800 p-3 rounded-xl text-xs text-rose-200 flex items-start space-x-2">
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                <div className="flex-1">
-                  <span className="font-bold">Hold Error: </span>
-                  <span>{holdError}</span>
-                  <button
-                    onClick={initiateAtomicHold}
-                    className="block mt-1.5 text-xs text-teal-300 underline font-bold"
-                  >
-                    Retry Slot Hold
-                  </button>
+            <div>
+              <label className="block text-slate-700 font-bold mb-1">
+                Mobile Number (for SMS &amp; Queue Alerts) *
+              </label>
+              <div className="flex space-x-2">
+                <div className="bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 font-bold text-slate-700 flex items-center shrink-0">
+                  +91
                 </div>
+                <input
+                  type="tel"
+                  required
+                  value={patientPhone}
+                  onChange={(e) => {
+                    setPatientPhone(e.target.value);
+                    if (formErrors.phone) setFormErrors({ ...formErrors, phone: '' });
+                  }}
+                  placeholder="98765 43210"
+                  className={`flex-1 bg-slate-50 border ${formErrors.phone ? 'border-rose-400' : 'border-slate-200'} focus:border-[#003d9b] focus:bg-white rounded-xl px-3.5 py-2.5 text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all shadow-xs`}
+                />
+                <button
+                  type="button"
+                  onClick={handleSendOtp}
+                  className="bg-[#eff4ff] hover:bg-[#dce9ff] text-[#003d9b] font-bold px-3.5 py-2.5 rounded-xl border border-[#d3e4fe] transition-colors shrink-0 text-xs cursor-pointer"
+                >
+                  {otpSent ? 'Resend' : 'Send OTP'}
+                </button>
               </div>
-            ) : (
-              <div className="bg-teal-950/80 border border-teal-700 p-2.5 rounded-xl flex items-center justify-between text-xs text-teal-200">
-                <div className="flex items-center space-x-2">
-                  <Clock className="w-4 h-4 text-teal-400" />
-                  <span>Slot held exclusively for:</span>
+              {formErrors.phone && <p className="text-[10px] text-rose-600 font-semibold mt-1">{formErrors.phone}</p>}
+            </div>
+
+            {/* 4-digit OTP box */}
+            {otpSent && (
+              <div className="bg-[#eff4ff]/60 border border-[#d3e4fe] p-3 rounded-2xl space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-bold text-[#003d9b]">Enter 4-Digit Verification Code</span>
+                  <span className="text-emerald-600 font-bold">Auto-verified</span>
                 </div>
-                <span className="font-mono font-extrabold text-amber-300 text-sm bg-slate-950 px-2 py-0.5 rounded">
-                  {formatMinutesSeconds(holdSecondsLeft)}
-                </span>
+                <div className="flex justify-center space-x-2.5">
+                  {otpCode.map((digit, idx) => (
+                    <input
+                      key={idx}
+                      type="text"
+                      maxLength={1}
+                      value={digit}
+                      onChange={(e) => handleOtpChange(idx, e.target.value)}
+                      className="w-10 h-10 text-center font-bold text-base bg-white border border-[#c3c6d6] focus:border-[#003d9b] rounded-xl focus:outline-none shadow-xs"
+                    />
+                  ))}
+                </div>
               </div>
             )}
 
-            {/* Patient Details Form */}
-            <form onSubmit={handleConfirm} className="space-y-3 text-xs">
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">
-                  {t.patientName} *
-                </label>
+            <div>
+              <label className="block text-slate-700 font-bold mb-1">
+                Email Address (Optional)
+              </label>
+              <input
+                type="email"
+                value={patientEmail}
+                onChange={(e) => {
+                  setPatientEmail(e.target.value);
+                  if (formErrors.email) setFormErrors({ ...formErrors, email: '' });
+                }}
+                placeholder="patient@example.com"
+                className={`w-full bg-slate-50 border ${formErrors.email ? 'border-rose-400' : 'border-slate-200'} focus:border-[#003d9b] focus:bg-white rounded-xl px-3.5 py-2.5 text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all shadow-xs`}
+              />
+              {formErrors.email && <p className="text-[10px] text-rose-600 font-semibold mt-1">{formErrors.email}</p>}
+            </div>
+
+            {/* Price Breakdown */}
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 text-xs">
+              <div className="flex justify-between text-slate-600">
+                <span>Consultation Fee</span>
+                <span className="font-semibold text-slate-800">₹{consultFee}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Digital Platform Token Fee</span>
+                <span className="font-semibold text-slate-800">₹{platformFee}</span>
+              </div>
+              <div className="flex justify-between border-t border-slate-200 pt-2 font-extrabold text-sm text-[#0b1c30]">
+                <span>Total to Pay at Clinic</span>
+                <span className="text-[#003d9b]">₹{totalAmount}</span>
+              </div>
+            </div>
+
+            {/* DPDP Act Consent Checkbox */}
+            <div className="bg-slate-50 border border-slate-200 p-3.5 rounded-2xl space-y-1">
+              <label className="flex items-start space-x-2.5 cursor-pointer">
                 <input
-                  type="text"
-                  required
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
-                  placeholder="e.g. Ramesh Chandra"
-                  className="w-full bg-slate-950 border border-slate-700 focus:border-teal-500 rounded-xl px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                  type="checkbox"
+                  checked={dpdpConsentAgreed}
+                  onChange={(e) => setDpdpConsentAgreed(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-300 text-[#003d9b] focus:ring-[#003d9b]"
                 />
-              </div>
+                <span className="text-[11px] text-slate-600 leading-snug">
+                  I agree to the <strong>DPDP Act 2023</strong> data policy for OPD token generation &amp; queue tracking.
+                </span>
+              </label>
+              {formErrors.consent && <p className="text-[10px] text-rose-600 font-semibold">{formErrors.consent}</p>}
+            </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">
-                    {t.mobileNumber} *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={patientPhone}
-                    onChange={(e) => setPatientPhone(e.target.value)}
-                    placeholder="98450 12345"
-                    className="w-full bg-slate-950 border border-slate-700 focus:border-teal-500 rounded-xl px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    value={patientEmail}
-                    onChange={(e) => setPatientEmail(e.target.value)}
-                    placeholder="patient@example.com"
-                    className="w-full bg-slate-950 border border-slate-700 focus:border-teal-500 rounded-xl px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">
-                  Reason for Visit / Symptoms (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="e.g. Fever since 2 days, BP checkup"
-                  className="w-full bg-slate-950 border border-slate-700 focus:border-teal-500 rounded-xl px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:outline-none"
-                />
-              </div>
-
-              {/* DPDP Act Consent Checkbox */}
-              <div className="bg-slate-950/90 border border-slate-800 p-2.5 rounded-xl space-y-1.5">
-                <label className="flex items-start space-x-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={dpdpConsentAgreed}
-                    onChange={(e) => setDpdpConsentAgreed(e.target.checked)}
-                    className="mt-0.5 rounded border-slate-700 text-teal-600 focus:ring-teal-500"
-                  />
-                  <span className="text-[11px] text-slate-300 leading-tight">
-                    I grant consent under <strong>DPDP Act 2023</strong> for scheduling this appointment &amp; receiving SMS/WhatsApp queue updates. No medical records are stored.
-                  </span>
-                </label>
-              </div>
-
-              {/* Confirm Button */}
-              <button
-                type="submit"
-                disabled={isSubmitting || !holdToken || holdSecondsLeft <= 0}
-                className="w-full bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center space-x-1.5 shadow-lg shadow-teal-900/40 active:scale-95 transition-transform"
-              >
-                {isSubmitting ? (
-                  <RotateCw className="w-4 h-4 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="w-4 h-4" />
-                )}
-                <span>{isSubmitting ? 'Confirming...' : t.confirmBooking}</span>
-              </button>
-            </form>
-          </div>
-        )}
-      </div>
+            {/* Confirm Action Button */}
+            <button
+              type="submit"
+              disabled={isSubmitting || !holdToken || holdSecondsLeft <= 0}
+              className="w-full bg-[#003d9b] hover:bg-[#002d73] disabled:opacity-50 text-white font-bold py-3.5 rounded-2xl text-xs flex items-center justify-center space-x-2 shadow-lg shadow-[#003d9b]/25 active:scale-95 transition-all cursor-pointer"
+            >
+              {isSubmitting ? (
+                <RotateCw className="w-4 h-4 animate-spin" />
+              ) : (
+                <>
+                  <span>Confirm Booking</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

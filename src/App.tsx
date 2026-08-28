@@ -17,40 +17,50 @@ export default function App() {
   const [currentRole, setCurrentRole] = useState<PortalRole>('patient');
   const [currentLanguage, setCurrentLanguage] = useState<LanguageCode>('en');
 
-  // Patient Sub-view State
-  const [patientView, setPatientView] = useState<'home' | 'clinic_detail' | 'doctor_detail' | 'my_bookings' | 'privacy'>('home');
+  // Patient Sub-view State (All integrated in-flow views, no popups)
+  const [patientView, setPatientView] = useState<
+    'home' | 'clinic_detail' | 'doctor_detail' | 'review_booking' | 'my_bookings' | 'privacy' | 'diagnostics'
+  >('home');
   const [selectedClinic, setSelectedClinic] = useState<Clinic | null>(null);
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
 
-  // Modals
-  const [showBookingModal, setShowBookingModal] = useState<boolean>(false);
-  const [showDiagnosticsModal, setShowDiagnosticsModal] = useState<boolean>(false);
-  const [showPrivacyModal, setShowPrivacyModal] = useState<boolean>(false);
+  // Global overlay-free screens
+  const [isDiagnosticsOpen, setIsDiagnosticsOpen] = useState<boolean>(false);
+  const [isPrivacyOpen, setIsPrivacyOpen] = useState<boolean>(false);
 
   // --- NAVIGATION HANDLERS ---
   const handleSelectClinic = (clinic: Clinic) => {
     setSelectedClinic(clinic);
     setPatientView('clinic_detail');
+    setIsDiagnosticsOpen(false);
+    setIsPrivacyOpen(false);
   };
 
   const handleSelectDoctor = (doctor: Doctor, clinic: Clinic) => {
     setSelectedDoctor(doctor);
     setSelectedClinic(clinic);
     setPatientView('doctor_detail');
+    setIsDiagnosticsOpen(false);
+    setIsPrivacyOpen(false);
   };
 
   const handleBookSlot = (slot: Slot) => {
     setSelectedSlot(slot);
-    setShowBookingModal(true);
+    setPatientView('review_booking');
+    setIsDiagnosticsOpen(false);
+    setIsPrivacyOpen(false);
   };
 
   const handleBookingSuccess = (booking: Booking) => {
+    setSelectedSlot(null);
     setPatientView('my_bookings');
   };
 
   const handleRoleChange = (role: PortalRole) => {
     setCurrentRole(role);
+    setIsDiagnosticsOpen(false);
+    setIsPrivacyOpen(false);
     if (role === 'patient') {
       setPatientView('home');
     }
@@ -62,109 +72,108 @@ export default function App() {
       onRoleChange={handleRoleChange}
       currentLanguage={currentLanguage}
       onLanguageChange={setCurrentLanguage}
-      onOpenDiagnostics={() => setShowDiagnosticsModal(true)}
+      onOpenDiagnostics={() => {
+        setIsDiagnosticsOpen(true);
+        setIsPrivacyOpen(false);
+        nativeFeedback.tap();
+      }}
       onOpenPrivacy={() => {
-        if (currentRole === 'patient') {
-          setPatientView('privacy');
-        } else {
-          setShowPrivacyModal(true);
-        }
+        setIsPrivacyOpen(true);
+        setIsDiagnosticsOpen(false);
+        nativeFeedback.tap();
       }}
     >
-      {/* 1. PATIENT DISCOVERY & BOOKING PORTAL */}
-      {currentRole === 'patient' && (
+      {/* 1. Global Diagnostics Screen (Rendered In-Flow) */}
+      {isDiagnosticsOpen ? (
+        <OfflineDiagnosticsModal onClose={() => setIsDiagnosticsOpen(false)} />
+      ) : isPrivacyOpen ? (
+        /* 2. Global Privacy Screen (Rendered In-Flow) */
+        <PrivacyConsentCenter
+          currentLanguage={currentLanguage}
+          onBack={() => setIsPrivacyOpen(false)}
+        />
+      ) : (
         <>
-          {patientView === 'home' && (
-            <PatientHome
-              currentLanguage={currentLanguage}
-              onSelectClinic={handleSelectClinic}
-              onSelectDoctor={handleSelectDoctor}
-              onOpenMyBookings={() => setPatientView('my_bookings')}
-            />
+          {/* PATIENT PORTAL IN-FLOW NAVIGATION */}
+          {currentRole === 'patient' && (
+            <>
+              {patientView === 'home' && (
+                <PatientHome
+                  currentLanguage={currentLanguage}
+                  onSelectClinic={handleSelectClinic}
+                  onSelectDoctor={handleSelectDoctor}
+                  onOpenMyBookings={() => setPatientView('my_bookings')}
+                />
+              )}
+
+              {patientView === 'clinic_detail' && selectedClinic && (
+                <ClinicDetailView
+                  clinic={selectedClinic}
+                  currentLanguage={currentLanguage}
+                  onBack={() => setPatientView('home')}
+                  onSelectDoctor={handleSelectDoctor}
+                />
+              )}
+
+              {patientView === 'doctor_detail' && selectedDoctor && selectedClinic && (
+                <DoctorDetailView
+                  doctor={selectedDoctor}
+                  clinic={selectedClinic}
+                  currentLanguage={currentLanguage}
+                  onBack={() => setPatientView('clinic_detail')}
+                  onBookSlot={handleBookSlot}
+                />
+              )}
+
+              {patientView === 'review_booking' && selectedSlot && selectedDoctor && selectedClinic && (
+                <BookingFlowModal
+                  slot={selectedSlot}
+                  doctor={selectedDoctor}
+                  clinic={selectedClinic}
+                  currentLanguage={currentLanguage}
+                  onClose={() => {
+                    setPatientView('doctor_detail');
+                    setSelectedSlot(null);
+                  }}
+                  onBookingSuccess={handleBookingSuccess}
+                />
+              )}
+
+              {patientView === 'my_bookings' && (
+                <MyBookingsView
+                  currentLanguage={currentLanguage}
+                  onBack={() => setPatientView('home')}
+                />
+              )}
+
+              {patientView === 'privacy' && (
+                <PrivacyConsentCenter
+                  currentLanguage={currentLanguage}
+                  onBack={() => setPatientView('home')}
+                />
+              )}
+
+              {patientView === 'diagnostics' && (
+                <OfflineDiagnosticsModal onClose={() => setPatientView('home')} />
+              )}
+            </>
           )}
 
-          {patientView === 'clinic_detail' && selectedClinic && (
-            <ClinicDetailView
-              clinic={selectedClinic}
-              currentLanguage={currentLanguage}
-              onBack={() => setPatientView('home')}
-              onSelectDoctor={handleSelectDoctor}
-            />
+          {/* DOCTOR CHAMBER PORTAL */}
+          {currentRole === 'doctor' && (
+            <DoctorPortal currentLanguage={currentLanguage} />
           )}
 
-          {patientView === 'doctor_detail' && selectedDoctor && selectedClinic && (
-            <DoctorDetailView
-              doctor={selectedDoctor}
-              clinic={selectedClinic}
-              currentLanguage={currentLanguage}
-              onBack={() => setPatientView('clinic_detail')}
-              onBookSlot={handleBookSlot}
-            />
+          {/* CLINIC FRONT-DESK PORTAL */}
+          {currentRole === 'clinic' && (
+            <ClinicPortal currentLanguage={currentLanguage} />
           )}
 
-          {patientView === 'my_bookings' && (
-            <MyBookingsView
-              currentLanguage={currentLanguage}
-              onBack={() => setPatientView('home')}
-            />
-          )}
-
-          {patientView === 'privacy' && (
-            <PrivacyConsentCenter
-              currentLanguage={currentLanguage}
-              onBack={() => setPatientView('home')}
-            />
+          {/* ROOT ADMIN GOVERNANCE PORTAL */}
+          {currentRole === 'admin' && (
+            <AdminPortal currentLanguage={currentLanguage} />
           )}
         </>
-      )}
-
-      {/* 2. DOCTOR CHAMBER PORTAL */}
-      {currentRole === 'doctor' && (
-        <DoctorPortal currentLanguage={currentLanguage} />
-      )}
-
-      {/* 3. CLINIC FRONT-DESK PORTAL */}
-      {currentRole === 'clinic' && (
-        <ClinicPortal currentLanguage={currentLanguage} />
-      )}
-
-      {/* 4. ROOT ADMIN GOVERNANCE PORTAL */}
-      {currentRole === 'admin' && (
-        <AdminPortal currentLanguage={currentLanguage} />
-      )}
-
-      {/* MODAL 1: Atomic Booking Hold & Checkout */}
-      {showBookingModal && selectedSlot && selectedDoctor && selectedClinic && (
-        <BookingFlowModal
-          slot={selectedSlot}
-          doctor={selectedDoctor}
-          clinic={selectedClinic}
-          currentLanguage={currentLanguage}
-          onClose={() => {
-            setShowBookingModal(false);
-            setSelectedSlot(null);
-          }}
-          onBookingSuccess={handleBookingSuccess}
-        />
-      )}
-
-      {/* MODAL 2: PWA Offline Diagnostics & Storage Inspector */}
-      {showDiagnosticsModal && (
-        <OfflineDiagnosticsModal
-          onClose={() => setShowDiagnosticsModal(false)}
-        />
-      )}
-
-      {/* MODAL 3: DPDP Privacy Center for other roles */}
-      {showPrivacyModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg p-5 text-slate-100 shadow-2xl relative my-auto">
-            <PrivacyConsentCenter
-              currentLanguage={currentLanguage}
-              onBack={() => setShowPrivacyModal(false)}
-            />
-          </div>
-        </div>
       )}
     </NativeAppShell>
   );

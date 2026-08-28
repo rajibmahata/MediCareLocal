@@ -22,6 +22,7 @@ import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { triageSymptomsOffline } from '../../services/aiTriage';
+import { AiTriageAssistantModal } from '../ai/AiTriageAssistantModal';
 
 interface PatientHomeProps {
   currentLanguage: LanguageCode;
@@ -50,6 +51,7 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [filterRating4Plus, setFilterRating4Plus] = useState<boolean>(false);
   const [filterBudgetUnder500, setFilterBudgetUnder500] = useState<boolean>(false);
+  const [showAiModal, setShowAiModal] = useState<boolean>(false);
 
   useEffect(() => {
     loadData();
@@ -138,49 +140,61 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
     return true;
   });
 
+  if (showAiModal) {
+    return (
+      <AiTriageAssistantModal
+        onClose={() => setShowAiModal(false)}
+        onSelectDoctor={(doc) => {
+          const cln = clinics.find((c) => doc.associatedClinicIds.includes(c.id)) || clinics[0];
+          onSelectDoctor(doc, cln);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
       {/* Sticky Active Queue Banner if user has live tokens */}
       {activeBookings.length > 0 && (
         <div 
           onClick={() => { onOpenMyBookings(); nativeFeedback.tap(); }}
-          className="bg-gradient-to-r from-teal-900/90 to-slate-900 border border-teal-500/50 p-3 rounded-2xl flex items-center justify-between shadow-xl cursor-pointer hover:border-teal-400 transition-all"
+          className="bg-gradient-to-r from-teal-600 to-emerald-600 text-white p-3.5 rounded-2xl flex items-center justify-between shadow-lg shadow-teal-600/20 cursor-pointer hover:opacity-95 transition-all"
         >
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-teal-500/20 text-teal-300 flex items-center justify-center border border-teal-500/30 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center backdrop-blur-xs shrink-0">
               <Ticket className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <span className="text-xs font-extrabold text-teal-200">
+                <span className="text-xs font-extrabold text-white">
                   {activeBookings[0].serialNumber} (Token #{activeBookings[0].queueToken})
                 </span>
-                <span className="bg-emerald-950 text-emerald-300 text-[10px] font-bold px-1.5 py-0.2 rounded border border-emerald-700/50 uppercase">
+                <span className="bg-white/20 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
                   {activeBookings[0].status.replace('_', ' ')}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-300">
+              <p className="text-[11px] text-teal-50 font-medium">
                 {activeBookings[0].doctorName} &bull; {activeBookings[0].clinicName}
               </p>
             </div>
           </div>
-          <ChevronRight className="w-5 h-5 text-teal-400" />
+          <ChevronRight className="w-5 h-5 text-white/80" />
         </div>
       )}
 
       {/* Hero Search Box */}
-      <div className="bg-slate-950/80 p-3.5 rounded-2xl border border-slate-800 space-y-2.5">
+      <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-bold text-slate-200 flex items-center space-x-1.5">
-            <MapPin className="w-3.5 h-3.5 text-teal-400" />
-            <span>Search Clinics by PIN Code / Area</span>
+          <label className="text-xs font-bold text-slate-800 flex items-center space-x-1.5">
+            <MapPin className="w-4 h-4 text-teal-600" />
+            <span>Search Verified Clinics by PIN / Area</span>
           </label>
           <button
             onClick={handleDetectLocation}
             disabled={isLocating}
-            className="text-[11px] text-teal-400 hover:text-teal-300 font-semibold flex items-center space-x-1 transition-colors"
+            className="text-[11px] text-teal-700 hover:text-teal-800 font-bold flex items-center space-x-1 transition-colors"
           >
-            <Crosshair className={`w-3 h-3 ${isLocating ? 'animate-spin' : ''}`} />
+            <Crosshair className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin text-teal-600' : 'text-teal-600'}`} />
             <span>{isLocating ? t.locating : t.detectLocation}</span>
           </button>
         </div>
@@ -191,13 +205,13 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.searchPlaceholder}
-            className="w-full bg-slate-900 border border-slate-700 focus:border-teal-500 rounded-xl px-3.5 py-2.5 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none shadow-inner"
+            className="w-full bg-slate-50 border border-slate-200 focus:border-teal-500 focus:bg-white rounded-2xl px-3.5 py-3 pl-10 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all shadow-xs"
           />
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="text-[10px] text-slate-400 hover:text-white absolute right-3 top-3 font-semibold"
+              className="text-[10px] text-slate-400 hover:text-slate-700 absolute right-3.5 top-3.5 font-bold bg-slate-200/80 px-1.5 py-0.5 rounded-full"
             >
               Clear
             </button>
@@ -205,8 +219,8 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
         </div>
 
         {/* Quick Indian Metros PIN Shortcuts */}
-        <div className="flex items-center space-x-1.5 overflow-x-auto no-scrollbar text-[10px] pt-0.5">
-          <span className="text-slate-400 font-medium whitespace-nowrap">Try PIN:</span>
+        <div className="flex items-center space-x-1.5 overflow-x-auto no-scrollbar text-[11px] pt-0.5">
+          <span className="text-slate-400 font-semibold text-[10px] whitespace-nowrap uppercase tracking-wider">Quick PIN:</span>
           {[
             { pin: '560034', label: 'Bengaluru' },
             { pin: '110016', label: 'Delhi' },
@@ -217,10 +231,10 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
             <button
               key={item.pin}
               onClick={() => { setSearchQuery(item.pin); nativeFeedback.tap(); }}
-              className={`px-2 py-0.5 rounded-full border whitespace-nowrap font-medium transition-all ${
+              className={`px-2.5 py-1 rounded-full border whitespace-nowrap font-semibold transition-all ${
                 searchQuery === item.pin
-                  ? 'bg-teal-600 text-white border-teal-500'
-                  : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-600'
+                  ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
               }`}
             >
               {item.label} ({item.pin})
@@ -230,35 +244,45 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
       </div>
 
       {/* AI Smart Symptom Assistant Triage Bar */}
-      <div className="bg-gradient-to-r from-teal-950/60 via-slate-900 to-indigo-950/60 p-3 rounded-2xl border border-teal-800/40 space-y-2 shadow-lg">
-        <div className="flex items-center space-x-1.5">
-          <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
-          <span className="text-xs font-bold text-slate-100">AI Symptom Assistant & Specialty Matcher</span>
-          <span className="text-[9px] bg-teal-900/90 text-teal-300 font-bold px-1 rounded">Offline Ready</span>
+      <div className="bg-gradient-to-br from-teal-50 via-white to-emerald-50 p-4 rounded-3xl border border-teal-100 space-y-2.5 shadow-xs">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <div className="w-6 h-6 rounded-lg bg-teal-100 flex items-center justify-center text-teal-700">
+              <Sparkles className="w-3.5 h-3.5" />
+            </div>
+            <span className="text-xs font-extrabold text-slate-800">AI Symptom Assistant & Specialist Matcher</span>
+          </div>
+          <button
+            onClick={() => { setShowAiModal(true); nativeFeedback.tap(); }}
+            className="bg-white hover:bg-teal-50 border border-teal-200 text-teal-700 text-[10px] font-bold px-2.5 py-1 rounded-xl flex items-center space-x-1 transition-all shadow-xs"
+          >
+            <span>Guided Chat</span>
+            <Sparkles className="w-3 h-3 text-teal-600" />
+          </button>
         </div>
 
-        <div className="flex items-center space-x-1.5">
+        <div className="flex items-center space-x-2">
           <input
             type="text"
             value={symptomInput}
             onChange={(e) => setSymptomInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSymptomTriage()}
-            placeholder="Type symptoms (e.g. fever & cough, knee joint swelling, baby fever)..."
-            className="flex-1 bg-slate-950/90 border border-slate-700/80 focus:border-teal-400 rounded-xl px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
+            placeholder="Type symptoms (e.g. fever & cough, knee joint swelling, baby rash)..."
+            className="flex-1 bg-white border border-slate-200 focus:border-teal-500 rounded-2xl px-3.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none shadow-xs"
           />
           <button
             onClick={handleSymptomTriage}
-            className="bg-teal-600 hover:bg-teal-500 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center space-x-1 shrink-0"
+            className="bg-teal-600 hover:bg-teal-700 text-white font-bold px-3.5 py-2 rounded-2xl text-xs flex items-center space-x-1 shrink-0 shadow-xs active:scale-95 transition-all"
           >
             <span>Match</span>
           </button>
         </div>
 
         {triageSuggestion && (
-          <div className="bg-teal-950/90 border border-teal-700/60 p-2 rounded-xl text-[11px] text-teal-200 flex items-start space-x-2">
-            <CheckCircle2 className="w-3.5 h-3.5 text-teal-400 shrink-0 mt-0.5" />
+          <div className="bg-teal-50 border border-teal-200 p-2.5 rounded-2xl text-[11px] text-teal-900 flex items-start space-x-2">
+            <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold text-white">Recommended Specialty: </span>
+              <span className="font-bold">Recommended Specialist: </span>
               <span>{triageSuggestion}</span>
             </div>
           </div>
@@ -266,13 +290,13 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
       </div>
 
       {/* Specialties Horizontal Scroll Chips */}
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between px-1">
-          <span className="text-xs font-bold text-slate-200">Select Specialty</span>
+          <span className="text-xs font-bold text-slate-800">Select Specialty</span>
           {selectedCategory !== 'all' && (
             <button
               onClick={() => setSelectedCategory('all')}
-              className="text-[11px] text-teal-400 font-semibold hover:underline"
+              className="text-[11px] text-teal-600 font-bold hover:underline"
             >
               Reset to All
             </button>
@@ -282,10 +306,10 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
         <div className="flex items-center space-x-2 overflow-x-auto no-scrollbar pb-1">
           <button
             onClick={() => { setSelectedCategory('all'); nativeFeedback.tap(); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition-all ${
+            className={`px-3.5 py-2 rounded-2xl text-xs font-bold whitespace-nowrap border transition-all ${
               selectedCategory === 'all'
-                ? 'bg-teal-600 text-white border-teal-500 shadow-md'
-                : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                ? 'bg-teal-600 text-white border-teal-600 shadow-sm shadow-teal-600/20'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
             }`}
           >
             {t.allSpecialties}
@@ -295,13 +319,13 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
             <button
               key={cat.id}
               onClick={() => { setSelectedCategory(cat.id); nativeFeedback.tap(); }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition-all flex items-center space-x-1.5 ${
+              className={`px-3.5 py-2 rounded-2xl text-xs font-bold whitespace-nowrap border transition-all flex items-center space-x-1.5 ${
                 selectedCategory === cat.id
-                  ? 'bg-teal-600 text-white border-teal-500 shadow-md'
-                  : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                  ? 'bg-teal-600 text-white border-teal-600 shadow-sm shadow-teal-600/20'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
               }`}
             >
-              <Stethoscope className="w-3 h-3 text-teal-400" />
+              <Stethoscope className="w-3.5 h-3.5 text-teal-600" />
               <span>{cat.name}</span>
             </button>
           ))}
@@ -312,44 +336,44 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
       <div className="flex items-center space-x-2 text-[11px]">
         <button
           onClick={() => { setFilterRating4Plus(!filterRating4Plus); nativeFeedback.tap(); }}
-          className={`px-2.5 py-1 rounded-lg border flex items-center space-x-1 font-semibold transition-all ${
+          className={`px-3 py-1.5 rounded-xl border flex items-center space-x-1 font-bold transition-all ${
             filterRating4Plus
-              ? 'bg-amber-950 text-amber-300 border-amber-600'
-              : 'bg-slate-950 text-slate-400 border-slate-800'
+              ? 'bg-amber-50 text-amber-900 border-amber-300 shadow-xs'
+              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
           <span>Top Rated (4.8+)</span>
         </button>
 
         <button
           onClick={() => { setFilterBudgetUnder500(!filterBudgetUnder500); nativeFeedback.tap(); }}
-          className={`px-2.5 py-1 rounded-lg border font-semibold transition-all ${
+          className={`px-3 py-1.5 rounded-xl border font-bold transition-all ${
             filterBudgetUnder500
-              ? 'bg-emerald-950 text-emerald-300 border-emerald-600'
-              : 'bg-slate-950 text-slate-400 border-slate-800'
+              ? 'bg-emerald-50 text-emerald-900 border-emerald-300 shadow-xs'
+              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
           }`}
         >
           <span>Under ₹500 Fee</span>
         </button>
 
-        <span className="text-slate-500 text-[10px] ml-auto font-medium">
-          {filteredClinics.length} clinics found
+        <span className="text-slate-400 text-[11px] ml-auto font-semibold">
+          {filteredClinics.length} clinics
         </span>
       </div>
 
       {/* Clinics & Doctors List */}
-      <div className="space-y-3.5">
+      <div className="space-y-4">
         {filteredClinics.length === 0 ? (
-          <div className="bg-slate-950 p-6 rounded-2xl border border-slate-800 text-center space-y-2">
-            <AlertCircle className="w-8 h-8 text-amber-400 mx-auto" />
-            <h4 className="text-sm font-bold text-slate-200">No clinics found in PIN &quot;{searchQuery}&quot;</h4>
-            <p className="text-xs text-slate-400">
-              Try searching a nearby PIN code (e.g. 560034 Koramangala or 110016 Hauz Khas) or reset filters.
+          <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center space-y-3 shadow-xs">
+            <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
+            <h4 className="text-sm font-bold text-slate-800">No clinics found in PIN &quot;{searchQuery}&quot;</h4>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              Try searching another nearby PIN code (e.g. 560034 Koramangala or 110016 Hauz Khas) or reset filters.
             </p>
             <button
               onClick={() => { setSearchQuery('560034'); setSelectedCategory('all'); }}
-              className="bg-teal-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl mt-2"
+              className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-2xl shadow-xs transition-all"
             >
               Reset to 560034 (Bengaluru)
             </button>
@@ -360,105 +384,105 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
             return (
               <div
                 key={clinic.id}
-                className="bg-slate-950 rounded-2xl border border-slate-800/90 overflow-hidden shadow-xl hover:border-slate-700 transition-all"
+                className="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-md hover:border-teal-200 transition-all"
               >
                 {/* Clinic Header Banner */}
                 <div 
                   onClick={() => { onSelectClinic(clinic); nativeFeedback.tap(); }}
-                  className="p-3.5 border-b border-slate-800/80 cursor-pointer hover:bg-slate-900/60 transition-colors"
+                  className="p-4 border-b border-slate-100 cursor-pointer hover:bg-slate-50/70 transition-colors"
                 >
                   <div className="flex items-start justify-between">
                     <div>
-                      <div className="flex items-center space-x-1.5">
-                        <h3 className="text-sm font-bold text-white tracking-tight hover:text-teal-300 transition-colors">
+                      <div className="flex items-center space-x-2">
+                        <h3 className="text-base font-extrabold text-slate-900 tracking-tight hover:text-teal-700 transition-colors">
                           {clinic.name}
                         </h3>
-                        <ShieldCheck className="w-4 h-4 text-teal-400 shrink-0" title="Verified by Municipal Health Authority" />
+                        <ShieldCheck className="w-4 h-4 text-teal-600 shrink-0" title="Verified by Municipal Health Authority" />
                       </div>
 
-                      <p className="text-xs text-slate-400 flex items-center space-x-1 mt-0.5">
-                        <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                      <p className="text-xs text-slate-500 flex items-center space-x-1 mt-1 font-medium">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         <span>{clinic.address}, PIN {clinic.pinCode}</span>
                       </p>
                     </div>
 
-                    <span className="bg-teal-950 text-teal-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-teal-800 shrink-0">
+                    <span className="bg-teal-50 text-teal-700 text-[10px] font-extrabold px-2.5 py-1 rounded-full border border-teal-200 shrink-0">
                       {clinic.serviceRadiusKm} km radius
                     </span>
                   </div>
 
                   {/* Facilities Badges */}
-                  <div className="flex flex-wrap gap-1 mt-2.5">
+                  <div className="flex flex-wrap gap-1.5 mt-3">
                     {clinic.facilities.map((fac) => (
                       <span
                         key={fac}
-                        className="bg-slate-900 text-slate-300 text-[10px] px-2 py-0.5 rounded-md border border-slate-800"
+                        className="bg-slate-100 text-slate-700 text-[10px] font-semibold px-2.5 py-0.5 rounded-full border border-slate-200/60"
                       >
                         {fac}
                       </span>
                     ))}
                   </div>
 
-                  <div className="flex items-center justify-between mt-2.5 text-[11px] text-slate-400 pt-2 border-t border-slate-900">
-                    <span className="flex items-center space-x-1">
-                      <Clock className="w-3 h-3 text-amber-400" />
+                  <div className="flex items-center justify-between mt-3 text-[11px] text-slate-500 pt-2.5 border-t border-slate-100 font-medium">
+                    <span className="flex items-center space-x-1.5">
+                      <Clock className="w-3.5 h-3.5 text-amber-500" />
                       <span>{clinic.openingHours}</span>
                     </span>
-                    <span className="text-teal-400 font-semibold flex items-center space-x-0.5">
-                      <span>View Details</span>
+                    <span className="text-teal-700 font-bold flex items-center space-x-0.5 hover:translate-x-0.5 transition-transform">
+                      <span>View Clinic Details</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
                 </div>
 
                 {/* Available Doctors Roster in this Clinic */}
-                <div className="p-3 bg-slate-900/40 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 px-1">
-                    <span>AVAILABLE DOCTORS ({clinicDoctors.length})</span>
-                    <span className="text-teal-400 font-normal">State Reg. Verified</span>
+                <div className="p-3.5 bg-slate-50/60 space-y-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-500 px-1 tracking-wider uppercase">
+                    <span>Doctors in Chamber ({clinicDoctors.length})</span>
+                    <span className="text-teal-700 font-bold lowercase">State Verified</span>
                   </div>
 
                   {clinicDoctors.map((doctor) => (
                     <div
                       key={doctor.id}
-                      className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 flex items-center justify-between hover:border-teal-700/60 transition-all"
+                      className="bg-white border border-slate-200/80 rounded-2xl p-3.5 flex items-center justify-between hover:border-teal-300 hover:shadow-xs transition-all"
                     >
                       <div className="flex items-center space-x-3">
                         <img
                           src={doctor.avatarUrl || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=120&q=80'}
                           alt={doctor.name}
                           referrerPolicy="no-referrer"
-                          className="w-11 h-11 rounded-xl object-cover border border-slate-700"
+                          className="w-12 h-12 rounded-2xl object-cover border border-slate-200 shrink-0"
                         />
                         <div>
                           <div className="flex items-center space-x-1.5">
-                            <h4 className="text-xs font-bold text-slate-100">{doctor.name}</h4>
-                            <span className="text-[9px] bg-slate-800 text-teal-300 font-mono px-1 rounded">
+                            <h4 className="text-xs font-extrabold text-slate-900">{doctor.name}</h4>
+                            <span className="text-[9px] bg-slate-100 text-slate-600 font-mono font-bold px-1.5 py-0.2 rounded border border-slate-200">
                               {doctor.registrationNumber}
                             </span>
                           </div>
 
-                          <p className="text-[11px] text-slate-400 font-medium">
+                          <p className="text-[11px] text-slate-500 font-semibold">
                             {doctor.qualification} &bull; {doctor.specialization}
                           </p>
 
-                          <div className="flex items-center space-x-2 text-[10px] text-slate-400 mt-0.5">
-                            <span className="flex items-center space-x-0.5 text-amber-300 font-bold">
+                          <div className="flex items-center space-x-2 text-[10px] text-slate-500 mt-0.5 font-medium">
+                            <span className="flex items-center space-x-0.5 text-amber-600 font-extrabold">
                               <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                               <span>{doctor.rating}</span>
-                              <span className="text-slate-500">({doctor.reviewCount})</span>
+                              <span className="text-slate-400 font-normal">({doctor.reviewCount})</span>
                             </span>
                             <span>&bull;</span>
                             <span>{doctor.experienceYears} yrs exp</span>
                             <span>&bull;</span>
-                            <span className="text-emerald-400 font-bold">₹{doctor.consultationFee}</span>
+                            <span className="text-emerald-700 font-extrabold">₹{doctor.consultationFee}</span>
                           </div>
                         </div>
                       </div>
 
                       <button
                         onClick={() => { onSelectDoctor(doctor, clinic); nativeFeedback.tap(); }}
-                        className="bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-md shadow-teal-950 shrink-0 active:scale-95 transition-transform"
+                        className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm shadow-teal-600/20 shrink-0 active:scale-95 transition-transform"
                       >
                         Book Token
                       </button>

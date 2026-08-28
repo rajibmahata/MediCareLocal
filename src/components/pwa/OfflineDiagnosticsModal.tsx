@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   X, 
+  ArrowLeft,
   Database, 
   Wifi, 
   WifiOff, 
@@ -28,6 +29,7 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [storeCounts, setStoreCounts] = useState<Record<string, number>>({});
   const [swStatus, setSwStatus] = useState<string>('Checking...');
+  const [showResetConfirm, setShowResetConfirm] = useState<boolean>(false);
 
   useEffect(() => {
     loadDiagnosticsData();
@@ -37,6 +39,17 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
     } else {
       setSwStatus('Registered & Standby');
     }
+
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
   }, []);
 
   const loadDiagnosticsData = async () => {
@@ -73,8 +86,7 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
     loadDiagnosticsData();
   };
 
-  const handleResetData = () => {
-    if (!confirm('Reset local IndexedDB cache and reload seed data?')) return;
+  const executeResetData = () => {
     localStorage.clear();
     if (window.indexedDB) {
       window.indexedDB.deleteDatabase('CareLocal_DB_v1');
@@ -83,137 +95,147 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg p-5 text-slate-100 shadow-2xl relative my-auto space-y-4">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-9 h-9 rounded-xl bg-teal-950 border border-teal-700 flex items-center justify-center text-teal-300">
-              <Database className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-extrabold text-white">PWA Offline Engine &amp; Storage Inspector</h3>
-              <p className="text-[11px] text-slate-400">IndexedDB Client Cache &amp; Background Sync Queue</p>
-            </div>
-          </div>
+    <div className="w-full max-w-3xl mx-auto space-y-4 pb-12 animate-in fade-in-50 duration-200">
+      {/* Top Header */}
+      <div className="flex items-center justify-between bg-white border border-[#c3c6d6]/60 rounded-2xl px-4 py-3 shadow-xs">
+        <button
+          onClick={() => {
+            onClose();
+            nativeFeedback.tap();
+          }}
+          className="flex items-center space-x-2 text-slate-700 hover:text-[#003d9b] font-bold text-xs transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4 text-[#003d9b]" />
+          <span>Back</span>
+        </button>
 
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-full text-slate-400 hover:text-white bg-slate-800 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        <h2 className="text-sm font-extrabold text-[#0b1c30]">
+          PWA Offline Engine &amp; Storage Inspector
+        </h2>
 
+        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+          IndexedDB Active
+        </span>
+      </div>
+
+      <div className="bg-white border border-[#c3c6d6]/60 rounded-3xl p-5 sm:p-6 text-[#0b1c30] shadow-xs space-y-5">
         {/* Network & Service Worker Status */}
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800 space-y-1">
-            <span className="text-[10px] text-slate-400 uppercase font-mono">CONNECTION STATE</span>
-            <div className="flex items-center space-x-1.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1">
+            <span className="text-[10px] text-slate-400 uppercase font-mono font-bold">CONNECTION STATE</span>
+            <div className="flex items-center space-x-2">
               {isOnline ? (
                 <>
-                  <Wifi className="w-4 h-4 text-emerald-400" />
-                  <span className="font-bold text-emerald-300">Online (Cloud Gateway Active)</span>
+                  <Wifi className="w-4 h-4 text-emerald-600" />
+                  <span className="font-bold text-emerald-800">Online (Cloud Gateway Active)</span>
                 </>
               ) : (
                 <>
-                  <WifiOff className="w-4 h-4 text-amber-400" />
-                  <span className="font-bold text-amber-300">Offline Mode Active</span>
+                  <WifiOff className="w-4 h-4 text-amber-600" />
+                  <span className="font-bold text-amber-800">Offline Mode Active</span>
                 </>
               )}
             </div>
           </div>
 
-          <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800 space-y-1">
-            <span className="text-[10px] text-slate-400 uppercase font-mono">SERVICE WORKER CACHE</span>
-            <p className="font-bold text-teal-300 text-[11px] truncate">{swStatus}</p>
+          <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1">
+            <span className="text-[10px] text-slate-400 uppercase font-mono font-bold">SERVICE WORKER CACHE</span>
+            <p className="font-bold text-[#003d9b] text-xs truncate">{swStatus}</p>
           </div>
         </div>
 
-        {/* IndexedDB Object Store Breakdown */}
-        <div className="bg-slate-950 p-3.5 rounded-2xl border border-slate-800 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-200 flex items-center space-x-1.5">
-              <HardDrive className="w-3.5 h-3.5 text-teal-400" />
-              <span>Local IndexedDB Database Metrics</span>
-            </span>
-            <span className="text-[10px] font-mono text-teal-400">CareLocal_DB_v1</span>
-          </div>
+        {/* Local Stores Record Count */}
+        <div className="space-y-2">
+          <span className="text-xs font-extrabold text-[#0b1c30] flex items-center space-x-1.5">
+            <HardDrive className="w-4 h-4 text-[#003d9b]" />
+            <span>IndexedDB Object Stores (Schema v1)</span>
+          </span>
 
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 text-center">
-            {Object.entries(storeCounts).map(([store, count]) => (
-              <div key={store} className="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
-                <span className="text-[10px] text-slate-400 block">{store}</span>
-                <span className="text-xs font-bold text-white font-mono">{count}</span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            {Object.entries(storeCounts).map(([storeName, count]) => (
+              <div key={storeName} className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span className="text-[11px] text-slate-500 block truncate">{storeName}</span>
+                <span className="text-base font-extrabold text-[#003d9b] font-mono">{count}</span>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Pending Sync Queue Items List */}
-        <div className="bg-slate-950 p-3.5 rounded-2xl border border-slate-800 space-y-2.5">
+        {/* Sync Queue Table */}
+        <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-200 flex items-center space-x-1.5">
-              <RotateCw className={`w-3.5 h-3.5 text-amber-400 ${isSyncing ? 'animate-spin' : ''}`} />
-              <span>Offline Mutation Sync Queue ({syncQueue.length})</span>
+            <span className="text-xs font-extrabold text-[#0b1c30] flex items-center space-x-1.5">
+              <Layers className="w-4 h-4 text-[#003d9b]" />
+              <span>Background Outbox Queue ({syncQueue.length})</span>
             </span>
 
             <button
               onClick={handleManualSync}
               disabled={isSyncing}
-              className="bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 text-xs font-bold px-2.5 py-1 rounded-lg flex items-center space-x-1"
+              className="bg-[#003d9b] hover:bg-[#002d73] text-white text-xs font-bold px-3 py-1.5 rounded-xl flex items-center space-x-1.5 shadow-xs cursor-pointer"
             >
-              <span>{isSyncing ? 'Syncing...' : 'Process Queue'}</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+              <span>{isSyncing ? 'Syncing...' : 'Force Sync'}</span>
             </button>
           </div>
 
-          {syncQueue.length === 0 ? (
-            <p className="text-xs text-slate-500 italic text-center py-2">
-              Sync queue is empty. All local actions are synchronized.
-            </p>
-          ) : (
-            <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
-              {syncQueue.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-slate-900 border border-slate-800 rounded-xl p-2 text-[11px] flex items-center justify-between"
-                >
-                  <div>
-                    <span className="font-bold text-white font-mono">{item.action}</span>
-                    <p className="text-[10px] text-slate-400 font-mono">{item.id}</p>
+          <div className="bg-slate-50 rounded-2xl border border-slate-200 overflow-hidden max-h-48 overflow-y-auto">
+            {syncQueue.length === 0 ? (
+              <div className="p-6 text-center text-xs text-slate-500 flex flex-col items-center justify-center space-y-1">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                <p className="font-semibold">Outbox is clear. All transactions synced.</p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-200 text-xs">
+                {syncQueue.map((item) => (
+                  <div key={item.id} className="p-3 flex items-center justify-between">
+                    <div>
+                      <span className="font-mono text-[11px] text-[#003d9b] uppercase font-bold">{item.operation}</span>
+                      <p className="text-[10px] text-slate-500">{item.entityType} ({item.id})</p>
+                    </div>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      item.status === 'synced' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                    }`}>
+                      {item.status}
+                    </span>
                   </div>
-
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
-                      item.status === 'synced'
-                        ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                        : 'bg-amber-950 text-amber-300 border border-amber-800 animate-pulse'
-                    }`}
-                  >
-                    {item.status}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Footer Actions */}
-        <div className="flex items-center justify-between pt-1 text-xs">
-          <button
-            onClick={handleResetData}
-            className="text-rose-400 hover:text-rose-300 font-semibold flex items-center space-x-1"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Reset Local Database</span>
-          </button>
+        {/* Database Reset Action */}
+        <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">
+            Storage Engine complies with offline-first PWA requirements.
+          </p>
 
-          <button
-            onClick={onClose}
-            className="bg-teal-600 hover:bg-teal-500 text-white font-bold px-4 py-2 rounded-xl"
-          >
-            Done
-          </button>
+          {showResetConfirm ? (
+            <div className="flex items-center space-x-2">
+              <span className="text-xs text-rose-600 font-bold">Are you sure?</span>
+              <button
+                onClick={executeResetData}
+                className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer"
+              >
+                Yes, Reset All
+              </button>
+              <button
+                onClick={() => setShowResetConfirm(false)}
+                className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setShowResetConfirm(true)}
+              className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center space-x-1.5 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Purge &amp; Re-seed IndexedDB</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

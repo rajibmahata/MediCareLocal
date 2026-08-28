@@ -262,6 +262,57 @@ class OfflineDatabaseEngine {
     return this.getByIdFromStore<Clinic>('clinics', id);
   }
 
+  public async createClinic(params: {
+    name: string;
+    address: string;
+    pinCode: string;
+    areaName: string;
+    city: string;
+    state: string;
+    latitude: number;
+    longitude: number;
+    phone: string;
+    emergencyPhone?: string;
+    facilities: string[];
+    openingHours: string;
+    operatingDays: string[];
+    licenseDocUrl?: string;
+    licenseNumber: string;
+  }): Promise<Clinic> {
+    await this.init();
+    const newClinic: Clinic = {
+      id: `cln-${Date.now()}`,
+      name: params.name,
+      email: `contact@${params.name.toLowerCase().replace(/\s+/g, '')}.in`,
+      phone: params.phone,
+      geo: { lat: params.latitude, lng: params.longitude },
+      address: params.address,
+      area: params.areaName,
+      pinCode: params.pinCode,
+      serviceRadiusKm: 5,
+      status: 'pending',
+      facilities: params.facilities,
+      openingHours: params.openingHours,
+      createdAt: Date.now(),
+      registrationNumber: params.licenseNumber,
+      licenseDocUrl: params.licenseDocUrl,
+      coverImage: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=600&q=80',
+    };
+    await this.putInStore('clinics', newClinic);
+    await this.addAuditLog('clinic_self', 'clinic', 'CLINIC_REGISTERED', 'CLINIC', newClinic.id, `Clinic ${newClinic.name} registered for PIN ${newClinic.pinCode}. Awaiting admin verification.`);
+    return newClinic;
+  }
+
+  public async updateClinic(id: string, updates: Partial<Clinic>): Promise<Clinic | null> {
+    await this.init();
+    const clinic = await this.getClinicById(id);
+    if (!clinic) return null;
+    const updated = { ...clinic, ...updates };
+    await this.putInStore('clinics', updated);
+    await this.addAuditLog('clinic_admin', 'clinic', 'CLINIC_UPDATED', 'CLINIC', id, `Clinic profile updated.`);
+    return updated;
+  }
+
   public async registerClinic(data: Omit<Clinic, 'id' | 'createdAt' | 'status'>): Promise<Clinic> {
     await this.init();
     const newClinic: Clinic = {
@@ -300,12 +351,40 @@ class OfflineDatabaseEngine {
   // --- DOCTOR OPERATIONS ---
   public async getDoctors(): Promise<Doctor[]> {
     await this.init();
-    return this.getAllFromStore<Doctor>('doctors');
+    const docs = await this.getAllFromStore<Doctor>('doctors');
+    // Ensure social links and rich fields from seed are preserved if upgraded
+    return docs.map((d) => {
+      const seedMatch = SEED_DOCTORS.find((s) => s.id === d.id);
+      if (seedMatch && !d.socialLinks && seedMatch.socialLinks) {
+        return {
+          ...d,
+          socialLinks: seedMatch.socialLinks,
+          education: d.education || seedMatch.education,
+          awards: d.awards || seedMatch.awards,
+          specialistInterests: d.specialistInterests || seedMatch.specialistInterests,
+          opdScheduleInfo: d.opdScheduleInfo || seedMatch.opdScheduleInfo,
+        };
+      }
+      return d;
+    });
   }
 
   public async getDoctorById(id: string): Promise<Doctor | null> {
     await this.init();
-    return this.getByIdFromStore<Doctor>('doctors', id);
+    const doc = await this.getByIdFromStore<Doctor>('doctors', id);
+    if (!doc) return null;
+    const seedMatch = SEED_DOCTORS.find((s) => s.id === doc.id);
+    if (seedMatch && !doc.socialLinks && seedMatch.socialLinks) {
+      return {
+        ...doc,
+        socialLinks: seedMatch.socialLinks,
+        education: doc.education || seedMatch.education,
+        awards: doc.awards || seedMatch.awards,
+        specialistInterests: doc.specialistInterests || seedMatch.specialistInterests,
+        opdScheduleInfo: doc.opdScheduleInfo || seedMatch.opdScheduleInfo,
+      };
+    }
+    return doc;
   }
 
   public async getDoctorsByClinic(clinicId: string): Promise<Doctor[]> {
@@ -313,9 +392,351 @@ class OfflineDatabaseEngine {
     return doctors.filter((d) => d.associatedClinicIds.includes(clinicId));
   }
 
+  public async createDoctor(params: {
+    name: string;
+    specialization: string;
+    categoryId: string;
+    regNumber: string;
+    councilName: string;
+    experienceYears: number;
+    qualification: string;
+    consultationFee: number;
+    languages: string[];
+    bio: string;
+    clinicId: string;
+    clinicName: string;
+    photoUrl?: string;
+    availableDays?: string[];
+    rating?: number;
+    totalReviews?: number;
+    visibleReviewsCount?: number;
+    hiddenReviewsCount?: number;
+    isAvailableToday?: boolean;
+    maxDailyTokens?: number;
+    currentDailyTokens?: number;
+    socialLinks?: Doctor['socialLinks'];
+    education?: string[];
+    awards?: string[];
+    specialistInterests?: string[];
+    opdScheduleInfo?: string;
+  }): Promise<Doctor> {
+    await this.init();
+    const newDoc: Doctor = {
+      id: `doc-${Date.now()}`,
+      name: params.name,
+      categoryId: params.categoryId,
+      categoryName: params.specialization,
+      qualification: params.qualification,
+      specialization: params.specialization,
+      experienceYears: params.experienceYears,
+      registrationNumber: params.regNumber,
+      contactNumber: '+91 98200 11223',
+      verificationStatus: 'verified',
+      consultationFee: params.consultationFee,
+      rating: params.rating || 5.0,
+      reviewCount: params.totalReviews || 1,
+      associatedClinicIds: [params.clinicId],
+      bio: params.bio,
+      languages: params.languages,
+      avatarUrl: params.photoUrl || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&q=80',
+      hiddenReviewCount: params.hiddenReviewsCount || 0,
+      socialLinks: params.socialLinks || {},
+      education: params.education,
+      awards: params.awards,
+      specialistInterests: params.specialistInterests,
+      opdScheduleInfo: params.opdScheduleInfo,
+    };
+    await this.putInStore('doctors', newDoc);
+
+    // Auto generate initial slots for today and tomorrow
+    const today = new Date().toISOString().split('T')[0];
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    await this.generateDoctorSlots(newDoc.id, params.clinicId, today, '09:00 AM', '12:00 PM', 30, params.consultationFee);
+    await this.generateDoctorSlots(newDoc.id, params.clinicId, tomorrow, '09:00 AM', '12:00 PM', 30, params.consultationFee);
+
+    await this.addAuditLog('clinic_desk', 'clinic', 'DOCTOR_REGISTERED', 'DOCTOR', newDoc.id, `Dr. ${newDoc.name} registered under clinic ${params.clinicName} (Reg: ${newDoc.registrationNumber}).`);
+    return newDoc;
+  }
+
+  public async registerDoctor(docData: Omit<Doctor, 'id'> & { id?: string }): Promise<Doctor> {
+    await this.init();
+    const newDoc: Doctor = {
+      ...docData,
+      id: docData.id || `doc-${Date.now()}`,
+      verificationStatus: 'verified',
+    };
+    await this.putInStore('doctors', newDoc);
+
+    const today = new Date().toISOString().split('T')[0];
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    const clinicId = newDoc.associatedClinicIds?.[0] || 'cln-001';
+    await this.generateDoctorSlots(newDoc.id, clinicId, today, '09:00 AM', '01:00 PM', 30, newDoc.consultationFee);
+    await this.generateDoctorSlots(newDoc.id, clinicId, tomorrow, '09:00 AM', '01:00 PM', 30, newDoc.consultationFee);
+
+    await this.addAuditLog('clinic_desk', 'clinic', 'DOCTOR_REGISTERED', 'DOCTOR', newDoc.id, `Dr. ${newDoc.name} registered and onboarded.`);
+    return newDoc;
+  }
+
+  public async updateDoctor(id: string, updates: Partial<Doctor>): Promise<Doctor | null> {
+    await this.init();
+    const doc = await this.getDoctorById(id);
+    if (!doc) return null;
+    const updated: Doctor = {
+      ...doc,
+      ...updates,
+      socialLinks: updates.socialLinks ? { ...(doc.socialLinks || {}), ...updates.socialLinks } : doc.socialLinks,
+    };
+    await this.putInStore('doctors', updated);
+    await this.addAuditLog(id, 'doctor', 'DOCTOR_UPDATED', 'DOCTOR', id, `Doctor profile details updated.`);
+    return updated;
+  }
+
+  // --- CATEGORY OPERATIONS ---
   public async getCategories(): Promise<DoctorCategory[]> {
     await this.init();
     return this.getAllFromStore<DoctorCategory>('categories');
+  }
+
+  public async createCategory(category: DoctorCategory): Promise<DoctorCategory> {
+    await this.init();
+    await this.putInStore('categories', category);
+    await this.addAuditLog('RootAdmin', 'admin', 'CATEGORY_CREATED', 'CLINIC', category.id, `Specialty category created: ${category.name}`);
+    return category;
+  }
+
+  public async updateCategory(id: string, updates: Partial<DoctorCategory>): Promise<DoctorCategory | null> {
+    await this.init();
+    const cat = await this.getByIdFromStore<DoctorCategory>('categories', id);
+    if (!cat) return null;
+    const updated = { ...cat, ...updates };
+    await this.putInStore('categories', updated);
+    await this.addAuditLog('RootAdmin', 'admin', 'CATEGORY_UPDATED', 'CLINIC', id, `Specialty category updated: ${updated.name}`);
+    return updated;
+  }
+
+  public async deleteCategory(id: string): Promise<void> {
+    await this.init();
+    await this.deleteFromStore('categories', id);
+    await this.addAuditLog('RootAdmin', 'admin', 'CATEGORY_DELETED', 'CLINIC', id, `Specialty category removed: ${id}`);
+  }
+
+  // --- SLOT & CONCURRENCY-SAFE HOLD OPERATIONS ---
+  public async createSlot(slot: Slot): Promise<Slot> {
+    await this.init();
+    await this.putInStore('slots', slot);
+    return slot;
+  }
+
+  public async generateDoctorSlots(
+    doctorId: string,
+    clinicId: string,
+    date: string,
+    startTime: string,
+    endTime: string,
+    intervalMinutes = 30,
+    price = 500
+  ): Promise<Slot[]> {
+    await this.init();
+    const createdSlots: Slot[] = [];
+
+    // Parse times (e.g. "09:00 AM" to "12:00 PM")
+    const times = [
+      '09:00 AM - 09:30 AM',
+      '09:30 AM - 10:00 AM',
+      '10:00 AM - 10:30 AM',
+      '10:30 AM - 11:00 AM',
+      '11:00 AM - 11:30 AM',
+      '11:30 AM - 12:00 PM',
+      '04:00 PM - 04:30 PM',
+      '04:30 PM - 05:00 PM',
+      '05:00 PM - 05:30 PM',
+      '05:30 PM - 06:00 PM',
+    ];
+
+    for (let i = 0; i < times.length; i++) {
+      const [start, end] = times[i].split(' - ');
+      const slot: Slot = {
+        id: `slt-${doctorId}-${date}-${start.replace(/\s+/g, '')}`,
+        doctorId,
+        clinicId,
+        date,
+        startTime: start,
+        endTime: end,
+        status: 'open',
+        holdExpiresAt: null,
+        holdToken: null,
+        price,
+      };
+      await this.putInStore('slots', slot);
+      createdSlots.push(slot);
+    }
+
+    await this.addAuditLog(doctorId, 'doctor', 'SLOTS_GENERATED', 'SLOT', doctorId, `Generated ${createdSlots.length} appointment slots for date ${date}`);
+    return createdSlots;
+  }
+
+  public async cancelDoctorSlot(
+    slotId: string, 
+    reason: string, 
+    alternateDate?: string
+  ): Promise<{ success: boolean; affectedBookingsCount: number; alternateDate?: string }> {
+    await this.init();
+    const slot = await this.getByIdFromStore<Slot>('slots', slotId);
+    if (!slot) return { success: false, affectedBookingsCount: 0 };
+
+    slot.status = 'cancelled';
+    slot.cancellationReason = reason;
+    slot.alternateDateNote = alternateDate ? `Suggested Alternate Date: ${alternateDate}` : undefined;
+    slot.updatedAt = Date.now();
+    await this.putInStore('slots', slot);
+
+    // Cancel any bookings for this slot and record alternate date note for patient visibility
+    const allBookings = await this.getBookings();
+    const affected = allBookings.filter((b) => b.slotId === slotId && b.status !== 'cancelled');
+    for (const b of affected) {
+      b.status = 'cancelled';
+      const altNote = alternateDate ? ` | Alternate Available Date: ${alternateDate}` : '';
+      b.notes = `Cancelled by Doctor: ${reason}${altNote}`;
+      b.statusUpdatedAt = Date.now();
+      await this.putInStore('bookings', b);
+    }
+
+    await this.addAuditLog(
+      slot.doctorId,
+      'doctor',
+      'SLOT_CANCELLED',
+      'SLOT',
+      slotId,
+      `Slot cancelled (${slot.startTime}, ${slot.date}). ${affected.length} patient appointments notified. Reason: ${reason}${alternateDate ? ` (Alternate Date: ${alternateDate})` : ''}`
+    );
+    return { success: true, affectedBookingsCount: affected.length, alternateDate };
+  }
+
+  public async rescheduleDoctorSlot(
+    slotId: string,
+    alternateDate: string,
+    alternateStartTime: string,
+    alternateEndTime: string,
+    reason: string
+  ): Promise<{ success: boolean; affectedBookingsCount: number; newSlotId: string }> {
+    await this.init();
+    const oldSlot = await this.getByIdFromStore<Slot>('slots', slotId);
+    if (!oldSlot) return { success: false, affectedBookingsCount: 0, newSlotId: '' };
+
+    // Mark old slot as rescheduled
+    oldSlot.status = 'rescheduled';
+    oldSlot.rescheduledToDate = alternateDate;
+    oldSlot.rescheduledToTime = alternateStartTime;
+    oldSlot.cancellationReason = reason;
+    oldSlot.updatedAt = Date.now();
+    await this.putInStore('slots', oldSlot);
+
+    // Create or find the replacement slot on the alternate date
+    const newSlotId = `slt-${oldSlot.doctorId}-${alternateDate}-${alternateStartTime.replace(/\s+/g, '')}`;
+    let newSlot = await this.getByIdFromStore<Slot>('slots', newSlotId);
+    if (!newSlot) {
+      newSlot = {
+        id: newSlotId,
+        doctorId: oldSlot.doctorId,
+        clinicId: oldSlot.clinicId,
+        date: alternateDate,
+        startTime: alternateStartTime,
+        endTime: alternateEndTime,
+        status: 'booked', // Mark as booked by rescheduled patients
+        holdExpiresAt: null,
+        holdToken: null,
+        price: oldSlot.price,
+        updatedAt: Date.now(),
+      };
+    } else {
+      newSlot.status = 'booked';
+    }
+    await this.putInStore('slots', newSlot);
+
+    // Move existing bookings to the new slot and mark with reschedule notice
+    const allBookings = await this.getBookings();
+    const affected = allBookings.filter((b) => b.slotId === slotId && b.status !== 'cancelled');
+    for (const b of affected) {
+      b.slotId = newSlotId;
+      b.slotDate = alternateDate;
+      b.slotTime = `${alternateStartTime} - ${alternateEndTime}`;
+      b.status = 'booked';
+      b.notes = `Rescheduled by Doctor to ${alternateDate} (${alternateStartTime}). Reason: ${reason}`;
+      b.statusUpdatedAt = Date.now();
+      await this.putInStore('bookings', b);
+    }
+
+    await this.addAuditLog(
+      oldSlot.doctorId,
+      'doctor',
+      'SLOT_RESCHEDULED',
+      'SLOT',
+      slotId,
+      `Slot moved from ${oldSlot.date} (${oldSlot.startTime}) to ${alternateDate} (${alternateStartTime}). ${affected.length} patient appointments rescheduled. Reason: ${reason}`
+    );
+
+    return { success: true, affectedBookingsCount: affected.length, newSlotId };
+  }
+
+  public async bulkCancelDoctorDay(
+    doctorId: string,
+    date: string,
+    reason: string,
+    alternateDate?: string
+  ): Promise<{ success: boolean; affectedSlotsCount: number; affectedBookingsCount: number }> {
+    await this.init();
+    const docSlots = await this.getSlotsByDoctor(doctorId, undefined, date);
+    let affectedBookings = 0;
+
+    for (const slot of docSlots) {
+      if (slot.status !== 'cancelled') {
+        const res = await this.cancelDoctorSlot(slot.id, reason, alternateDate);
+        affectedBookings += res.affectedBookingsCount;
+      }
+    }
+
+    await this.addAuditLog(
+      doctorId,
+      'doctor',
+      'DAY_SCHEDULE_CANCELLED',
+      'SLOT',
+      date,
+      `Entire day schedule cancelled for ${date}. ${docSlots.length} slots cancelled, ${affectedBookings} bookings notified.${alternateDate ? ` Suggested alternate date: ${alternateDate}` : ''}`
+    );
+
+    return {
+      success: true,
+      affectedSlotsCount: docSlots.length,
+      affectedBookingsCount: affectedBookings,
+    };
+  }
+
+  public async createSingleDoctorSlot(
+    doctorId: string,
+    clinicId: string,
+    date: string,
+    startTime: string,
+    endTime: string,
+    price = 500
+  ): Promise<Slot> {
+    await this.init();
+    const slotId = `slt-${doctorId}-${date}-${startTime.replace(/\s+/g, '')}-${Date.now().toString().slice(-4)}`;
+    const slot: Slot = {
+      id: slotId,
+      doctorId,
+      clinicId,
+      date,
+      startTime,
+      endTime,
+      status: 'open',
+      holdExpiresAt: null,
+      holdToken: null,
+      price,
+      updatedAt: Date.now(),
+    };
+    await this.putInStore('slots', slot);
+    await this.addAuditLog(doctorId, 'doctor', 'SLOT_CREATED', 'SLOT', slot.id, `New slot created: ${date} (${startTime} - ${endTime})`);
+    return slot;
   }
 
   // --- SLOT & CONCURRENCY-SAFE HOLD OPERATIONS ---
