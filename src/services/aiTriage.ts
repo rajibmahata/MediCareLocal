@@ -13,22 +13,16 @@ export interface TriageResult {
 
 const SYMPTOM_MAP: { keywords: string[]; categoryId: string; categoryName: string; note: string }[] = [
   {
-    keywords: ['fever', 'cold', 'cough', 'chills', 'weakness', 'vomiting', 'loose motion', 'diarrhea', 'flu', 'headache', 'infection'],
-    categoryId: 'cat-gp',
-    categoryName: 'General Physician',
-    note: 'Common infectious / systemic symptoms are best evaluated first by a family general physician.',
+    keywords: ['chest pain', 'heart', 'palpitation', 'bp', 'blood pressure', 'hypertension', 'ecg', 'cholesterol', 'breathless on walking'],
+    categoryId: 'cat-cardio',
+    categoryName: 'Cardiologist',
+    note: 'Cardiac, vascular and blood pressure health evaluation.',
   },
   {
     keywords: ['baby', 'infant', 'child', 'toddler', 'vaccine', 'vaccination', 'crying', 'milestone', 'pediatric'],
     categoryId: 'cat-ped',
     categoryName: 'Pediatrician',
     note: 'Specialized healthcare for infants, toddlers, and pediatric developmental assessments.',
-  },
-  {
-    keywords: ['chest pain', 'heart', 'palpitation', 'bp', 'blood pressure', 'hypertension', 'ecg', 'cholesterol', 'breathless on walking'],
-    categoryId: 'cat-cardio',
-    categoryName: 'Cardiologist',
-    note: 'Cardiac, vascular and blood pressure health evaluation.',
   },
   {
     keywords: ['skin', 'rash', 'acne', 'itching', 'pimple', 'hairfall', 'dandruff', 'eczema', 'allergy on skin', 'patches'],
@@ -71,6 +65,12 @@ const SYMPTOM_MAP: { keywords: string[]; categoryId: string; categoryName: strin
     categoryId: 'cat-psych',
     categoryName: 'Psychiatrist',
     note: 'Mental wellness, mood stability, and sleep health support.',
+  },
+  {
+    keywords: ['fever', 'cold', 'cough', 'chills', 'weakness', 'vomiting', 'loose motion', 'diarrhea', 'flu', 'headache', 'infection'],
+    categoryId: 'cat-gp',
+    categoryName: 'General Physician',
+    note: 'Common infectious / systemic symptoms are best evaluated first by a family general physician.',
   },
 ];
 

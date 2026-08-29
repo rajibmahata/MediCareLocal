@@ -142,9 +142,30 @@ class OfflineDatabaseEngine {
     }
   }
 
+  public async resetToSeedData(): Promise<void> {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('carelocal_seeded');
+      this.initLocalStorageFallback();
+    }
+    if (this.db) {
+      await this.bulkInsert('clinics', SEED_CLINICS);
+      await this.bulkInsert('doctors', SEED_DOCTORS);
+      await this.bulkInsert('categories', SEED_CATEGORIES);
+      await this.bulkInsert('slots', generateInitialSlots());
+      await this.bulkInsert('bookings', generateInitialBookings());
+      await this.bulkInsert('reviews', SEED_REVIEWS);
+      await this.bulkInsert('consents', SEED_CONSENTS);
+      await this.bulkInsert('auditLogs', SEED_AUDIT_LOGS);
+      await this.bulkInsert('syncQueue', []);
+    }
+  }
+
   // --- GENERIC IDB OPERATIONS ---
   private async getAllFromStore<T>(storeName: DBStoreName): Promise<T[]> {
     if (!this.db) {
+      if (typeof localStorage !== 'undefined' && !localStorage.getItem('carelocal_seeded')) {
+        this.initLocalStorageFallback();
+      }
       const data = localStorage.getItem(`carelocal_${storeName}`);
       return data ? JSON.parse(data) : [];
     }
@@ -158,6 +179,9 @@ class OfflineDatabaseEngine {
         req.onerror = () => reject(req.error);
       } catch (err) {
         // Fallback to localstorage
+        if (typeof localStorage !== 'undefined' && !localStorage.getItem('carelocal_seeded')) {
+          this.initLocalStorageFallback();
+        }
         const data = localStorage.getItem(`carelocal_${storeName}`);
         resolve(data ? JSON.parse(data) : []);
       }
@@ -166,6 +190,9 @@ class OfflineDatabaseEngine {
 
   private async getByIdFromStore<T>(storeName: DBStoreName, id: string): Promise<T | null> {
     if (!this.db) {
+      if (typeof localStorage !== 'undefined' && !localStorage.getItem('carelocal_seeded')) {
+        this.initLocalStorageFallback();
+      }
       const items: T[] = JSON.parse(localStorage.getItem(`carelocal_${storeName}`) || '[]');
       return (items as any).find((item: any) => item.id === id) || null;
     }
@@ -178,13 +205,20 @@ class OfflineDatabaseEngine {
         req.onsuccess = () => resolve(req.result || null);
         req.onerror = () => reject(req.error);
       } catch (err) {
-        resolve(null);
+        if (typeof localStorage !== 'undefined' && !localStorage.getItem('carelocal_seeded')) {
+          this.initLocalStorageFallback();
+        }
+        const items: T[] = JSON.parse(localStorage.getItem(`carelocal_${storeName}`) || '[]');
+        resolve((items as any).find((item: any) => item.id === id) || null);
       }
     });
   }
 
   private async putInStore<T extends { id: string }>(storeName: DBStoreName, item: T): Promise<void> {
     if (!this.db) {
+      if (typeof localStorage !== 'undefined' && !localStorage.getItem('carelocal_seeded')) {
+        this.initLocalStorageFallback();
+      }
       const items: T[] = JSON.parse(localStorage.getItem(`carelocal_${storeName}`) || '[]');
       const idx = items.findIndex((i: any) => i.id === item.id);
       if (idx >= 0) items[idx] = item;
@@ -793,32 +827,73 @@ class OfflineDatabaseEngine {
     }
   }
 
-  public async holdSlot(slotId: string, ttlSeconds = 300): Promise<{ success: boolean; holdToken?: string; expiresAt?: number; error?: string }> {
+  public async getSlotById(slotId: string): Promise<Slot | null> {
     await this.init();
-    await this.cleanExpiredHolds();
+    return this.getByIdFromStore<Slot>('slots', slotId);
+  }
+
+  // Mutex locks for atomic slot operations
+  private slotLocks = new Map<string, Promise<void>>();
+
+  public async holdSlot(slotId: string, ttlSeconds = 300): Promise<{ success: boolean; holdToken?: string; expiresAt?: number; error?: string }> {
+    while (this.slotLocks.has(slotId)) {
+      await this.slotLocks.get(slotId);
+    }
+
+    let releaseLock: () => void = () => {};
+    const lockPromise = new Promise<void>((resolve) => {
+      releaseLock = resolve;
+    });
+    this.slotLocks.set(slotId, lockPromise);
+
+    try {
+      await this.init();
+      await this.cleanExpiredHolds();
+      const slot = await this.getByIdFromStore<Slot>('slots', slotId);
+
+      if (!slot) {
+        return { success: false, error: 'Slot not found' };
+      }
+
+      if (slot.status === 'booked') {
+        return { success: false, error: 'This slot has already been booked by another patient.' };
+      }
+
+      if (slot.status === 'held' && slot.holdExpiresAt && slot.holdExpiresAt > Date.now()) {
+        return { success: false, error: 'Slot is temporarily held by another user. Try again in 2 minutes.' };
+      }
+
+      const holdToken = `HT-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+      const expiresAt = Date.now() + ttlSeconds * 1000;
+
+      slot.status = 'held';
+      slot.holdExpiresAt = expiresAt;
+      slot.holdToken = holdToken;
+      await this.putInStore('slots', slot);
+
+      return { success: true, holdToken, expiresAt };
+    } finally {
+      this.slotLocks.delete(slotId);
+      releaseLock();
+    }
+  }
+
+  public async releaseSlot(slotId: string, holdToken?: string): Promise<boolean> {
+    await this.init();
     const slot = await this.getByIdFromStore<Slot>('slots', slotId);
+    if (!slot) return false;
 
-    if (!slot) {
-      return { success: false, error: 'Slot not found' };
+    if (slot.status === 'held') {
+      if (holdToken && slot.holdToken && slot.holdToken !== holdToken) {
+        return false;
+      }
+      slot.status = 'open';
+      slot.holdToken = null;
+      slot.holdExpiresAt = null;
+      await this.putInStore('slots', slot);
+      return true;
     }
-
-    if (slot.status === 'booked') {
-      return { success: false, error: 'This slot has already been booked by another patient.' };
-    }
-
-    if (slot.status === 'held' && slot.holdExpiresAt && slot.holdExpiresAt > Date.now()) {
-      return { success: false, error: 'Slot is temporarily held by another user. Try again in 2 minutes.' };
-    }
-
-    const holdToken = `HT-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
-    const expiresAt = Date.now() + ttlSeconds * 1000;
-
-    slot.status = 'held';
-    slot.holdExpiresAt = expiresAt;
-    slot.holdToken = holdToken;
-    await this.putInStore('slots', slot);
-
-    return { success: true, holdToken, expiresAt };
+    return false;
   }
 
   // --- BOOKING OPERATIONS (ROBUST OFFLINE & ONLINE) ---
@@ -834,9 +909,13 @@ class OfflineDatabaseEngine {
 
   public async getBookingsByPatient(patientPhoneOrId: string): Promise<Booking[]> {
     const all = await this.getBookings();
-    return all.filter(
-      (b) => b.patientId === patientPhoneOrId || b.patientPhone === patientPhoneOrId
-    ).sort((a, b) => b.createdAt - a.createdAt);
+    const cleanQuery = patientPhoneOrId.replace(/\D/g, '');
+    return all.filter((b) => {
+      if (b.patientId === patientPhoneOrId) return true;
+      if (b.patientPhone === patientPhoneOrId) return true;
+      if (cleanQuery && b.patientPhone && b.patientPhone.replace(/\D/g, '').endsWith(cleanQuery.slice(-10))) return true;
+      return false;
+    }).sort((a, b) => b.createdAt - a.createdAt);
   }
 
   public async getBookingsByClinic(clinicId: string, date?: string): Promise<Booking[]> {
@@ -862,13 +941,30 @@ class OfflineDatabaseEngine {
     holdToken?: string;
     patientName: string;
     patientPhone: string;
-    patientEmail: string;
+    patientEmail?: string;
     notes?: string;
     isOffline?: boolean;
+    age?: number;
+    gender?: string;
   }): Promise<{ success: boolean; booking?: Booking; error?: string }> {
     await this.init();
     const slot = await this.getByIdFromStore<Slot>('slots', params.slotId);
     if (!slot) return { success: false, error: 'Slot not found' };
+
+    if (slot.status === 'booked') {
+      return { success: false, error: 'This slot has already been booked by another patient.' };
+    }
+
+    if (slot.status === 'held') {
+      if (!params.holdToken || (slot.holdToken && params.holdToken !== slot.holdToken)) {
+        return { success: false, error: 'Invalid or expired slot hold token. Please hold the slot again.' };
+      }
+      if (slot.holdExpiresAt && slot.holdExpiresAt < Date.now()) {
+        return { success: false, error: 'Slot hold expired. Please re-hold your slot.' };
+      }
+    } else if (params.holdToken && params.holdToken !== slot.holdToken) {
+      return { success: false, error: 'Invalid hold token for this slot.' };
+    }
 
     const doctor = await this.getDoctorById(slot.doctorId);
     const clinic = await this.getClinicById(slot.clinicId);
@@ -1028,7 +1124,11 @@ class OfflineDatabaseEngine {
     return review;
   }
 
-  public async toggleHideReview(reviewId: string, doctorId: string): Promise<{ success: boolean; review?: Review; error?: string }> {
+  public async toggleHideReview(
+    reviewId: string,
+    doctorId: string,
+    reason?: string
+  ): Promise<{ success: boolean; review?: Review; error?: string; currentHiddenCount?: number; maxAllowed?: number }> {
     await this.init();
     const review = await this.getByIdFromStore<Review>('reviews', reviewId);
     if (!review) return { success: false, error: 'Review not found' };
@@ -1072,7 +1172,12 @@ class OfflineDatabaseEngine {
       `Doctor ${doctor.name} ${isHiding ? 'hid' : 'unhid'} review ${reviewId}. Overall rating remains mathematically intact.`
     );
 
-    return { success: true, review };
+    return {
+      success: true,
+      review,
+      currentHiddenCount: doctor.hiddenReviewCount,
+      maxAllowed: 10,
+    };
   }
 
   public async addReviewComment(reviewId: string, comment: string, authorName: string): Promise<Review | null> {
@@ -1182,6 +1287,7 @@ class OfflineDatabaseEngine {
       exportedAt: new Date().toISOString(),
       regime: 'India Digital Personal Data Protection (DPDP) Act, 2023 & Rules 2025',
       subjectIdentifier: patientPhoneOrId,
+      userPhone: patientPhoneOrId,
       dataRecords: {
         appointments: bookings,
         consentHistory: consents,
@@ -1194,9 +1300,15 @@ class OfflineDatabaseEngine {
     await this.init();
     const bookings = await this.getBookings();
     let count = 0;
+    const cleanTarget = patientPhoneOrId.replace(/\D/g, '');
 
     for (const b of bookings) {
-      if (b.patientId === patientPhoneOrId || b.patientPhone === patientPhoneOrId) {
+      const bPhoneClean = b.patientPhone ? b.patientPhone.replace(/\D/g, '') : '';
+      const matchesPhone = cleanTarget && bPhoneClean.endsWith(cleanTarget.slice(-10));
+      const matchesId = b.patientId === patientPhoneOrId;
+
+      if (matchesId || matchesPhone) {
+        b.patientId = `pat-erased-${Date.now()}`;
         b.patientName = '[Anonymized DPDP User]';
         b.patientPhone = '+91 00000 00000';
         b.patientEmail = 'erased@anonymized.dpdp';

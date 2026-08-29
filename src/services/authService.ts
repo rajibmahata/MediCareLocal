@@ -471,7 +471,7 @@ class AuthServiceEngine {
 
   // --- 4. ADMIN LOGIN ---
   public loginAdmin(mfaCode: string): { success: boolean; user?: UserProfile; error?: string } {
-    if (mfaCode !== '894021' && mfaCode.length !== 6) {
+    if (mfaCode !== '894021') {
       return { success: false, error: 'Invalid MFA TOTP Code. Use test code 894021.' };
     }
     const admin = this.registeredUsers.find((u) => u.role === 'admin') || DEMO_PRESET_PROFILES[6];
@@ -480,6 +480,14 @@ class AuthServiceEngine {
     this.notify();
     nativeFeedback.success();
     return { success: true, user: admin };
+  }
+
+  public resetToDemoProfiles(): void {
+    this.registeredUsers = [...DEMO_PRESET_PROFILES];
+    this.currentUser = this.registeredUsers[0];
+    this.saveAllUsers();
+    this.saveSession();
+    this.notify();
   }
 
   // Legacy helper
