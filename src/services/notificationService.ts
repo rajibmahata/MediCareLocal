@@ -6,6 +6,7 @@
 
 import { LanguageCode } from '../types';
 import { nativeFeedback } from './nativeFeedback';
+import { safeStorage } from './safeStorage';
 
 export type NotificationChannel = 'WHATSAPP' | 'SMS' | 'EMAIL';
 export type NotificationStatus = 'queued' | 'sent' | 'delivered' | 'read' | 'fallback_triggered';
@@ -47,7 +48,7 @@ class NotificationWorkerEngine {
 
   private loadFromStorage() {
     try {
-      const data = localStorage.getItem('carelocal_notifications');
+      const data = safeStorage.getItem('carelocal_notifications');
       if (data) {
         this.notifications = JSON.parse(data);
       } else {
@@ -91,7 +92,7 @@ class NotificationWorkerEngine {
 
   private saveToStorage() {
     try {
-      localStorage.setItem('carelocal_notifications', JSON.stringify(this.notifications));
+      safeStorage.setItem('carelocal_notifications', JSON.stringify(this.notifications));
     } catch (e) {}
   }
 

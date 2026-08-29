@@ -8,7 +8,8 @@ const DOCTOR_REG_REGEX = /^(?:MCI|NMC|WBMC|MMC|KMC|TNMC|DMC|APMC|GMC|RMC|UPMC|BM
 // 1. Authentication Schemas
 export const OtpRequestSchema = z.object({
   phone: z
-    .string({ required_error: 'Phone number is required' })
+    .string()
+    .min(1, { message: 'Phone number is required' })
     .trim()
     .refine((val) => INDIAN_PHONE_REGEX.test(val.replace(/\s+/g, '')), {
       message: 'Invalid Indian mobile number. Must be a valid 10-digit number starting with 6-9.',
@@ -17,13 +18,15 @@ export const OtpRequestSchema = z.object({
 
 export const OtpVerifySchema = z.object({
   phone: z
-    .string({ required_error: 'Phone number is required' })
+    .string()
+    .min(1, { message: 'Phone number is required' })
     .trim()
     .refine((val) => INDIAN_PHONE_REGEX.test(val.replace(/\s+/g, '')), {
       message: 'Invalid Indian mobile number.',
     }),
   otp: z
-    .string({ required_error: 'OTP is required' })
+    .string()
+    .min(1, { message: 'OTP is required' })
     .trim()
     .length(6, { message: 'OTP must be exactly 6 digits' })
     .regex(/^\d{6}$/, { message: 'OTP must contain digits only' }),
@@ -125,9 +128,7 @@ export const CreateBookingSchema = z.object({
 });
 
 export const UpdateBookingStatusSchema = z.object({
-  status: z.enum(['waiting', 'in_progress', 'done', 'cancelled', 'no_show'], {
-    errorMap: () => ({ message: 'Status must be one of: waiting, in_progress, done, cancelled, no_show' }),
-  }),
+  status: z.enum(['waiting', 'in_progress', 'done', 'cancelled', 'no_show']),
   notes: z.string().trim().optional(),
 });
 
@@ -173,9 +174,21 @@ export const PrivacyErasureSchema = z.object({
   }),
 });
 
+// 6. Application Logging Schemas
+export const IngestLogSchema = z.object({
+  level: z.enum(['DEBUG', 'INFO', 'WARN', 'ERROR', 'AUDIT', 'ACCESS']).default('INFO'),
+  category: z.enum(['HTTP', 'AUTH', 'BOOKING', 'CLINICAL', 'TRIAGE', 'DPDP_PRIVACY', 'SYSTEM', 'SECURITY', 'SYNC', 'CLIENT']).default('CLIENT'),
+  message: z.string().trim().min(1, { message: 'Log message is required' }),
+  source: z.enum(['server', 'client', 'background']).default('client'),
+  traceId: z.string().trim().optional(),
+  metadata: z.record(z.string(), z.any()).optional(),
+  stackTrace: z.string().trim().optional(),
+});
+
 // Validation Runner for Swagger Validation endpoint
 export const SwaggerValidatePayloadSchema = z.object({
   endpoint: z.string().trim().min(1, { message: 'Endpoint path is required' }),
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
-  payload: z.record(z.any()).default({}),
+  payload: z.record(z.string(), z.any()).default({}),
 });
+

@@ -22,11 +22,12 @@ export function validateRequest(schemas: ValidationTarget) {
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        const issues = error.errors.map((err) => ({
-          path: err.path.join('.'),
-          field: err.path[err.path.length - 1] ? String(err.path[err.path.length - 1]) : 'root',
-          message: err.message,
-          code: err.code,
+        const rawIssues = (error as any).issues || (error as any).errors || [];
+        const issues = rawIssues.map((err: any) => ({
+          path: Array.isArray(err.path) ? err.path.join('.') : '',
+          field: Array.isArray(err.path) && err.path[err.path.length - 1] ? String(err.path[err.path.length - 1]) : 'root',
+          message: err.message || 'Validation error',
+          code: err.code || 'custom',
         }));
 
         res.status(400).json({

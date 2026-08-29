@@ -224,3 +224,53 @@ export interface SearchFilters {
   availableToday: boolean;
   distanceKm: number;
 }
+
+export type AppLogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | 'AUDIT' | 'ACCESS';
+
+export type AppLogCategory = 
+  | 'HTTP'
+  | 'AUTH'
+  | 'BOOKING'
+  | 'CLINICAL'
+  | 'TRIAGE'
+  | 'DPDP_PRIVACY'
+  | 'SYSTEM'
+  | 'SECURITY'
+  | 'SYNC'
+  | 'CLIENT';
+
+export interface AppLogEntry {
+  id: string;
+  timestamp: string; // ISO 8601
+  timestampMs: number;
+  level: AppLogLevel;
+  category: AppLogCategory;
+  message: string;
+  traceId: string;
+  source: 'server' | 'client' | 'background';
+  method?: string;
+  url?: string;
+  statusCode?: number;
+  durationMs?: number;
+  ip?: string;
+  userAgent?: string;
+  actorId?: string;
+  actorType?: 'patient' | 'doctor' | 'clinic' | 'admin' | 'anonymous' | 'system';
+  metadata?: Record<string, any>;
+  stackTrace?: string;
+}
+
+export interface AppLogStats {
+  totalCount: number;
+  infoCount: number;
+  warnCount: number;
+  errorCount: number;
+  auditCount: number;
+  accessCount: number;
+  avgDurationMs: number;
+  p95DurationMs: number;
+  errorRatePercent: number;
+  requestsLastHour: number;
+  categoryBreakdown: Record<string, number>;
+}
+

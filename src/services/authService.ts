@@ -6,6 +6,7 @@
 
 import { PortalRole } from '../types';
 import { nativeFeedback } from './nativeFeedback';
+import { safeStorage } from './safeStorage';
 
 export interface DependentMember {
   id: string;
@@ -190,8 +191,8 @@ class AuthServiceEngine {
 
   private loadSession() {
     try {
-      const saved = localStorage.getItem('carelocal_auth_user');
-      const savedAll = localStorage.getItem('carelocal_all_users');
+      const saved = safeStorage.getItem('carelocal_auth_user');
+      const savedAll = safeStorage.getItem('carelocal_all_users');
       if (savedAll) {
         this.registeredUsers = JSON.parse(savedAll);
       } else {
@@ -212,13 +213,13 @@ class AuthServiceEngine {
 
   private saveSession() {
     try {
-      localStorage.setItem('carelocal_auth_user', JSON.stringify(this.currentUser));
+      safeStorage.setItem('carelocal_auth_user', JSON.stringify(this.currentUser));
     } catch (e) {}
   }
 
   private saveAllUsers() {
     try {
-      localStorage.setItem('carelocal_all_users', JSON.stringify(this.registeredUsers));
+      safeStorage.setItem('carelocal_all_users', JSON.stringify(this.registeredUsers));
     } catch (e) {}
   }
 

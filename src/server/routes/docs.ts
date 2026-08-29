@@ -22,6 +22,7 @@ const endpointSchemaMap: Record<string, Record<string, ZodSchema<any>>> = {
   '/api/privacy/erasure': { POST: schemas.PrivacyErasureSchema },
   '/api/reviews': { POST: schemas.CreateReviewSchema },
   '/api/reviews/{id}/toggle-hide': { PATCH: schemas.ToggleHideReviewSchema },
+  '/api/logs/ingest': { POST: schemas.IngestLogSchema },
 };
 
 // 1. Raw OpenAPI Spec JSON

@@ -18,13 +18,15 @@ import {
   Award,
   Layers,
   FileCheck,
-  FileCode2
+  FileCode2,
+  Activity
 } from 'lucide-react';
 import { Clinic, DoctorCategory, DataRequest, AuditLog, LanguageCode } from '../../types';
 import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { ApiSwaggerConsole } from './ApiSwaggerConsole';
+import { ApplicationLogsConsole } from './ApplicationLogsConsole';
 
 interface AdminPortalProps {
   currentLanguage: LanguageCode;
@@ -32,7 +34,7 @@ interface AdminPortalProps {
 
 export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => {
   const t = TRANSLATIONS[currentLanguage];
-  const [activeTab, setActiveTab] = useState<'approvals' | 'categories' | 'dpdp_requests' | 'audit_logs' | 'api_swagger'>('approvals');
+  const [activeTab, setActiveTab] = useState<'approvals' | 'categories' | 'dpdp_requests' | 'audit_logs' | 'app_logs' | 'api_swagger'>('approvals');
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [categories, setCategories] = useState<DoctorCategory[]>([]);
   const [dataRequests, setDataRequests] = useState<DataRequest[]>([]);
@@ -101,10 +103,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => 
         </div>
 
         {/* Tab Controls */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl text-xs font-bold">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl text-xs font-bold">
           <button
+            id="tab-btn-approvals"
             onClick={() => { setActiveTab('approvals'); nativeFeedback.tap(); }}
-            className={`py-2 px-2.5 rounded-xl transition-all cursor-pointer text-center ${
+            className={`py-2 px-2 rounded-xl transition-all cursor-pointer text-center ${
               activeTab === 'approvals'
                 ? 'bg-white text-[#003d9b] shadow-xs'
                 : 'text-slate-600 hover:text-[#0b1c30]'
@@ -114,8 +117,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => 
           </button>
 
           <button
+            id="tab-btn-categories"
             onClick={() => { setActiveTab('categories'); nativeFeedback.tap(); }}
-            className={`py-2 px-2.5 rounded-xl transition-all cursor-pointer text-center ${
+            className={`py-2 px-2 rounded-xl transition-all cursor-pointer text-center ${
               activeTab === 'categories'
                 ? 'bg-white text-[#003d9b] shadow-xs'
                 : 'text-slate-600 hover:text-[#0b1c30]'
@@ -125,8 +129,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => 
           </button>
 
           <button
+            id="tab-btn-dpdp"
             onClick={() => { setActiveTab('dpdp_requests'); nativeFeedback.tap(); }}
-            className={`py-2 px-2.5 rounded-xl transition-all cursor-pointer text-center ${
+            className={`py-2 px-2 rounded-xl transition-all cursor-pointer text-center ${
               activeTab === 'dpdp_requests'
                 ? 'bg-white text-[#003d9b] shadow-xs'
                 : 'text-slate-600 hover:text-[#0b1c30]'
@@ -136,14 +141,41 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => 
           </button>
 
           <button
+            id="tab-btn-audit-logs"
             onClick={() => { setActiveTab('audit_logs'); nativeFeedback.tap(); }}
-            className={`py-2 px-2.5 rounded-xl transition-all cursor-pointer text-center ${
+            className={`py-2 px-2 rounded-xl transition-all cursor-pointer text-center ${
               activeTab === 'audit_logs'
                 ? 'bg-white text-[#003d9b] shadow-xs'
                 : 'text-slate-600 hover:text-[#0b1c30]'
             }`}
           >
-            Audit Logs ({auditLogs.length})
+            Audit ({auditLogs.length})
+          </button>
+
+          <button
+            id="tab-btn-app-logs"
+            onClick={() => { setActiveTab('app_logs'); nativeFeedback.tap(); }}
+            className={`py-2 px-2 rounded-xl transition-all cursor-pointer text-center flex items-center justify-center gap-1 ${
+              activeTab === 'app_logs'
+                ? 'bg-white text-[#003d9b] shadow-xs'
+                : 'text-slate-600 hover:text-[#0b1c30]'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+            <span>App Logs</span>
+          </button>
+
+          <button
+            id="tab-btn-api-swagger"
+            onClick={() => { setActiveTab('api_swagger'); nativeFeedback.tap(); }}
+            className={`py-2 px-2 rounded-xl transition-all cursor-pointer text-center flex items-center justify-center gap-1 ${
+              activeTab === 'api_swagger'
+                ? 'bg-white text-[#003d9b] shadow-xs'
+                : 'text-slate-600 hover:text-[#0b1c30]'
+            }`}
+          >
+            <FileCode2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+            <span>API Docs</span>
           </button>
         </div>
       </div>
@@ -329,6 +361,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => 
             ))}
           </div>
         </div>
+      )}
+
+      {/* TAB 5: Application Logs Telemetry Console */}
+      {activeTab === 'app_logs' && (
+        <ApplicationLogsConsole />
+      )}
+
+      {/* TAB 6: API Swagger Console & Schema Validation */}
+      {activeTab === 'api_swagger' && (
+        <ApiSwaggerConsole />
       )}
     </div>
   );

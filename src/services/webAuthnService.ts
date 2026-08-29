@@ -7,6 +7,7 @@
 import { PortalRole } from '../types';
 import { UserProfile, authService, DEMO_PRESET_PROFILES } from './authService';
 import { nativeFeedback } from './nativeFeedback';
+import { safeStorage } from './safeStorage';
 
 export interface PasskeyCredentialRecord {
   id: string; // Base64URL string of credential ID
@@ -63,7 +64,7 @@ class WebAuthnEngine {
 
   private loadFromStorage() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = safeStorage.getItem(STORAGE_KEY);
       if (raw) {
         this.cachedCredentials = JSON.parse(raw);
       } else {
@@ -112,7 +113,7 @@ class WebAuthnEngine {
 
   private saveToStorage() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.cachedCredentials));
+      safeStorage.setItem(STORAGE_KEY, JSON.stringify(this.cachedCredentials));
     } catch (e) {}
   }
 

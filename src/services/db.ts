@@ -24,6 +24,7 @@ import {
   SEED_CONSENTS,
   SEED_AUDIT_LOGS,
 } from './seedData';
+import { safeStorage } from './safeStorage';
 
 const DB_NAME = 'CareLocal_DB_v1';
 const DB_VERSION = 1;
@@ -56,7 +57,6 @@ class OfflineDatabaseEngine {
     return new Promise((resolve) => {
       try {
         if (typeof window === 'undefined' || !window.indexedDB) {
-          console.warn('IndexedDB not available, using fallback storage');
           this.initLocalStorageFallback();
           this.isInitialized = true;
           resolve();
@@ -111,18 +111,18 @@ class OfflineDatabaseEngine {
 
   // --- FALLBACK LOCALSTORAGE METHODS ---
   private initLocalStorageFallback() {
-    if (!localStorage.getItem('carelocal_seeded')) {
-      localStorage.setItem('carelocal_clinics', JSON.stringify(SEED_CLINICS));
-      localStorage.setItem('carelocal_doctors', JSON.stringify(SEED_DOCTORS));
-      localStorage.setItem('carelocal_categories', JSON.stringify(SEED_CATEGORIES));
-      localStorage.setItem('carelocal_slots', JSON.stringify(generateInitialSlots()));
-      localStorage.setItem('carelocal_bookings', JSON.stringify(generateInitialBookings()));
-      localStorage.setItem('carelocal_reviews', JSON.stringify(SEED_REVIEWS));
-      localStorage.setItem('carelocal_consents', JSON.stringify(SEED_CONSENTS));
-      localStorage.setItem('carelocal_dataRequests', JSON.stringify([]));
-      localStorage.setItem('carelocal_auditLogs', JSON.stringify(SEED_AUDIT_LOGS));
-      localStorage.setItem('carelocal_syncQueue', JSON.stringify([]));
-      localStorage.setItem('carelocal_seeded', 'true');
+    if (!safeStorage.getItem('carelocal_seeded')) {
+      safeStorage.setItem('carelocal_clinics', JSON.stringify(SEED_CLINICS));
+      safeStorage.setItem('carelocal_doctors', JSON.stringify(SEED_DOCTORS));
+      safeStorage.setItem('carelocal_categories', JSON.stringify(SEED_CATEGORIES));
+      safeStorage.setItem('carelocal_slots', JSON.stringify(generateInitialSlots()));
+      safeStorage.setItem('carelocal_bookings', JSON.stringify(generateInitialBookings()));
+      safeStorage.setItem('carelocal_reviews', JSON.stringify(SEED_REVIEWS));
+      safeStorage.setItem('carelocal_consents', JSON.stringify(SEED_CONSENTS));
+      safeStorage.setItem('carelocal_dataRequests', JSON.stringify([]));
+      safeStorage.setItem('carelocal_auditLogs', JSON.stringify(SEED_AUDIT_LOGS));
+      safeStorage.setItem('carelocal_syncQueue', JSON.stringify([]));
+      safeStorage.setItem('carelocal_seeded', 'true');
     }
   }
 
@@ -143,10 +143,8 @@ class OfflineDatabaseEngine {
   }
 
   public async resetToSeedData(): Promise<void> {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem('carelocal_seeded');
-      this.initLocalStorageFallback();
-    }
+    safeStorage.removeItem('carelocal_seeded');
+    this.initLocalStorageFallback();
     if (this.db) {
       await this.bulkInsert('clinics', SEED_CLINICS);
       await this.bulkInsert('doctors', SEED_DOCTORS);
@@ -163,10 +161,10 @@ class OfflineDatabaseEngine {
   // --- GENERIC IDB OPERATIONS ---
   private async getAllFromStore<T>(storeName: DBStoreName): Promise<T[]> {
     if (!this.db) {
-      if (typeof localStorage !== 'undefined' && !localStorage.getItem('carelocal_seeded')) {
+      if (!safeStorage.getItem('carelocal_seeded')) {
         this.initLocalStorageFallback();
       }
-      const data = localStorage.getItem(`carelocal_${storeName}`);
+      const data = safeStorage.getItem(`carelocal_${storeName}`);
       return data ? JSON.parse(data) : [];
     }
 
@@ -179,10 +177,10 @@ class OfflineDatabaseEngine {
         req.onerror = () => reject(req.error);
       } catch (err) {
         // Fallback to localstorage
-        if (typeof localStorage !== 'undefined' && !localStorage.getItem('carelocal_seeded')) {
+        if (!safeStorage.getItem('carelocal_seeded')) {
           this.initLocalStorageFallback();
         }
-        const data = localStorage.getItem(`carelocal_${storeName}`);
+        const data = safeStorage.getItem(`carelocal_${storeName}`);
         resolve(data ? JSON.parse(data) : []);
       }
     });
@@ -190,10 +188,10 @@ class OfflineDatabaseEngine {
 
   private async getByIdFromStore<T>(storeName: DBStoreName, id: string): Promise<T | null> {
     if (!this.db) {
-      if (typeof localStorage !== 'undefined' && !localStorage.getItem('carelocal_seeded')) {
+      if (!safeStorage.getItem('carelocal_seeded')) {
         this.initLocalStorageFallback();
       }
-      const items: T[] = JSON.parse(localStorage.getItem(`carelocal_${storeName}`) || '[]');
+      const items: T[] = JSON.parse(safeStorage.getItem(`carelocal_${storeName}`) || '[]');
       return (items as any).find((item: any) => item.id === id) || null;
     }
 
@@ -205,10 +203,10 @@ class OfflineDatabaseEngine {
         req.onsuccess = () => resolve(req.result || null);
         req.onerror = () => reject(req.error);
       } catch (err) {
-        if (typeof localStorage !== 'undefined' && !localStorage.getItem('carelocal_seeded')) {
+        if (!safeStorage.getItem('carelocal_seeded')) {
           this.initLocalStorageFallback();
         }
-        const items: T[] = JSON.parse(localStorage.getItem(`carelocal_${storeName}`) || '[]');
+        const items: T[] = JSON.parse(safeStorage.getItem(`carelocal_${storeName}`) || '[]');
         resolve((items as any).find((item: any) => item.id === id) || null);
       }
     });
@@ -216,14 +214,14 @@ class OfflineDatabaseEngine {
 
   private async putInStore<T extends { id: string }>(storeName: DBStoreName, item: T): Promise<void> {
     if (!this.db) {
-      if (typeof localStorage !== 'undefined' && !localStorage.getItem('carelocal_seeded')) {
+      if (!safeStorage.getItem('carelocal_seeded')) {
         this.initLocalStorageFallback();
       }
-      const items: T[] = JSON.parse(localStorage.getItem(`carelocal_${storeName}`) || '[]');
+      const items: T[] = JSON.parse(safeStorage.getItem(`carelocal_${storeName}`) || '[]');
       const idx = items.findIndex((i: any) => i.id === item.id);
       if (idx >= 0) items[idx] = item;
       else items.push(item);
-      localStorage.setItem(`carelocal_${storeName}`, JSON.stringify(items));
+      safeStorage.setItem(`carelocal_${storeName}`, JSON.stringify(items));
       return;
     }
 
@@ -242,9 +240,9 @@ class OfflineDatabaseEngine {
 
   private async deleteFromStore(storeName: DBStoreName, id: string): Promise<void> {
     if (!this.db) {
-      const items = JSON.parse(localStorage.getItem(`carelocal_${storeName}`) || '[]');
+      const items = JSON.parse(safeStorage.getItem(`carelocal_${storeName}`) || '[]');
       const filtered = items.filter((i: any) => i.id !== id);
-      localStorage.setItem(`carelocal_${storeName}`, JSON.stringify(filtered));
+      safeStorage.setItem(`carelocal_${storeName}`, JSON.stringify(filtered));
       return;
     }
 
@@ -263,7 +261,7 @@ class OfflineDatabaseEngine {
 
   private async bulkInsert<T extends { id: string }>(storeName: DBStoreName, items: T[]): Promise<void> {
     if (!this.db) {
-      localStorage.setItem(`carelocal_${storeName}`, JSON.stringify(items));
+      safeStorage.setItem(`carelocal_${storeName}`, JSON.stringify(items));
       return;
     }
 
