@@ -19,6 +19,7 @@ import { Booking, LanguageCode } from '../../types';
 import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
+import { BiometricAuthCard } from '../auth/BiometricAuthCard';
 
 interface MyBookingsViewProps {
   currentLanguage: LanguageCode;
@@ -231,6 +232,16 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
             );
           })
         )}
+      </div>
+
+      {/* Patient Biometric Hardware Vault & Passkey Security */}
+      <div className="pt-2">
+        <BiometricAuthCard
+          targetRole="patient"
+          onSuccess={() => {
+            loadBookings();
+          }}
+        />
       </div>
 
       {/* Verified Review Modal */}

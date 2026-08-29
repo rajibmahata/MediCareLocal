@@ -6,6 +6,7 @@ import { ClinicDetailView } from './components/patient/ClinicDetailView';
 import { DoctorDetailView } from './components/patient/DoctorDetailView';
 import { BookingFlowModal } from './components/patient/BookingFlowModal';
 import { MyBookingsView } from './components/patient/MyBookingsView';
+import { CustomerAccountView } from './components/patient/CustomerAccountView';
 import { DoctorPortal } from './components/doctor/DoctorPortal';
 import { ClinicPortal } from './components/clinic/ClinicPortal';
 import { AdminPortal } from './components/admin/AdminPortal';
@@ -19,7 +20,7 @@ export default function App() {
 
   // Patient Sub-view State (All integrated in-flow views, no popups)
   const [patientView, setPatientView] = useState<
-    'home' | 'clinic_detail' | 'doctor_detail' | 'review_booking' | 'my_bookings' | 'privacy' | 'diagnostics'
+    'home' | 'clinic_detail' | 'doctor_detail' | 'review_booking' | 'my_bookings' | 'account' | 'privacy' | 'diagnostics'
   >('home');
   const [selectedClinic, setSelectedClinic] = useState<Clinic | null>(null);
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
@@ -103,6 +104,7 @@ export default function App() {
                   onSelectClinic={handleSelectClinic}
                   onSelectDoctor={handleSelectDoctor}
                   onOpenMyBookings={() => setPatientView('my_bookings')}
+                  onOpenAccount={() => setPatientView('account')}
                 />
               )}
 
@@ -141,6 +143,13 @@ export default function App() {
 
               {patientView === 'my_bookings' && (
                 <MyBookingsView
+                  currentLanguage={currentLanguage}
+                  onBack={() => setPatientView('home')}
+                />
+              )}
+
+              {patientView === 'account' && (
+                <CustomerAccountView
                   currentLanguage={currentLanguage}
                   onBack={() => setPatientView('home')}
                 />

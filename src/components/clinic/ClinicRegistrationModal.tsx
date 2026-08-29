@@ -15,6 +15,7 @@ import {
   AlertCircle 
 } from 'lucide-react';
 import { dbService } from '../../services/db';
+import { authService } from '../../services/authService';
 import { notificationService } from '../../services/notificationService';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { validation } from '../../utils/validation';
@@ -101,6 +102,20 @@ export const ClinicRegistrationModal: React.FC<ClinicRegistrationModalProps> = (
       openingHours: openingHours.trim() || '08:00 AM - 09:00 PM',
       registrationNumber: licenseNumber.trim(),
       coverImage: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=600&q=80',
+    });
+
+    // Also register in authService for multi-entity account management
+    authService.registerClinicUser({
+      name: name.trim(),
+      phone: phone.trim(),
+      email: `admin@${name.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`,
+      clinicRegistrationNumber: licenseNumber.trim(),
+      address: address.trim(),
+      pinCode: pinCode.trim(),
+      facilities: facilitiesArray,
+      openingHours: openingHours.trim() || '08:00 AM - 09:00 PM',
+      deskManagerName: 'Front Desk Officer',
+      chamberCount: 4,
     });
 
     setIsSubmitting(false);

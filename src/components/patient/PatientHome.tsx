@@ -29,6 +29,7 @@ interface PatientHomeProps {
   onSelectClinic: (clinic: Clinic) => void;
   onSelectDoctor: (doctor: Doctor, clinic: Clinic) => void;
   onOpenMyBookings: () => void;
+  onOpenAccount?: () => void;
 }
 
 export const PatientHome: React.FC<PatientHomeProps> = ({
@@ -36,6 +37,7 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
   onSelectClinic,
   onSelectDoctor,
   onOpenMyBookings,
+  onOpenAccount,
 }) => {
   const t = TRANSLATIONS[currentLanguage];
   const [clinics, setClinics] = useState<Clinic[]>([]);
@@ -181,6 +183,35 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
           <ChevronRight className="w-5 h-5 text-white/80" />
         </div>
       )}
+
+      {/* Patient Health Profile & My Bookings Quick Navigation Bar */}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          onClick={() => { onOpenMyBookings(); nativeFeedback.tap(); }}
+          className="bg-white border border-slate-200/80 hover:border-teal-500/40 p-3 rounded-2xl flex items-center space-x-2.5 text-left transition-all cursor-pointer shadow-xs group"
+        >
+          <div className="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center group-hover:bg-teal-600 group-hover:text-white transition-colors">
+            <Ticket className="w-4 h-4" />
+          </div>
+          <div>
+            <h4 className="text-xs font-extrabold text-slate-900 leading-tight">My OPD Tokens</h4>
+            <p className="text-[10px] text-slate-500">Live queue &amp; appointments</p>
+          </div>
+        </button>
+
+        <button
+          onClick={() => { if (onOpenAccount) onOpenAccount(); nativeFeedback.tap(); }}
+          className="bg-white border border-slate-200/80 hover:border-[#003d9b]/40 p-3 rounded-2xl flex items-center space-x-2.5 text-left transition-all cursor-pointer shadow-xs group"
+        >
+          <div className="w-8 h-8 rounded-xl bg-[#eff4ff] text-[#003d9b] flex items-center justify-center group-hover:bg-[#003d9b] group-hover:text-white transition-colors">
+            <Activity className="w-4 h-4" />
+          </div>
+          <div>
+            <h4 className="text-xs font-extrabold text-slate-900 leading-tight">Customer Account</h4>
+            <p className="text-[10px] text-slate-500">Family &amp; Health Records</p>
+          </div>
+        </button>
+      </div>
 
       {/* Hero Search Box */}
       <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">

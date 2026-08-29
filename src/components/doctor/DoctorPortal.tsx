@@ -34,13 +34,15 @@ import {
   Share2,
   DollarSign,
   GraduationCap,
-  Award
+  Award,
+  Fingerprint
 } from 'lucide-react';
 import { Doctor, Booking, Review, Slot, LanguageCode, DoctorSocialLinks } from '../../types';
 import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { validation } from '../../utils/validation';
+import { BiometricAuthCard } from '../auth/BiometricAuthCard';
 
 interface DoctorPortalProps {
   currentLanguage: LanguageCode;
@@ -50,7 +52,7 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
   const t = TRANSLATIONS[currentLanguage];
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>('doc-001');
-  const [activeTab, setActiveTab] = useState<'today_queue' | 'slots' | 'profile_links' | 'reviews'>('today_queue');
+  const [activeTab, setActiveTab] = useState<'today_queue' | 'slots' | 'profile_links' | 'reviews' | 'biometrics'>('today_queue');
 
   const [doctor, setDoctor] = useState<Doctor | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -514,10 +516,10 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
           </div>
 
           {/* Sub Navigation Tabs */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl text-xs font-bold">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl text-xs font-bold">
             <button
               onClick={() => { setActiveTab('today_queue'); nativeFeedback.tap(); }}
-              className={`py-2 px-2.5 rounded-xl transition-all cursor-pointer text-center ${
+              className={`py-2 px-2 rounded-xl transition-all cursor-pointer text-center ${
                 activeTab === 'today_queue'
                   ? 'bg-white text-[#003d9b] shadow-xs'
                   : 'text-slate-600 hover:text-[#0b1c30]'
@@ -527,17 +529,17 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
             </button>
             <button
               onClick={() => { setActiveTab('slots'); nativeFeedback.tap(); }}
-              className={`py-2 px-2.5 rounded-xl transition-all cursor-pointer text-center ${
+              className={`py-2 px-2 rounded-xl transition-all cursor-pointer text-center ${
                 activeTab === 'slots'
                   ? 'bg-white text-[#003d9b] shadow-xs'
                   : 'text-slate-600 hover:text-[#0b1c30]'
               }`}
             >
-              Schedule &amp; Slots ({slots.length})
+              Slots ({slots.length})
             </button>
             <button
               onClick={() => { setActiveTab('profile_links'); nativeFeedback.tap(); }}
-              className={`py-2 px-2.5 rounded-xl transition-all cursor-pointer text-center ${
+              className={`py-2 px-2 rounded-xl transition-all cursor-pointer text-center ${
                 activeTab === 'profile_links'
                   ? 'bg-white text-[#003d9b] shadow-xs'
                   : 'text-slate-600 hover:text-[#0b1c30]'
@@ -547,13 +549,24 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
             </button>
             <button
               onClick={() => { setActiveTab('reviews'); nativeFeedback.tap(); }}
-              className={`py-2 px-2.5 rounded-xl transition-all cursor-pointer text-center ${
+              className={`py-2 px-2 rounded-xl transition-all cursor-pointer text-center ${
                 activeTab === 'reviews'
                   ? 'bg-white text-[#003d9b] shadow-xs'
                   : 'text-slate-600 hover:text-[#0b1c30]'
               }`}
             >
               Reviews ({reviews.length})
+            </button>
+            <button
+              onClick={() => { setActiveTab('biometrics'); nativeFeedback.tap(); }}
+              className={`py-2 px-2 rounded-xl transition-all cursor-pointer text-center flex items-center justify-center space-x-1 ${
+                activeTab === 'biometrics'
+                  ? 'bg-white text-[#003d9b] shadow-xs'
+                  : 'text-slate-600 hover:text-[#0b1c30]'
+              }`}
+            >
+              <Fingerprint className="w-3.5 h-3.5" />
+              <span>Biometric Key</span>
             </button>
           </div>
         </div>
@@ -1546,6 +1559,18 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* TAB 5: Web Authentication & Biometric Hardware Keys */}
+      {activeTab === 'biometrics' && (
+        <div className="space-y-4">
+          <BiometricAuthCard
+            targetRole="doctor"
+            onSuccess={() => {
+              loadDoctorDashboard(selectedDoctorId);
+            }}
+          />
         </div>
       )}
     </div>

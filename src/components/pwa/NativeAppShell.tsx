@@ -20,7 +20,8 @@ import {
   Lock,
   Bell,
   FlaskConical,
-  LogIn
+  LogIn,
+  Fingerprint
 } from 'lucide-react';
 import { PortalRole, LanguageCode } from '../../types';
 import { TRANSLATIONS, SUPPORTED_LANGUAGES } from '../../services/i18n';
@@ -312,10 +313,20 @@ export const NativeAppShell: React.FC<NativeAppShellProps> = ({
               )}
             </button>
 
+            {/* Biometric Passkey Quick Auth */}
+            <button
+              onClick={() => { setShowAuthModal(true); nativeFeedback.tap(); }}
+              className="bg-[#eff4ff] hover:bg-[#dbeafe] border border-[#d3e4fe] text-[#003d9b] p-1.5 rounded-lg text-xs transition-colors flex items-center space-x-1 cursor-pointer"
+              title="Biometric Passkey Sign-In (WebAuthn)"
+            >
+              <Fingerprint className="w-3.5 h-3.5" />
+              <span className="hidden md:inline text-[11px] font-bold">Passkey</span>
+            </button>
+
             {/* User Auth & Persona Switcher */}
             <button
               onClick={() => { setShowAuthModal(true); nativeFeedback.tap(); }}
-              className="bg-teal-600 hover:bg-teal-700 text-white px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center space-x-1.5 shadow-sm shadow-teal-600/20 transition-all"
+              className="bg-[#003d9b] hover:bg-[#002f78] text-white px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center space-x-1.5 shadow-sm shadow-[#003d9b]/20 transition-all cursor-pointer"
               title={`Logged in as ${currentUser.name} (${currentUser.role})`}
             >
               <User className="w-3.5 h-3.5 text-white" />
