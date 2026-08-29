@@ -8,6 +8,7 @@ import { bookingsRouter } from './routes/bookings';
 import { triageRouter } from './routes/triage';
 import { privacyRouter } from './routes/privacy';
 import { reviewsRouter } from './routes/reviews';
+import { docsRouter } from './routes/docs';
 
 export function createBackendApp(): Express {
   const app = express();
@@ -24,6 +25,7 @@ export function createBackendApp(): Express {
   });
 
   // Mount API Endpoints
+  app.use('/api/docs', docsRouter);
   app.use('/api/health', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/clinics', clinicsRouter);

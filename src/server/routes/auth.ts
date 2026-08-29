@@ -4,8 +4,8 @@ import { validation } from '../../utils/validation';
 
 export const authRouter = Router();
 
-// 1. Patient OTP Send
-authRouter.post('/otp/send', (req: Request, res: Response): void => {
+// 1. Patient OTP Send / Request
+const handleOtpSend = (req: Request, res: Response): void => {
   const { phone } = req.body;
   const phoneValidation = validation.isValidIndianMobile(phone || '');
   if (!phoneValidation.isValid) {
@@ -21,7 +21,10 @@ authRouter.post('/otp/send', (req: Request, res: Response): void => {
     testOtp: '123456',
     expiresInSeconds: 300,
   });
-});
+};
+
+authRouter.post('/otp/send', handleOtpSend);
+authRouter.post('/otp/request', handleOtpSend);
 
 // 2. Patient OTP Verify & Login/Register
 authRouter.post('/otp/verify', (req: Request, res: Response): void => {

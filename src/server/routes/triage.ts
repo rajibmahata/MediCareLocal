@@ -3,7 +3,7 @@ import { triageSymptomsOffline } from '../../services/aiTriage';
 
 export const triageRouter = Router();
 
-triageRouter.post('/', (req: Request, res: Response): void => {
+const handleTriage = (req: Request, res: Response): void => {
   const { symptoms, query } = req.body;
   const text = symptoms || query;
 
@@ -20,4 +20,7 @@ triageRouter.post('/', (req: Request, res: Response): void => {
     success: true,
     data: triageResult,
   });
-});
+};
+
+triageRouter.post('/', handleTriage);
+triageRouter.post('/assess', handleTriage);

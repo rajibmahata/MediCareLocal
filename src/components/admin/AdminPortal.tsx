@@ -17,12 +17,14 @@ import {
   Check,
   Award,
   Layers,
-  FileCheck
+  FileCheck,
+  FileCode2
 } from 'lucide-react';
 import { Clinic, DoctorCategory, DataRequest, AuditLog, LanguageCode } from '../../types';
 import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
+import { ApiSwaggerConsole } from './ApiSwaggerConsole';
 
 interface AdminPortalProps {
   currentLanguage: LanguageCode;
@@ -30,7 +32,7 @@ interface AdminPortalProps {
 
 export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => {
   const t = TRANSLATIONS[currentLanguage];
-  const [activeTab, setActiveTab] = useState<'approvals' | 'categories' | 'dpdp_requests' | 'audit_logs'>('approvals');
+  const [activeTab, setActiveTab] = useState<'approvals' | 'categories' | 'dpdp_requests' | 'audit_logs' | 'api_swagger'>('approvals');
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [categories, setCategories] = useState<DoctorCategory[]>([]);
   const [dataRequests, setDataRequests] = useState<DataRequest[]>([]);
