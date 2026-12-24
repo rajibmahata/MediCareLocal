@@ -331,6 +331,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 - [ ] Filter by actor, entity and date with cursor paging
 - [ ] Failed messages can be sent again
+- [ ] The log says which permission of an admin was given or taken away, not only that the list changed
 - [ ] Admins can list and search clinics and doctors in every status (screen A3). No endpoint does that yet
 
 ### MIG-01: Remove medical data and demo shortcuts

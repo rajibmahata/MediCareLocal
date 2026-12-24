@@ -17,7 +17,7 @@ internal sealed class CreateAdminValidator : AbstractValidator<CreateAdmin>
 
 /// <summary>The root admin invites another admin (FR-ADM-2). A second invitation with the same permissions sends a new link.</summary>
 public sealed class CreateAdminHandler(
-    IUnitOfWork unitOfWork, IStaffUserRepository staff, StaffInvitations invitations, InvitationLimit limit)
+    IUnitOfWork unitOfWork, IStaffUserRepository staff, RootAdmins roots, StaffInvitations invitations, InvitationLimit limit)
 {
     private static readonly CreateAdminValidator Validator = new();
 
@@ -36,6 +36,11 @@ public sealed class CreateAdminHandler(
     private async Task<Result<StaffUser>> CreateAsync(
         ITransaction transaction, string email, IReadOnlyList<string> permissions, CancellationToken cancellationToken)
     {
+        if (!await roots.IsCallerActiveAsync(cancellationToken))
+        {
+            return RootAdmins.NotActive;
+        }
+
         if (await limit.CountAsync(email, cancellationToken) is { } tooMany)
         {
             return tooMany;

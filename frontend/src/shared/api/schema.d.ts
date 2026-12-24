@@ -3118,6 +3118,7 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["Error"];
         };
     };
     listConsentNotices: {
@@ -3768,7 +3769,7 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
-            /** @description INVALID_STATE_CHANGE when the account has no second factor or is suspended */
+            /** @description INVALID_STATE_CHANGE when the account has no second factor or is suspended, LAST_ROOT_ADMIN for the only root admin, who uses the command on the server */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3777,6 +3778,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            429: components["responses"]["Error"];
         };
     };
     resetStaffTotp: {
@@ -3814,6 +3816,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     searchAudit: {

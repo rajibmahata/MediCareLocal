@@ -28,11 +28,16 @@ public sealed class StaffTotpReset(
     /// <summary>A password that nobody knows. Make it before the transaction, because it is slow on purpose.</summary>
     internal string NewUnknownPassword() => passwords.Hash(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
 
+    /// <param name="transaction">Of the unit of work.</param>
+    /// <param name="user">Who lost the app.</param>
+    /// <param name="unknownPasswordHash">From <see cref="NewUnknownPassword"/>.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <param name="mayRepeat">Also when the app is already gone, to get another link.</param>
     /// <returns>The link for the new password. It is not sent yet.</returns>
     internal async Task<Result<StaffLink>> ResetAsync(
-        ITransaction transaction, StaffUser user, string unknownPasswordHash, CancellationToken cancellationToken)
+        ITransaction transaction, StaffUser user, string unknownPasswordHash, CancellationToken cancellationToken, bool mayRepeat = false)
     {
-        if (!user.ResetTotp(unknownPasswordHash))
+        if (!user.ResetTotp(unknownPasswordHash, mayRepeat))
         {
             return NothingToReset;
         }

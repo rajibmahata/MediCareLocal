@@ -616,6 +616,7 @@ paths:
       x-policy: public
       responses:
         '200': { description: Settings, content: { application/json: { schema: { type: object, required: [locales], properties: { locales: { type: array, description: The languages that people can choose, items: { $ref: '#/components/schemas/Locale' } } } } } } }
+        '429': { $ref: '#/components/responses/Error' }
   /public/consent-notices:
     get:
       tags: [privacy]
@@ -867,7 +868,8 @@ paths:
       responses:
         '204': { description: Reset }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { description: INVALID_STATE_CHANGE when the account has no second factor or is suspended, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'INVALID_STATE_CHANGE when the account has no second factor or is suspended, LAST_ROOT_ADMIN for the only root admin, who uses the command on the server', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/Error' }
   /admin/staff/totp-reset:
     post:
       tags: [admin]
@@ -881,6 +883,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { description: INVALID_STATE_CHANGE when the account has no second factor or is suspended, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /admin/audit:
     get:
       tags: [admin]

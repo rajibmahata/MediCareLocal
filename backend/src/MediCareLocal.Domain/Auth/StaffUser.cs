@@ -153,9 +153,10 @@ public sealed class StaffUser(
     /// when there is no second factor or the account is suspended.
     /// </summary>
     /// <param name="unknownPasswordHash">Of a random password that nobody has seen.</param>
-    public bool ResetTotp(string unknownPasswordHash)
+    /// <param name="mayRepeat">Also when the app is already gone. Never for an account that has not been used yet.</param>
+    public bool ResetTotp(string unknownPasswordHash, bool mayRepeat = false)
     {
-        if (!HasTotp || IsSuspended)
+        if (IsSuspended || PasswordHash is null || !(HasTotp || mayRepeat))
         {
             return false;
         }

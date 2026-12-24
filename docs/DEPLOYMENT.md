@@ -58,13 +58,13 @@ It prints a link that sets the password and works once, for 72 hours. Keep it se
 
 ### A root admin lost the authenticator app
 
-Another root admin can remove it in the app. When there is none:
+The app refuses this for the only root admin. Use the command on the server:
 
 ```bash
 docker compose exec worker dotnet MediCareLocal.Worker.dll reset-root-admin-totp you@example.com
 ```
 
-It ends the old password and all sessions, and prints a link that sets a new password and works once, for 1 hour. After that, log in and set up the authenticator app again.
+It ends the old password and all sessions, and prints a link that sets a new password and works once, for 1 hour. If the link is lost, run the command again. After that, log in and set up the authenticator app again.
 
 ## 3. Production server
 

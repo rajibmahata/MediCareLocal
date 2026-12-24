@@ -53,9 +53,7 @@ internal static class RootAdminCommands
             Open this link to choose the password of the root admin. Keep it secret.
             {result.Value.Address}
 
-            It works once, until {result.Value.ExpiresAt:yyyy-MM-dd HH:mm} UTC. {(isReset
-                ? "After that, ask for a new password on the login page. Then log in and set up the authenticator app."
-                : "Run the command again for a new link.")}
+            It works once, until {result.Value.ExpiresAt:yyyy-MM-dd HH:mm} UTC. Run the command again for a new link.
             """);
         return 0;
     }

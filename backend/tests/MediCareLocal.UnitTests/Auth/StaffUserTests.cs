@@ -69,6 +69,9 @@ public sealed class StaffUserTests
         Assert.Equal("unknown", user.PasswordHash);
         Assert.False(user.HasTotp);
         Assert.False(user.MayHaveSession);
+        Assert.False(user.ResetTotp("other"));
+        Assert.True(user.ResetTotp("other", mayRepeat: true));
+        Assert.False(Invite(UserRole.RootAdmin, StaffScope.Platform).ResetTotp("other", mayRepeat: true));
         user.StartTotp("another secret");
     }
 

@@ -27,7 +27,7 @@ public sealed class AdminAccountTests(SharedDependencies shared) : IAsyncLifetim
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    private string Root => _api.Token(UserRole.RootAdmin, StaffScope.Platform, _rootId);
+    private string Root => RootToken(_rootId);
 
     public async ValueTask InitializeAsync()
     {
@@ -194,7 +194,7 @@ public sealed class AdminAccountTests(SharedDependencies shared) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task RootAdmins_WhoCloseEachOtherAtTheSameTime_LeaveOne()
+    public async Task RootAdmins_WhoAllLeaveAtTheSameTime_LeaveOne()
     {
         var ids = new List<string> { _rootId };
         for (var i = 0; i < 3; i++)
@@ -202,12 +202,53 @@ public sealed class AdminAccountTests(SharedDependencies shared) : IAsyncLifetim
             ids.Add((await _api.CreateStaff($"root{i}@example.com", UserRole.RootAdmin, StaffScope.Platform)).Id);
         }
 
-        var answers = await Task.WhenAll(ids.Select(id => _api.Send(HttpMethod.Patch, $"/admin/admins/{id}", Root, new { active = false })));
+        var answers = await Task.WhenAll(ids.Select(id => _api.Send(HttpMethod.Patch, $"/admin/admins/{id}", RootToken(id), new { active = false })));
 
         Assert.Single(answers, answer => answer.StatusCode == HttpStatusCode.Conflict);
         Assert.Equal(3, answers.Count(answer => answer.StatusCode == HttpStatusCode.OK));
         Assert.Single(await _api.All("staffUsers"), user => user["status"] == "ACTIVE");
         Array.ForEach(answers, answer => answer.Dispose());
+    }
+
+    [Fact]
+    public async Task RootAdmin_WhoWasClosed_CanDoNothingWithTheOldToken()
+    {
+        var (closed, _) = await _api.CreateStaff("second@example.com", UserRole.RootAdmin, StaffScope.Platform);
+        await Update(closed, new { active = false });
+        var old = RootToken(closed);
+
+        await AssertForbidden(HttpMethod.Patch, $"/admin/admins/{closed}", new { active = true });
+        await AssertForbidden(HttpMethod.Post, "/admin/admins", Input(AdminEmail, "admin.audit"));
+        await AssertForbidden(HttpMethod.Post, $"/admin/admins/{_rootId}/totp-reset", body: null);
+
+        Assert.Equal("SUSPENDED", (await _api.Staff(closed))["status"].AsString);
+        Assert.Equal(2, (await _api.All("staffUsers")).Count);
+        Assert.False((await _api.Staff(_rootId))["totpConfirmedAt"].IsBsonNull);
+
+        Task AssertForbidden(HttpMethod method, string path, object? body) =>
+            _api.AssertError(method, path, old, body, HttpStatusCode.Forbidden, "FORBIDDEN");
+    }
+
+    [Fact]
+    public async Task ResetTotp_OfTheOnlyRootAdmin_IsRefusedInTheApp()
+    {
+        var path = $"/admin/admins/{_rootId}/totp-reset";
+        await _api.AssertError(HttpMethod.Post, path, Root, body: null, HttpStatusCode.Conflict, "LAST_ROOT_ADMIN");
+        Assert.False((await _api.Staff(_rootId))["totpConfirmedAt"].IsBsonNull);
+
+        var (second, _) = await _api.CreateStaff("second@example.com", UserRole.RootAdmin, StaffScope.Platform);
+        await _api.Read(HttpMethod.Post, path, RootToken(second), status: HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task ResetTotp_ManyTimes_IsLimited()
+    {
+        for (var i = 0; i < 20; i++)
+        {
+            await AssertResetRefused("nobody@example.com", HttpStatusCode.NotFound, "NOT_FOUND");
+        }
+
+        await AssertResetRefused("nobody@example.com", HttpStatusCode.TooManyRequests, "RATE_LIMITED");
     }
 
     [Fact]
@@ -307,9 +348,12 @@ public sealed class AdminAccountTests(SharedDependencies shared) : IAsyncLifetim
 
         Assert.False((await handler.HandleAsync(AdminEmail, Cancel)).IsSuccess);
         Assert.False((await handler.HandleAsync("nobody@example.com", Cancel)).IsSuccess);
+        var lost = (await handler.HandleAsync(RootEmail, Cancel)).Value;
         var link = (await handler.HandleAsync(RootEmail, Cancel)).Value;
 
         Assert.Equal(events, (await _api.All("outbox")).Count);
+        Assert.NotEqual(lost.Address, link.Address);
+        Assert.Single(await _api.All("staffLinks"), one => one["staffUserId"].ToString() == _rootId && !AdminTestApi.HasEnded(one));
         await _api.AcceptLink(link.Address.Split("#token=")[1].Split('.')[0], NewPassword);
         using var login = await _api.Login(RootEmail, await _api.EnrolTotp(RootEmail, NewPassword), NewPassword);
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
@@ -330,7 +374,9 @@ public sealed class AdminAccountTests(SharedDependencies shared) : IAsyncLifetim
     private Task<JsonElement> Update(string id, object change) => _api.Read(HttpMethod.Patch, $"/admin/admins/{id}", Root, change);
 
     private Task AssertIsLast(string id) =>
-        _api.AssertError(HttpMethod.Patch, $"/admin/admins/{id}", Root, new { active = false }, HttpStatusCode.Conflict, "LAST_ROOT_ADMIN");
+        _api.AssertError(HttpMethod.Patch, $"/admin/admins/{id}", RootToken(id), new { active = false }, HttpStatusCode.Conflict, "LAST_ROOT_ADMIN");
+
+    private string RootToken(string id) => _api.Token(UserRole.RootAdmin, StaffScope.Platform, id);
 
     private Task ResetStaff(string email) => _api.Read(
         HttpMethod.Post, "/admin/staff/totp-reset", _api.AdminToken(AdminPermissions.Support), new { email }, HttpStatusCode.NoContent);

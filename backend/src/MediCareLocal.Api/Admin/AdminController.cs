@@ -55,9 +55,11 @@ public sealed class AdminController : ControllerBase
     }
 
     [HttpPost("{adminId}/totp-reset", Name = "resetAdminTotp")]
+    [EnableRateLimiting(RateLimitPolicies.Recovery)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> ResetTotp(
         string adminId, [FromServices] ResetTotpHandler handler, CancellationToken cancellationToken)
     {
@@ -74,11 +76,13 @@ public sealed class AdminController : ControllerBase
 public sealed class StaffAdminController : ControllerBase
 {
     [HttpPost("totp-reset", Name = "resetStaffTotp")]
+    [EnableRateLimiting(RateLimitPolicies.Recovery)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> ResetTotp(
         ResetStaffTotpRequest request, [FromServices] ResetTotpHandler handler, CancellationToken cancellationToken)
     {

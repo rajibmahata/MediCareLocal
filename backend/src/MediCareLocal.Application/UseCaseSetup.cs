@@ -54,6 +54,7 @@ public static class UseCaseSetup
             .AddScoped<ReadApprovalQueueHandler>()
             .AddScoped<ReviewClinicHandler>()
             .AddScoped<UpdateSettingsHandler>()
+            .AddScoped<RootAdmins>()
             .AddScoped<CreateAdminHandler>()
             .AddScoped<UpdateAdminHandler>()
             .AddScoped<ResetTotpHandler>()

@@ -14,11 +14,10 @@ public sealed record UpdateAdmin(string AdminId, IReadOnlyList<string>? Permissi
 /// The root admin changes the permissions of an admin, or closes and opens an account. There is always one
 /// root admin left who can log in.
 /// </summary>
-public sealed class UpdateAdminHandler(IUnitOfWork unitOfWork, IStaffUserRepository staff, StaffSuspension suspension)
+public sealed class UpdateAdminHandler(IUnitOfWork unitOfWork, IStaffUserRepository staff, RootAdmins roots, StaffSuspension suspension)
 {
     private static readonly Error NotFound = new(ErrorCode.NotFound, "This admin does not exist.");
     private static readonly Error NoList = new(ErrorCode.InvalidStateChange, "A root admin has every permission.");
-    private static readonly Error LastRootAdmin = new(ErrorCode.LastRootAdmin, "Nobody else could manage the admins.");
 
     public Task<Result<StaffUser>> HandleAsync(UpdateAdmin request, CancellationToken cancellationToken) =>
         unitOfWork.RunAsync((transaction, cancel) => UpdateAsync(transaction, request, cancel), cancellationToken);
@@ -26,6 +25,11 @@ public sealed class UpdateAdminHandler(IUnitOfWork unitOfWork, IStaffUserReposit
     private async Task<Result<StaffUser>> UpdateAsync(
         ITransaction transaction, UpdateAdmin request, CancellationToken cancellationToken)
     {
+        if (!await roots.IsCallerActiveAsync(cancellationToken))
+        {
+            return RootAdmins.NotActive;
+        }
+
         if (await staff.FindAsync(request.AdminId, cancellationToken) is not { IsPlatformAdmin: true } admin)
         {
             return NotFound;
@@ -49,9 +53,9 @@ public sealed class UpdateAdminHandler(IUnitOfWork unitOfWork, IStaffUserReposit
 
         if (request.Active == false && !admin.IsSuspended)
         {
-            if (admin.Role == UserRole.RootAdmin && !await KeepsAnotherRootAsync(admin, cancellationToken))
+            if (admin.Role == UserRole.RootAdmin && !await roots.KeepAnotherAsync(admin, cancellationToken))
             {
-                return LastRootAdmin;
+                return RootAdmins.LastRootAdmin;
             }
 
             await suspension.SuspendAsync(transaction, admin, cancellationToken);
@@ -62,20 +66,5 @@ public sealed class UpdateAdminHandler(IUnitOfWork unitOfWork, IStaffUserReposit
         }
 
         return admin;
-    }
-
-    private async Task<bool> KeepsAnotherRootAsync(StaffUser leaving, CancellationToken cancellationToken)
-    {
-        var others = (await staff.FindRootAdminsAsync(cancellationToken))
-            .Where(root => root.Id != leaving.Id && root.MayHaveSession)
-            .ToList();
-
-        // Two root admins who close each other at the same time must collide, or nobody would be left.
-        foreach (var other in others)
-        {
-            await staff.SaveAsync(other, cancellationToken);
-        }
-
-        return others.Count > 0;
     }
 }

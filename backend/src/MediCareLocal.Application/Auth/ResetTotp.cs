@@ -17,7 +17,7 @@ internal sealed class ResetStaffTotpValidator : AbstractValidator<ResetStaffTotp
 /// An admin helps a person who has lost the authenticator app. The accounts of admins are for the root admin
 /// only, or an admin for support could take part in more than their permissions.
 /// </summary>
-public sealed class ResetTotpHandler(IUnitOfWork unitOfWork, IStaffUserRepository staff, StaffTotpReset reset)
+public sealed class ResetTotpHandler(IUnitOfWork unitOfWork, IStaffUserRepository staff, RootAdmins roots, StaffTotpReset reset)
 {
     private static readonly ResetStaffTotpValidator Validator = new();
 
@@ -44,9 +44,20 @@ public sealed class ResetTotpHandler(IUnitOfWork unitOfWork, IStaffUserRepositor
         return unitOfWork.RunAsync(
             async (transaction, cancel) =>
             {
+                if (ofAdmins && !await roots.IsCallerActiveAsync(cancel))
+                {
+                    return RootAdmins.NotActive;
+                }
+
                 if (await find(cancel) is not { } user || user.IsPlatformAdmin != ofAdmins)
                 {
                     return StaffTotpReset.NotFound;
+                }
+
+                // The way back goes through the mailbox. If that fails, only another root admin can help in the app.
+                if (user.Role == UserRole.RootAdmin && !await roots.KeepAnotherAsync(user, cancel))
+                {
+                    return RootAdmins.LastRootAdmin;
                 }
 
                 var link = await reset.ResetAsync(transaction, user, password, cancel);
@@ -64,7 +75,7 @@ public sealed class ResetTotpHandler(IUnitOfWork unitOfWork, IStaffUserRepositor
 
 /// <summary>
 /// For the command on the server, when the only root admin has lost the authenticator app. It returns the
-/// link and sends nothing, as <see cref="CreateRootAdminHandler"/> does.
+/// link and sends nothing, as <see cref="CreateRootAdminHandler"/> does. It can run again when that link was lost.
 /// </summary>
 public sealed class ResetRootAdminTotpHandler(
     IUnitOfWork unitOfWork, IStaffUserRepository staff, StaffTotpReset reset, StaffLinkToken linkToken)
@@ -80,7 +91,7 @@ public sealed class ResetRootAdminTotpHandler(
                     return StaffTotpReset.NotFound;
                 }
 
-                var link = await reset.ResetAsync(transaction, root, password, cancel);
+                var link = await reset.ResetAsync(transaction, root, password, cancel, mayRepeat: true);
                 if (!link.IsSuccess)
                 {
                     return link.Error;
