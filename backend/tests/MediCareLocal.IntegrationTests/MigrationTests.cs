@@ -29,6 +29,44 @@ public sealed class MigrationTests(SharedDependencies shared) : IAsyncLifetime
         Assert.Empty(await _database.All(MigrationLock.Collection));
     }
 
+    /// <summary>The other tests are root in MongoDB. The real app only has the role of infra/mongo/init-user.js.</summary>
+    [Fact]
+    public async Task Start_WithTheRightsOfTheRealApp_RunsEveryMigration()
+    {
+        const string name = "app";
+        const string password = "only-for-this-test";
+        var database = _database.Mongo.DatabaseNamespace.DatabaseName;
+        await _database.Mongo.RunCommandAsync<BsonDocument>(
+            new BsonDocument
+            {
+                ["createUser"] = name,
+                ["pwd"] = password,
+                ["roles"] = new BsonArray { new BsonDocument { ["role"] = "readWrite", ["db"] = database } },
+            },
+            cancellationToken: Cancel);
+        try
+        {
+            var address = new MongoUrlBuilder(shared.Settings["Mongo:ConnectionString"])
+            {
+                Username = name,
+                Password = password,
+                AuthenticationSource = database,
+            };
+            using var client = new MongoClient(address.ToMongoUrl());
+            await using var scope = _database.NewScope();
+            var migrations = scope.ServiceProvider.GetServices<IMigration>().ToList();
+
+            await new MigrationRunner(client.GetDatabase(database), migrations, TimeProvider.System, NullLogger<MigrationRunner>.Instance)
+                .StartAsync(Cancel);
+
+            Assert.Equal(migrations.Count, (await RecordedIds()).Count);
+        }
+        finally
+        {
+            await _database.Mongo.RunCommandAsync<BsonDocument>(new BsonDocument("dropUser", name), cancellationToken: Cancel);
+        }
+    }
+
     [Fact]
     public async Task Start_OfSeveralProcessesAtOnce_RunsEachMigrationOnceAndInOrder()
     {

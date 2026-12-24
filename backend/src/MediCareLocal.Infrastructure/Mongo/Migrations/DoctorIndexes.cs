@@ -11,6 +11,8 @@ internal sealed class DoctorIndexes : IMigration
 
     public async Task RunAsync(IMongoDatabase database, CancellationToken cancellationToken)
     {
+        await CreateDoctorsAsync(database, cancellationToken);
+
         var unique = new CreateIndexOptions { Unique = true };
         var doctors = Builders<DoctorDocument>.IndexKeys;
         await database.GetCollection<DoctorDocument>(DoctorDocument.Collection).Indexes.CreateManyAsync(
@@ -19,25 +21,6 @@ internal sealed class DoctorIndexes : IMigration
                 new CreateIndexModel<DoctorDocument>(doctors.Ascending(doctor => doctor.Slug), unique),
             ],
             cancellationToken);
-
-        // A unique index still accepts one doctor without a number, so the database refuses that by itself (BR-1).
-        var text = new BsonDocument { ["bsonType"] = "string", ["pattern"] = @"\S" };
-        await database.RunCommandAsync<BsonDocument>(
-            new BsonDocument
-            {
-                ["collMod"] = DoctorDocument.Collection,
-                ["validator"] = new BsonDocument("$jsonSchema", new BsonDocument
-                {
-                    ["required"] = new BsonArray { "registrationNumber", "registrationCouncil", "registrationKey" },
-                    ["properties"] = new BsonDocument
-                    {
-                        ["registrationNumber"] = text,
-                        ["registrationCouncil"] = text,
-                        ["registrationKey"] = text,
-                    },
-                }),
-            },
-            cancellationToken: cancellationToken);
 
         var links = Builders<AffiliationDocument>.IndexKeys;
         await database.GetCollection<AffiliationDocument>(AffiliationDocument.Collection).Indexes.CreateManyAsync(
@@ -50,5 +33,39 @@ internal sealed class DoctorIndexes : IMigration
         await database.GetCollection<StaffUserDocument>(StaffUserDocument.Collection).Indexes.CreateOneAsync(
             new CreateIndexModel<StaffUserDocument>(Builders<StaffUserDocument>.IndexKeys.Ascending(user => user.DoctorId)),
             cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
+    /// A unique index still accepts one doctor without a number, so the collection refuses that by itself (BR-1).
+    /// The user of the app may give a rule to a new collection only. The index of the categories has already
+    /// created this one, so it is made again. Nothing could add a doctor before this migration.
+    /// </summary>
+    private static async Task CreateDoctorsAsync(IMongoDatabase database, CancellationToken cancellationToken)
+    {
+        var doctors = database.GetCollection<BsonDocument>(DoctorDocument.Collection);
+        if (await doctors.Find(FilterDefinition<BsonDocument>.Empty).Limit(1).AnyAsync(cancellationToken))
+        {
+            throw new InvalidOperationException("There are doctors already, so their collection cannot be made again.");
+        }
+
+        await database.DropCollectionAsync(DoctorDocument.Collection, cancellationToken);
+        var text = new BsonDocument { ["bsonType"] = "string", ["pattern"] = @"\S" };
+        await database.CreateCollectionAsync(
+            DoctorDocument.Collection,
+            new CreateCollectionOptions<BsonDocument>
+            {
+                Validator = new BsonDocument("$jsonSchema", new BsonDocument
+                {
+                    ["required"] = new BsonArray { "registrationNumber", "registrationCouncil", "registrationKey" },
+                    ["properties"] = new BsonDocument
+                    {
+                        ["registrationNumber"] = text,
+                        ["registrationCouncil"] = text,
+                        ["registrationKey"] = text,
+                    },
+                }),
+            },
+            cancellationToken);
+        await new CategoryIndexes().RunAsync(database, cancellationToken);
     }
 }

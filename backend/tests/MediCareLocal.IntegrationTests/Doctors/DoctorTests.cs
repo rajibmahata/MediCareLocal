@@ -494,6 +494,9 @@ public sealed class DoctorTests : IAsyncLifetime
         Assert.Contains(await Indexes("doctors"), index => index["key"] == new BsonDocument("registrationKey", 1) && index["unique"].AsBoolean);
         Assert.Contains(await Indexes("doctors"), index => index["key"] == new BsonDocument("slug", 1) && index["unique"].AsBoolean);
         Assert.Contains(
+            await Indexes("doctors"),
+            index => index["key"] == new BsonDocument { ["categoryId"] = 1, ["verificationStatus"] = 1, ["rankScore"] = -1 });
+        Assert.Contains(
             await Indexes("affiliations"),
             index => index["key"] == new BsonDocument { ["clinicId"] = 1, ["doctorId"] = 1 } && index["unique"].AsBoolean);
         Assert.Contains(await Indexes("affiliations"), index => index["key"] == new BsonDocument { ["doctorId"] = 1, ["status"] = 1 });
