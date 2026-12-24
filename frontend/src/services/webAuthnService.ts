@@ -124,7 +124,8 @@ class WebAuthnEngine {
     return (
       typeof window !== 'undefined' &&
       Boolean(window.PublicKeyCredential) &&
-      Boolean(navigator.credentials && navigator.credentials.create && navigator.credentials.get)
+      typeof navigator.credentials?.create === 'function' &&
+      typeof navigator.credentials?.get === 'function'
     );
   }
 

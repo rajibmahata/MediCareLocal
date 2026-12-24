@@ -428,7 +428,7 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
                         <h3 className="text-base font-extrabold text-slate-900 tracking-tight hover:text-teal-700 transition-colors">
                           {clinic.name}
                         </h3>
-                        <ShieldCheck className="w-4 h-4 text-teal-600 shrink-0" title="Verified by Municipal Health Authority" />
+                        <ShieldCheck className="w-4 h-4 text-teal-600 shrink-0" aria-label="Verified by Municipal Health Authority" />
                       </div>
 
                       <p className="text-xs text-slate-500 flex items-center space-x-1 mt-1 font-medium">

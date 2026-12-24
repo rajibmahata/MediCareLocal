@@ -190,8 +190,8 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
                 {syncQueue.map((item) => (
                   <div key={item.id} className="p-3 flex items-center justify-between">
                     <div>
-                      <span className="font-mono text-[11px] text-[#003d9b] uppercase font-bold">{item.operation}</span>
-                      <p className="text-[10px] text-slate-500">{item.entityType} ({item.id})</p>
+                      <span className="font-mono text-[11px] text-[#003d9b] uppercase font-bold">{item.action}</span>
+                      <p className="text-[10px] text-slate-500">{item.id}</p>
                     </div>
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                       item.status === 'synced' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
