@@ -19,6 +19,9 @@ internal sealed class CategoryDocument
 
     public required int SortOrder { get; init; }
 
+    /// <summary>Goes up when something starts to refer to this category, so that a deletion at the same time collides.</summary>
+    public int LockVersion { get; init; }
+
     public required DateTime CreatedAt { get; init; }
 
     public required DateTime UpdatedAt { get; init; }

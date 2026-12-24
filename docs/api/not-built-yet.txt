@@ -5,7 +5,6 @@ GET /search/clinics
 GET /search/areas
 GET /public/clinics/{slug}
 GET /public/doctors/{slug}
-GET /categories
 POST /clinics
 GET /clinic
 PATCH /clinic
@@ -47,9 +46,6 @@ POST /admin/clinics
 POST /admin/clinics/{clinicId}/decision
 POST /admin/doctors/{doctorId}/decision
 GET /admin/doctors/{doctorId}/certificate
-POST /admin/categories
-PUT /admin/categories/{categoryId}
-DELETE /admin/categories/{categoryId}
 GET /admin/settings
 PATCH /admin/settings
 GET /admin/admins
