@@ -83,10 +83,20 @@ A doctor is visible when the doctor is VERIFIED **and** the affiliation is ACTIV
 
 ## 3. Availability
 
-1. The doctor, or the clinic for them, sets a weekly pattern for each clinic, such as Monday to Friday, 6 to 9 pm, 15 minutes.
-2. The worker creates sessions and slots 30 days ahead.
-3. The doctor can add a day off or a one-time session.
-4. Overlaps between clinics are refused.
+1. The doctor, or the clinic admin for them, sets a weekly pattern for each clinic, such as Monday to Friday, 6 to 9 pm, 15 minutes.
+2. The sessions and slots of today and the next 30 days are created at once. Every 10 minutes the worker adds what is missing, such as the slots of a new day.
+3. The doctor or the clinic admin can add a day off or a one-time session.
+4. Overlaps between clinics are refused with `SCHEDULE_OVERLAP`. The answer never says where the doctor is.
+
+- Planning needs an ACTIVE link, an ACTIVE clinic, and a doctor who is PENDING or VERIFIED. A PENDING doctor can plan, so there are free times on the first day, but nobody sees them before the approval.
+- A new pattern keeps the sessions that it has in common with the old one, with their bookings. Sessions that only the old one had are cancelled, and their slots become BLOCKED. A new pattern does not change a session that has started.
+- When a session that would be cancelled has bookings, nothing changes and the answer is `SESSION_IN_USE`. The doctor can let the old line end with `validTo` and the new one start with `validFrom`. BOOK-06 adds the way to cancel with bookings.
+- A day off counts for one clinic. It cancels every session there on that date, also the one-time ones. It also cancels a session that is going on, so nobody books the rest of it. Removing it brings back only the sessions of the pattern. A one-time session can still be added on a day off.
+- A pattern may not overlap one that another clinic has, also when the date is a day off there, because a day off can be removed.
+- A single session that was cancelled by hand (BOOK-06) does not come back with the next run of the worker.
+- When a link ends, its pattern and its days off are deleted, and its sessions without bookings are cancelled, so the time is free for another clinic. BOOK-07 takes care of the sessions with bookings.
+- A doctor can have at most 10 upcoming sessions on one date at one clinic when a one-time session is added.
+- Only the mode `SLOT` is accepted (decision D-01).
 
 ## 4. Slot
 

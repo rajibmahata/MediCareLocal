@@ -21,6 +21,9 @@ public static class RateLimitPolicies
     /// <summary>Corrections of a registration, whose answer says if a number is taken.</summary>
     public const string Correction = "correction";
 
+    /// <summary>Changes of a schedule. One of them can create and block thousands of slots.</summary>
+    public const string Schedule = "schedule";
+
     /// <summary>
     /// Requests from one address. Mobile networks in India put many people behind one address, so
     /// these stop floods only. Limits for one phone or account belong to the use cases.
@@ -36,6 +39,7 @@ public static class RateLimitPolicies
         [Invitation] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
         [Correction] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
         [Upload] = new() { Requests = 20, Window = TimeSpan.FromMinutes(15) },
+        [Schedule] = new() { Requests = 60, Window = TimeSpan.FromMinutes(15) },
         [AdminInvitation] = new() { Requests = 60, Window = TimeSpan.FromMinutes(15) },
     };
 }

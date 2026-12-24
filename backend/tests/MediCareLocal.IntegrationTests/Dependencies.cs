@@ -10,7 +10,12 @@ namespace MediCareLocal.IntegrationTests;
 /// <summary>A real MongoDB replica set and a real RabbitMQ, on the image versions of the local stack.</summary>
 public class Dependencies : IAsyncLifetime
 {
-    private readonly MongoDbContainer _mongo = new MongoDbBuilder("mongo:8.0").WithReplicaSet("rs0").Build();
+    // Every test has a database of its own, and MongoDB keeps the files of a dropped one open for 5 minutes. With
+    // hundreds of tests it runs out of open files and stops, so here it lets go of them after seconds.
+    private readonly MongoDbContainer _mongo = new MongoDbBuilder("mongo:8.0").WithReplicaSet("rs0")
+        .WithCommand("--setParameter", "minSnapshotHistoryWindowInSeconds=5", "--syncdelay", "5")
+        .Build();
+
     private readonly RabbitMqContainer _rabbit = new RabbitMqBuilder("rabbitmq:4-management-alpine").Build();
 
     public IContainer Mongo => _mongo;

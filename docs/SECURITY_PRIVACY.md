@@ -22,6 +22,7 @@ Build everything below in Phase 1. Adding consent to a live product later is muc
 | Doctor, clinic, date and time of booking | Patient | Booking | No |
 | Review text | Patient | Public feedback | Yes, with first name and last initial |
 | Name, qualification, registration number | Doctor | Public listing | Yes |
+| Working hours and days off at each clinic | Doctor | Free times for a booking | Free times only |
 | Contact number | Doctor | Contact | Only if the doctor agrees |
 | Certificate image | Doctor | Verification | Never |
 | Clinic contact and location | Clinic | Public listing | Yes |
@@ -92,7 +93,7 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 
 **Abuse**
 - One active hold per phone or device. At most 5 upcoming bookings for a patient, configurable.
-- Rate limits on search, OTP, hold, login, support and invitations. The registration of a clinic counts as an invitation.
+- Rate limits on search, OTP, hold, login, support, invitations and changes of a schedule. The registration of a clinic counts as an invitation.
 - An admin can create at most 60 clinics in 15 minutes from one address, because each one sends an invitation.
 - At most 20 certificate uploads and 10 corrections of a registration in 15 minutes from one address.
 - At most 3 invitations to the front desk for each email in 15 minutes.

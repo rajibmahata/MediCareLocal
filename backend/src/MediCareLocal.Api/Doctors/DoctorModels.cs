@@ -62,7 +62,7 @@ public sealed record UpdateDoctorRequest(
 public sealed record DecideAffiliationRequest([property: JsonRequired] bool Accept);
 
 /// <summary>A doctor for the staff of a linked clinic and for admins. It is not the answer for the public.</summary>
-public sealed record DoctorResponse(
+public record DoctorResponse(
     string Id,
     string Name,
     string Slug,
@@ -123,6 +123,17 @@ public sealed record DoctorReviewResponse(
         review.Certificate is { } certificate ? CertificateInfo.From(certificate) : null,
         [.. review.SameNumber.Select(DoctorResponse.From)],
         review.Version);
+}
+
+/// <summary>A doctor in the list of a clinic. The schedule of the doctor at this clinic is reached with the id of the link.</summary>
+public sealed record ClinicDoctorResponse : DoctorResponse
+{
+    private ClinicDoctorResponse(DoctorResponse doctor, string affiliationId)
+        : base(doctor) => AffiliationId = affiliationId;
+
+    public string AffiliationId { get; }
+
+    internal static ClinicDoctorResponse From(LinkedDoctor linked) => new(From(linked.Doctor), linked.AffiliationId);
 }
 
 /// <summary>A doctor for themselves, with the fields that only they can change.</summary>

@@ -23,7 +23,7 @@ erDiagram
 `name`, `slug`, `email` P, `phone` P, `address { line1, line2, city, district, state }`, `pinCode`, `location` (GeoJSON Point, **longitude first**), `pinDistanceKm` (from the map pin to the centre of the PIN code, null when that is unknown), `serviceRadiusKm`, `openingHours[]` (`weekday` 1 to 7 from Monday, `opens`, `closes`), `languages[]`, `facilities[]`, `registrationNumber`, `status` (PENDING, ACTIVE, REJECTED, SUSPENDED, CLOSED), `statusReason`, `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `hfrId` (null)
 
 ### doctors
-`name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (council and number in upper case, without spaces and signs. A sign between two digits of the number stays, as `-`), `registrationNumberKey` (the part of the key without the council), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]` (`label`, `url`), `languages[]`, `verificationStatus` (PENDING, VERIFIED, REJECTED, SUSPENDED, CLOSED), `verificationReason`, `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `hprId` (null)
+`name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (council and number in upper case, without spaces and signs. A sign between two digits of the number stays, as `-`), `registrationNumberKey` (the part of the key without the council), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]` (`label`, `url`), `languages[]`, `verificationStatus` (PENDING, VERIFIED, REJECTED, SUSPENDED, CLOSED), `verificationReason`, `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `scheduleVersion` (section 4), `hprId` (null)
 
 ### affiliations
 `clinicId`, `doctorId`, `status` (REQUESTED, ACTIVE, ENDED), `requestedBy` (staff user of the clinic). One document for each pair, so a clinic that asks again uses the old one
@@ -35,10 +35,15 @@ Two levels: a category with a `parentId` cannot be a parent. An inactive categor
 
 ### sessions
 A block of time when a doctor sits at a clinic on one date.
-`affiliationId`, `clinicId`, `doctorId`, `serviceDate` (YYYY-MM-DD), `startAt`, `endAt`, `mode` (SLOT, TOKEN), `slotMinutes`, `tokenLimit`, `status` (OPEN, CANCELLED), `templateId`
+`affiliationId`, `clinicId`, `doctorId`, `serviceDate` (YYYY-MM-DD), `startAt`, `endAt`, `mode` (SLOT, TOKEN), `slotMinutes`, `tokenLimit`, `status` (OPEN, CANCELLED), `cancelReason` (DAY_OFF, PATTERN_CHANGED, LINK_ENDED, BY_HAND), `fromPattern` (false for a one-time session)
+
+A session of a pattern is found again by its link and `startAt`, so it has no reference to a template. A session that was cancelled BY_HAND is not created again.
 
 ### sessionTemplates
-Weekly pattern: `affiliationId`, `weekday`, `startTime`, `endTime`, `slotMinutes`, `validFrom`, `validTo`. The worker creates sessions and slots 30 days ahead.
+Weekly pattern, one document for each line: `affiliationId`, `clinicId`, `doctorId`, `weekday` (1 to 7 from Monday), `startTime`, `endTime` (times in India, as text), `slotMinutes`, `validFrom`, `validTo`. A new pattern replaces all lines of the link. The worker creates sessions and slots 30 days ahead.
+
+### daysOff
+Days on which a doctor is not at one clinic: `affiliationId`, `clinicId`, `doctorId`, `date` (YYYY-MM-DD)
 
 ### slots
 `sessionId`, `clinicId`, `doctorId`, `serviceDate`, `startAt`, `endAt`, `status` (OPEN, HELD, BOOKED, BLOCKED), `holdTokenHash`, `holdExpiresAt`, `bookingId`
@@ -128,7 +133,13 @@ One document for each setting, with `updatedBy`.
 | categories | `parentId` | Subcategories |
 | affiliations | `clinicId, doctorId` unique | One link |
 | affiliations | `doctorId, status` | Clinics of a doctor |
-| sessions | `doctorId, startAt` | Overlap check |
+| sessionTemplates | `doctorId` | Overlap check and worker |
+| sessionTemplates | `affiliationId` | Pattern of a link |
+| daysOff | `affiliationId, date` unique | No duplicates |
+| daysOff | `doctorId, date` | Overlap check and worker |
+| sessions | `doctorId, startAt` | Overlap check, and sessions of a doctor |
+| sessions | `doctorId, startAt` unique, where `status` is OPEN | BR-4, safety net |
+| sessions | `clinicId, startAt` | Sessions of a clinic |
 | slots | `doctorId, startAt` unique, where `status` is OPEN, HELD or BOOKED | BR-4, safety net across clinics |
 | slots | `sessionId, startAt` | Calendar |
 | slots | `status, holdExpiresAt` | Sweeper. **Not a TTL index** |
@@ -169,10 +180,14 @@ Indexes are created by a migration step in code at startup, with a version recor
 
 ## 4. Overlap check (BR-4)
 
-The unique index stops two slots with the same start. It does not stop 6:00 to 6:30 overlapping 6:15 to 6:45. So when a session is created, a transaction:
-1. updates the `scheduleVersion` field on the doctor document, which makes two parallel changes conflict,
-2. looks for an OPEN session of that doctor where `startAt < newEnd` and `endAt > newStart`,
-3. stops with `SCHEDULE_OVERLAP` if it finds one.
+The unique index stops two slots with the same start. It does not stop 6:00 to 6:30 overlapping 6:15 to 6:45. So every change of a schedule is a transaction that:
+1. raises the `scheduleVersion` field on the doctor document, which makes two parallel changes conflict,
+2. reads the weekly patterns, days off and OPEN sessions of that doctor at all clinics,
+3. stops with `SCHEDULE_OVERLAP` if the new session or pattern overlaps one of them. A session that a pattern will have later counts too, although it does not exist yet.
+
+All reads of the transaction see the same moment, so step 1 may also come after them. A change since that moment makes the transaction run again. `DoctorSchedule` in the Domain layer holds the rules, and `IScheduleRepository.LockAsync` does step 1.
+
+Everything that cancels or blocks sessions must do step 1 too, such as BOOK-06 and BOOK-07. Otherwise a session that is created at the same moment stays open.
 
 ## 5. Retention defaults
 
@@ -183,6 +198,7 @@ Confirm these with a lawyer before launch.
 | Certificate image | 30 days after the decision. The worker looks every hour. Without a decision there is no end yet, see PRIV-02 |
 | OTP challenge | 10 minutes |
 | Bookings | 24 months, then made anonymous |
+| Sessions and slots without a booking | Not decided. PRIV-02 deletes them |
 | Patient with no activity | 24 months, with a warning 48 hours before erasure |
 | Consent records and data requests | Kept after erasure as proof, with ids only. The lawyer sets the period |
 | Notification records | 12 months |

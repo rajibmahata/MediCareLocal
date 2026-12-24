@@ -22,10 +22,10 @@ public sealed class DoctorController : ControllerBase
 
     [HttpGet("clinic/doctors", Name = "listClinicDoctors")]
     [Authorize(Policies.ClinicStaff)]
-    [ProducesResponseType<DoctorResponse[]>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<DoctorResponse[]>> ListOfClinic(
+    [ProducesResponseType<ClinicDoctorResponse[]>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<ClinicDoctorResponse[]>> ListOfClinic(
         [FromServices] IDoctorRepository doctors, CancellationToken cancellationToken) =>
-        (await doctors.ReadOfClinicAsync(cancellationToken)).Select(DoctorResponse.From).ToArray();
+        (await doctors.ReadOfClinicAsync(cancellationToken)).Select(ClinicDoctorResponse.From).ToArray();
 
     [HttpPost("clinic/doctors", Name = "addDoctor")]
     [Authorize(Policies.ClinicAdmin)]

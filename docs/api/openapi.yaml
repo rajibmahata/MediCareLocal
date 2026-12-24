@@ -264,7 +264,7 @@ paths:
       summary: Only the doctors with an ACTIVE link. A doctor who has not answered a request yet is not in it
       x-policy: clinicStaff
       responses:
-        '200': { description: Doctors of the own clinic, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Doctor' } } } } }
+        '200': { description: Doctors of the own clinic, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ClinicDoctor' } } } } }
     post:
       tags: [doctors]
       operationId: addDoctor
@@ -352,33 +352,88 @@ paths:
 
   # ---------- schedule ----------
   /affiliations/{affiliationId}/templates:
+    get:
+      tags: [schedule]
+      operationId: getWeeklyPattern
+      x-policy: doctorOrClinicStaff
+      parameters: [{ $ref: '#/components/parameters/AffiliationId' }]
+      responses:
+        '200': { description: 'The weekly pattern, by weekday and time', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/SessionTemplate' } } } } }
+        '404': { $ref: '#/components/responses/Error' }
     put:
       tags: [schedule]
       operationId: setWeeklyPattern
+      summary: Replaces the weekly pattern. Its sessions of the next 30 days change at once, and the worker adds the later ones
       x-policy: doctorOrClinicAdmin
       parameters: [{ $ref: '#/components/parameters/AffiliationId' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/SessionTemplate' } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: array, maxItems: 49, items: { $ref: '#/components/schemas/SessionTemplate' } } } } }
       responses:
         '200': { description: Saved, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/SessionTemplate' } } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else, or two lines overlap. SESSION_IN_USE when a session that ends has bookings', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /affiliations/{affiliationId}/days-off:
+    get:
+      tags: [schedule]
+      operationId: listDaysOff
+      x-policy: doctorOrClinicStaff
+      parameters: [{ $ref: '#/components/parameters/AffiliationId' }]
+      responses:
+        '200': { description: The days off from today on, content: { application/json: { schema: { type: array, items: { type: string, format: date } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /affiliations/{affiliationId}/days-off/{date}:
+    parameters:
+      - { $ref: '#/components/parameters/AffiliationId' }
+      - { name: date, in: path, required: true, schema: { type: string, format: date } }
+    put:
+      tags: [schedule]
+      operationId: addDayOff
+      summary: The doctor is not at this clinic on this date. Cancels its sessions there. Doing it twice changes nothing
+      x-policy: doctorOrClinicAdmin
+      responses:
+        '204': { description: Saved }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SESSION_IN_USE when a session of that date has bookings', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [schedule]
+      operationId: removeDayOff
+      summary: Brings back the sessions of the weekly pattern on this date. Doing it twice changes nothing
+      x-policy: doctorOrClinicAdmin
+      responses:
+        '204': { description: 'Removed, or never there' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else by now', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /sessions:
     get:
       tags: [schedule]
       operationId: listSessions
+      summary: The sessions of the own clinic or doctor, by time, also the cancelled ones. At most 62 days
       x-policy: doctorOrClinicStaff
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date } }
       responses:
         '200': { description: Sessions, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/VisitSession' } } } } }
+        '422': { $ref: '#/components/responses/Error' }
     post:
       tags: [schedule]
       operationId: createSession
+      summary: Adds a session for one date, also on a day off. Only the mode SLOT is accepted until decision D-01 is made
       x-policy: doctorOrClinicAdmin
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VisitSessionInput' } } } }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/VisitSession' } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /sessions/{sessionId}/change-preview:
     get:
       tags: [schedule]
@@ -1008,6 +1063,10 @@ components:
         languages: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 } }
         experienceYears: { type: integer, minimum: 0, maximum: 70 }
     Doctor: { type: object, required: [id, name, verificationStatus, registrationNumber], properties: { id: { type: string }, name: { type: string }, slug: { type: string }, categoryId: { type: string }, qualification: { type: string }, specialisation: { type: [string, 'null'] }, experienceYears: { type: integer }, registrationNumber: { type: string }, registrationCouncil: { type: string }, verificationStatus: { type: string, enum: [PENDING, VERIFIED, REJECTED, SUSPENDED, CLOSED] }, verificationReason: { type: [string, 'null'] }, hidesUsed: { type: integer } } }
+    ClinicDoctor:
+      allOf:
+        - { $ref: '#/components/schemas/Doctor' }
+        - { type: object, required: [affiliationId], properties: { affiliationId: { type: string, description: The link that the schedule of this doctor at this clinic belongs to } } }
     OwnDoctor:
       allOf:
         - { $ref: '#/components/schemas/Doctor' }
@@ -1026,7 +1085,7 @@ components:
         active: { type: boolean }
         sortOrder: { type: integer, minimum: 0, maximum: 9999, description: Lower comes first }
     SessionTemplate: { type: object, required: [weekday, startTime, endTime, slotMinutes, validFrom], properties: { weekday: { type: integer, minimum: 1, maximum: 7 }, startTime: { type: string, pattern: '^\d{2}:\d{2}$' }, endTime: { type: string, pattern: '^\d{2}:\d{2}$' }, slotMinutes: { type: integer, minimum: 5, maximum: 120 }, validFrom: { type: string, format: date }, validTo: { type: [string, 'null'], format: date } } }
-    VisitSessionInput: { type: object, required: [affiliationId, startAt, endAt, mode], properties: { affiliationId: { type: string }, startAt: { type: string, format: date-time }, endAt: { type: string, format: date-time }, mode: { type: string, enum: [SLOT, TOKEN] }, slotMinutes: { type: integer, minimum: 5, maximum: 120 }, tokenLimit: { type: integer, minimum: 1 } } }
+    VisitSessionInput: { type: object, required: [affiliationId, startAt, endAt, mode], properties: { affiliationId: { type: string }, startAt: { type: string, format: date-time }, endAt: { type: string, format: date-time }, mode: { type: string, enum: [SLOT, TOKEN] }, slotMinutes: { type: integer, minimum: 5, maximum: 120, description: Needed for the mode SLOT }, tokenLimit: { type: integer, minimum: 1 } } }
     VisitSession:
       allOf:
         - { $ref: '#/components/schemas/VisitSessionInput' }

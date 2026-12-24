@@ -399,10 +399,48 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["getWeeklyPattern"];
+        /** Replaces the weekly pattern. Its sessions of the next 30 days change at once, and the worker adds the later ones */
         put: operations["setWeeklyPattern"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/affiliations/{affiliationId}/days-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDaysOff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/affiliations/{affiliationId}/days-off/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliationId: components["parameters"]["AffiliationId"];
+                date: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** The doctor is not at this clinic on this date. Cancels its sessions there. Doing it twice changes nothing */
+        put: operations["addDayOff"];
+        post?: never;
+        /** Brings back the sessions of the weekly pattern on this date. Doing it twice changes nothing */
+        delete: operations["removeDayOff"];
         options?: never;
         head?: never;
         patch?: never;
@@ -415,8 +453,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The sessions of the own clinic or doctor, by time, also the cancelled ones. At most 62 days */
         get: operations["listSessions"];
         put?: never;
+        /** Adds a session for one date, also on a day off. Only the mode SLOT is accepted until decision D-01 is made */
         post: operations["createSession"];
         delete?: never;
         options?: never;
@@ -1224,6 +1264,10 @@ export interface components {
             verificationReason?: string | null;
             hidesUsed?: number;
         };
+        ClinicDoctor: components["schemas"]["Doctor"] & {
+            /** @description The link that the schedule of this doctor at this clinic belongs to */
+            affiliationId: string;
+        };
         OwnDoctor: components["schemas"]["Doctor"] & {
             contactNumber?: string | null;
             contactPublic?: boolean;
@@ -1283,6 +1327,7 @@ export interface components {
             endAt: string;
             /** @enum {string} */
             mode: "SLOT" | "TOKEN";
+            /** @description Needed for the mode SLOT */
             slotMinutes?: number;
             tokenLimit?: number;
         };
@@ -2003,7 +2048,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Doctor"][];
+                    "application/json": components["schemas"]["ClinicDoctor"][];
                 };
             };
         };
@@ -2260,6 +2305,29 @@ export interface operations {
             };
         };
     };
+    getWeeklyPattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliationId: components["parameters"]["AffiliationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The weekly pattern, by weekday and time */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionTemplate"][];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
     setWeeklyPattern: {
         parameters: {
             query?: never;
@@ -2284,7 +2352,108 @@ export interface operations {
                     "application/json": components["schemas"]["SessionTemplate"][];
                 };
             };
-            409: components["responses"]["Error"];
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else, or two lines overlap. SESSION_IN_USE when a session that ends has bookings */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    listDaysOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliationId: components["parameters"]["AffiliationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days off from today on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    addDayOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliationId: components["parameters"]["AffiliationId"];
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SESSION_IN_USE when a session of that date has bookings */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    removeDayOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliationId: components["parameters"]["AffiliationId"];
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, or never there */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else by now */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     listSessions: {
@@ -2308,6 +2477,7 @@ export interface operations {
                     "application/json": components["schemas"]["VisitSession"][];
                 };
             };
+            422: components["responses"]["Error"];
         };
     };
     createSession: {
@@ -2332,7 +2502,19 @@ export interface operations {
                     "application/json": components["schemas"]["VisitSession"];
                 };
             };
-            409: components["responses"]["Error"];
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     previewSessionChange: {

@@ -36,8 +36,11 @@ public interface IDoctorRepository
     Task<IReadOnlyList<Doctor>> ReadWithSameNumberAsync(Doctor doctor, CancellationToken cancellationToken);
 
     /// <summary>The doctors with an ACTIVE link to the clinic of the caller, by name.</summary>
-    Task<IReadOnlyList<Doctor>> ReadOfClinicAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<LinkedDoctor>> ReadOfClinicAsync(CancellationToken cancellationToken);
 
     /// <summary>Saves everything that can change. It reaches the same doctors as <see cref="FindAsync"/>, and saves nothing about others.</summary>
     Task SaveAsync(Doctor doctor, CancellationToken cancellationToken);
 }
+
+/// <summary>A doctor of a clinic, with the link that a schedule needs.</summary>
+public sealed record LinkedDoctor(string AffiliationId, Doctor Doctor);

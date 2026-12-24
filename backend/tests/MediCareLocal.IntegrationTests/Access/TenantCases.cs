@@ -4,10 +4,12 @@ using MediCareLocal.Domain.Auth;
 using MediCareLocal.Domain.Clinics;
 using MediCareLocal.Domain.Doctors;
 using MediCareLocal.Domain.Privacy;
+using MediCareLocal.Domain.Schedules;
 using MediCareLocal.Infrastructure.Auth;
 using MediCareLocal.Infrastructure.Clinics;
 using MediCareLocal.Infrastructure.Doctors;
 using MediCareLocal.Infrastructure.Privacy;
+using MediCareLocal.Infrastructure.Schedules;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MongoDB.Driver.GeoJsonObjectModel;
@@ -166,6 +168,90 @@ internal static class TenantCases
             };
             return new TenantAttempt(link, decision);
         }),
+
+        new("getWeeklyPattern", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            var link = await SaveActiveLink(database, owner);
+            return new TenantAttempt(link, new HttpRequestMessage(HttpMethod.Get, $"/api/v1/affiliations/{link}/templates"));
+        }),
+
+        new("setWeeklyPattern", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            var link = await SaveActiveLink(database, owner);
+            var pattern = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/affiliations/{link}/templates")
+            {
+                Content = JsonContent.Create(new[] { new { weekday = 1, startTime = "18:00", endTime = "21:00", slotMinutes = 15, validFrom = "2026-01-01" } }),
+            };
+            return new TenantAttempt(link, pattern);
+        }),
+
+        new("listDaysOff", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            var link = await SaveActiveLink(database, owner);
+            return new TenantAttempt(link, new HttpRequestMessage(HttpMethod.Get, $"/api/v1/affiliations/{link}/days-off"));
+        }),
+
+        new("addDayOff", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            var link = await SaveActiveLink(database, owner);
+            return new TenantAttempt(link, new HttpRequestMessage(HttpMethod.Put, $"/api/v1/affiliations/{link}/days-off/{Tomorrow}"));
+        }),
+
+        new("removeDayOff", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            var link = await SaveActiveLink(database, owner);
+            await database.GetCollection<DayOffDocument>(DayOffDocument.Collection).InsertOneAsync(
+                new DayOffDocument
+                {
+                    Id = ObjectId.Parse(EntityId.New()),
+                    AffiliationId = ObjectId.Parse(link),
+                    ClinicId = ObjectId.Parse(owner.ClinicId),
+                    DoctorId = ObjectId.Parse(owner.DoctorId),
+                    Date = Tomorrow,
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow,
+                },
+                cancellationToken: TestContext.Current.CancellationToken);
+            return new TenantAttempt(link, new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/affiliations/{link}/days-off/{Tomorrow}"));
+        }),
+
+        new("listSessions", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            var start = IndiaTime.ToUtc(ScheduleText.ToDate(Tomorrow), new TimeOnly(18, 0));
+            var session = new SessionDocument
+            {
+                Id = ObjectId.Parse(EntityId.New()),
+                AffiliationId = ObjectId.Parse(EntityId.New()),
+                ClinicId = ObjectId.Parse(owner.ClinicId),
+                DoctorId = ObjectId.Parse(owner.DoctorId),
+                ServiceDate = Tomorrow,
+
+                // Cancelled, so that two of one doctor can have the same time.
+                StartAt = start,
+                EndAt = start.AddHours(3),
+                Mode = SessionMode.Slot,
+                SlotMinutes = 15,
+                FromPattern = false,
+                Status = SessionStatus.Cancelled,
+                CancelReason = CancelReason.ByHand,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow,
+            };
+            await database.GetCollection<SessionDocument>(SessionDocument.Collection)
+                .InsertOneAsync(session, cancellationToken: TestContext.Current.CancellationToken);
+            return new TenantAttempt(session.Id.ToString(), new HttpRequestMessage(HttpMethod.Get, $"/api/v1/sessions?from={Tomorrow}&to={Tomorrow}"));
+        }),
+
+        new("createSession", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            var link = await SaveActiveLink(database, owner);
+            var start = IndiaTime.ToUtc(ScheduleText.ToDate(Tomorrow), new TimeOnly(10, 0));
+            var session = new HttpRequestMessage(HttpMethod.Post, "/api/v1/sessions")
+            {
+                Content = JsonContent.Create(new { affiliationId = link, startAt = start, endAt = start.AddHours(1), mode = "SLOT", slotMinutes = 15 }),
+            };
+            return new TenantAttempt(link, session);
+        }),
     ];
 
     /// <summary>Endpoints that need no case, each with the reason. Keep it short: every line is a place that nobody checks.</summary>
@@ -173,6 +259,16 @@ internal static class TenantCases
     {
         ["logout"] = "It ends the session of the cookie, and names or returns no record.",
     };
+
+    /// <summary>In India, as text.</summary>
+    private static string Tomorrow => ScheduleText.Of(IndiaTime.DateOf(DateTime.UtcNow).AddDays(1));
+
+    private static async Task<string> SaveActiveLink(IMongoDatabase database, TenantOwner owner)
+    {
+        await SaveClinic(database, owner, ClinicStatus.Active);
+        await SaveDoctor(database, owner.DoctorId);
+        return await SaveLink(database, owner.ClinicId, owner.DoctorId, AffiliationStatus.Active);
+    }
 
     private static async Task<ConsentDocument> SaveConsent(IMongoDatabase database, TenantOwner owner)
     {

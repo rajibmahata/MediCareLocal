@@ -1,3 +1,4 @@
+using MediCareLocal.Application;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure;
 using MediCareLocal.Infrastructure.Auth;
@@ -41,6 +42,8 @@ builder.Services.AddStaffAccounts(builder.Configuration, builder.Environment.IsP
 builder.Services.AddCertificates(builder.Configuration);
 builder.Services.AddNotificationDelivery();
 builder.Services.AddCertificateCleaning();
+builder.Services.AddWorkerUseCases();
+builder.Services.AddHostedService<ScheduleFiller>();
 builder.Services.Configure<HealthCheckPublisherOptions>(options =>
 {
     options.Delay = TimeSpan.Zero;

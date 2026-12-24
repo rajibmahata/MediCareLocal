@@ -107,7 +107,7 @@ internal sealed class DoctorRepository(IMongoDatabase database, MongoSession ses
         return [.. found.Select(other => ToDoctor(other)!)];
     }
 
-    public async Task<IReadOnlyList<Doctor>> ReadOfClinicAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<LinkedDoctor>> ReadOfClinicAsync(CancellationToken cancellationToken)
     {
         if (!tenant.HasOwner)
         {
@@ -116,20 +116,21 @@ internal sealed class DoctorRepository(IMongoDatabase database, MongoSession ses
 
         // The link says whose doctor this is, so the tenant is checked there.
         var links = Builders<AffiliationDocument>.Filter;
-        var ids = await _links
+        var linked = await _links
             .Find(links.And(tenant.Of(LinkOwners), links.Eq(link => link.Status, AffiliationStatus.Active)))
-            .Project(link => link.DoctorId)
+            .Project(link => new { link.Id, link.DoctorId })
             .Limit(MostDoctorsOfAClinic)
             .ToListAsync(cancellationToken);
         var found = await _doctors
-            .Find(Builders<DoctorDocument>.Filter.In(doctor => doctor.Id, ids))
+            .Find(Builders<DoctorDocument>.Filter.In(doctor => doctor.Id, linked.Select(link => link.DoctorId)))
             .Project(WithoutPrivateFields)
             .Limit(MostDoctorsOfAClinic)
             .ToListAsync(cancellationToken);
+        var linkIds = linked.ToDictionary(link => link.DoctorId, link => link.Id.ToString());
         return [.. found
             .OrderBy(doctor => doctor.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(doctor => doctor.Id)
-            .Select(doctor => ToDoctor(doctor)!)];
+            .Select(doctor => new LinkedDoctor(linkIds[doctor.Id], ToDoctor(doctor)!))];
     }
 
     public async Task SaveAsync(Doctor doctor, CancellationToken cancellationToken)
