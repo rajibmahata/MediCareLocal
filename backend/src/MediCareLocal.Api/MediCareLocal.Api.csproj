@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../MediCareLocal.Application/MediCareLocal.Application.csproj" />
+    <ProjectReference Include="../MediCareLocal.Infrastructure/MediCareLocal.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
