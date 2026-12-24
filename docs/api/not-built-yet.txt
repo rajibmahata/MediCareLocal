@@ -5,7 +5,6 @@ GET /search/clinics
 GET /search/areas
 GET /public/clinics/{slug}
 GET /public/doctors/{slug}
-PUT /clinic/doctors/{doctorId}/certificate
 GET /sessions/{sessionId}/change-preview
 POST /sessions/{sessionId}/cancel
 GET /public/doctors/{slug}/slots
@@ -26,8 +25,6 @@ POST /me/data-requests
 GET /support/tickets
 POST /support/tickets
 GET /admin/queue
-POST /admin/doctors/{doctorId}/decision
-GET /admin/doctors/{doctorId}/certificate
 GET /admin/settings
 PATCH /admin/settings
 GET /admin/admins

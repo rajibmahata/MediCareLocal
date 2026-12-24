@@ -90,6 +90,91 @@ public sealed class DoctorTests
     }
 
     [Theory]
+    [InlineData(DoctorAction.Approve, VerificationStatus.Pending, VerificationStatus.Verified)]
+    [InlineData(DoctorAction.Reject, VerificationStatus.Pending, VerificationStatus.Rejected)]
+    [InlineData(DoctorAction.Suspend, VerificationStatus.Verified, VerificationStatus.Suspended)]
+    [InlineData(DoctorAction.Restore, VerificationStatus.Suspended, VerificationStatus.Verified)]
+    public void Decide_AllowsOnlyTheArrowsOfTheWorkflow(DoctorAction action, VerificationStatus from, VerificationStatus to)
+    {
+        var decision = new DoctorDecision(ClinicId, action, StaffId, DateTime.UnixEpoch);
+        foreach (var status in Enum.GetValues<VerificationStatus>())
+        {
+            var doctor = WithStatus(status, "Old reason");
+
+            Assert.Equal(status == from, doctor.Decide(decision, "New reason"));
+
+            Assert.Equal(status == from ? to : status, doctor.Status);
+            Assert.Equal(status == from ? decision : null, doctor.LastDecision);
+            Assert.Equal(status != from ? "Old reason" : Doctor.NeedsReason(action) ? "New reason" : null, doctor.StatusReason);
+        }
+    }
+
+    [Theory]
+    [InlineData(DoctorAction.Reject)]
+    [InlineData(DoctorAction.Suspend)]
+    public void Decide_WithoutANeededReason_Throws(DoctorAction action) =>
+        Assert.Throws<ArgumentException>(() => WithStatus(VerificationStatus.Pending, null)
+            .Decide(new DoctorDecision(ClinicId, action, StaffId, DateTime.UnixEpoch), " "));
+
+    [Theory]
+    [InlineData(VerificationStatus.Pending, true, "A reason")]
+    [InlineData(VerificationStatus.Verified, true, "A reason")]
+    [InlineData(VerificationStatus.Rejected, true, null)]
+    [InlineData(VerificationStatus.Suspended, false, "A reason")]
+    [InlineData(VerificationStatus.Closed, false, "A reason")]
+    public void Correct_ReturnsToPending_AndNeverEndsASuspension(VerificationStatus status, bool isAllowed, string? reason)
+    {
+        var doctor = WithStatus(status, "A reason");
+        var other = MedicalRegistration.Of("999", "WBMC")!;
+
+        Assert.Equal(isAllowed, doctor.Correct("Dr Roy", other));
+
+        Assert.Equal(isAllowed ? VerificationStatus.Pending : status, doctor.Status);
+        Assert.Equal(isAllowed ? "999" : "12345", doctor.Identity.Registration.Number);
+        Assert.Equal(isAllowed ? "dr-roy-65f0c0ffee" : "slug", doctor.Slug);
+        Assert.Equal(reason, doctor.StatusReason);
+    }
+
+    [Fact]
+    public void Correct_WithTheSameDetails_KeepsTheStatus()
+    {
+        var doctor = WithStatus(VerificationStatus.Verified, null);
+
+        Assert.True(doctor.Correct("Dr Sen", MedicalRegistration.Of("12345", "WBMC")!));
+
+        Assert.Equal(VerificationStatus.Verified, doctor.Status);
+    }
+
+    [Theory]
+    [InlineData(VerificationStatus.Pending, true)]
+    [InlineData(VerificationStatus.Rejected, true)]
+    [InlineData(VerificationStatus.Verified, false)]
+    [InlineData(VerificationStatus.Suspended, false)]
+    [InlineData(VerificationStatus.Closed, false)]
+    public void ReceiveCertificate_OnlyWhileAnAdminWillLookAtIt(VerificationStatus status, bool isAllowed)
+    {
+        var doctor = WithStatus(status, null);
+
+        Assert.Equal(isAllowed, doctor.ReceiveCertificate());
+
+        Assert.Equal(isAllowed ? VerificationStatus.Pending : status, doctor.Status);
+    }
+
+    [Fact]
+    public void NumberKey_IsTheSameAtEveryCouncil() => Assert.Equal(
+        MedicalRegistration.Of("2010 / 1", "WBMC")!.NumberKey, MedicalRegistration.Of("2010-1", "West Bengal: Medical Council")!.NumberKey);
+
+    [Theory]
+    [InlineData(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 1 }, CertificateFile.Jpeg)]
+    [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1 }, CertificateFile.Png)]
+    [InlineData(new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D, 0x31 }, CertificateFile.Pdf)]
+    [InlineData(new byte[] { 0x4D, 0x5A, 0x90, 0x00 }, null)]
+    [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, null)]
+    [InlineData(new byte[0], null)]
+    public void CertificateFile_IsRecognisedByItsContent(byte[] content, string? type) =>
+        Assert.Equal(type, CertificateFile.TypeOf(content));
+
+    [Theory]
     [InlineData(AffiliationStatus.Requested, true, true, false)]
     [InlineData(AffiliationStatus.Active, false, true, false)]
     [InlineData(AffiliationStatus.Ended, false, false, true)]
@@ -110,6 +195,9 @@ public sealed class DoctorTests
     }
 
     private static string Key(string number, string council) => MedicalRegistration.Of(number, council)!.Key;
+
+    private static Doctor WithStatus(VerificationStatus status, string? reason) =>
+        new(Id, "slug", Identity("Dr Sen"), Profile, status, reason, hidesUsed: 0);
 
     private static Doctor NewDoctor(string name) => Doctor.Add(Id, Identity(name), Profile);
 

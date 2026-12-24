@@ -17,6 +17,9 @@ public interface IAffiliationRepository
     /// <summary>For the message to the doctor. Nothing when the link, the clinic, the doctor or the login is missing.</summary>
     Task<LinkRequest?> ReadRequestAsync(string id, CancellationToken cancellationToken);
 
+    /// <summary>For the message about a decision: the ACTIVE clinics where this doctor works, with their email.</summary>
+    Task<IReadOnlyList<ClinicContact>> ReadClinicsOfAsync(string doctorId, CancellationToken cancellationToken);
+
     Task AddAsync(Affiliation affiliation, CancellationToken cancellationToken);
 
     Task SaveAsync(Affiliation affiliation, CancellationToken cancellationToken);
@@ -24,6 +27,14 @@ public interface IAffiliationRepository
 
 /// <summary>What a doctor sees of a link.</summary>
 public sealed record ClinicLink(Affiliation Affiliation, string ClinicName);
+
+/// <summary>A class and not a record, because a record prints its values.</summary>
+public sealed class ClinicContact(string id, string email)
+{
+    public string Id { get; } = id;
+
+    public string Email { get; } = email;
+}
 
 /// <summary>A class and not a record, because a record prints its values.</summary>
 public sealed class LinkRequest(

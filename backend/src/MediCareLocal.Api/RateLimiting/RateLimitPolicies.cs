@@ -18,6 +18,9 @@ public static class RateLimitPolicies
     /// <summary>Changes of a schedule. One of them can create and block thousands of slots.</summary>
     public const string Schedule = "schedule";
 
+    /// <summary>Certificates, which are up to 5 MB each.</summary>
+    public const string Upload = "upload";
+
     /// <summary>
     /// Requests from one address. Mobile networks in India put many people behind one address, so
     /// these stop floods only. Limits for one phone or account belong to the use cases.
@@ -32,6 +35,7 @@ public static class RateLimitPolicies
         [Support] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
         [Invitation] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
         [Schedule] = new() { Requests = 60, Window = TimeSpan.FromMinutes(15) },
+        [Upload] = new() { Requests = 60, Window = TimeSpan.FromMinutes(15) },
         [AdminInvitation] = new() { Requests = 60, Window = TimeSpan.FromMinutes(15) },
     };
 }

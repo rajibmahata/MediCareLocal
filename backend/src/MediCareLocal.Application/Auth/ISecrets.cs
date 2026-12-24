@@ -16,4 +16,8 @@ public interface ISecrets
     string Encrypt(string purpose, string value);
 
     string Decrypt(string purpose, string encrypted);
+
+    byte[] EncryptBytes(string purpose, ReadOnlySpan<byte> value);
+
+    byte[] DecryptBytes(string purpose, ReadOnlySpan<byte> encrypted);
 }

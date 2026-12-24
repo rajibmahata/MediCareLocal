@@ -29,6 +29,12 @@ public sealed partial record MedicalRegistration
     /// </summary>
     public string Key { get; }
 
+    /// <summary>
+    /// The part of the <see cref="Key"/> without the council. A council can be written in full or in short, so
+    /// two doctors with the same one may be the same person.
+    /// </summary>
+    public string NumberKey => Key[(Key.IndexOf(':', StringComparison.Ordinal) + 1)..];
+
     /// <summary>Nothing when the number or the council has no letter and no digit.</summary>
     public static MedicalRegistration? Of(string? number, string? council) =>
         IsGiven(number) && IsGiven(council)

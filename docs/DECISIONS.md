@@ -25,6 +25,7 @@ ACCEPTED means settled. PROPOSED means a working default that the owner has not 
 | D-19 | An approved clinic can change its address, phone and map pin without a new approval, but the pin stays within 10 km of the PIN code | PROPOSED |
 | D-20 | A doctor joins and gives consent before the approval. A doctor who withdraws it is CLOSED, and needs a new approval to come back | PROPOSED |
 | D-21 | When an admin creates a clinic, its owner accepts the privacy notice after the first login, and the clinic cannot be approved before that | PROPOSED |
+| D-22 | Only the doctor corrects the own name and registration, not the clinic, and an admin then checks the doctor again | PROPOSED |
 
 ## D-01 Booking mode
 Many small clinics give walk-in tokens and do not use times. The `mode` field (`SLOT` or `TOKEN`) exists on every session from the first release, so adding tokens later needs no migration. Phase 1 builds `SLOT` only.
@@ -75,6 +76,9 @@ A clinic types the details of a doctor, but it cannot agree for the doctor, and 
 
 ## D-21 Consent for a clinic that an admin creates
 Nobody can consent for someone else, so an admin does not send a notice version, and no consent is recorded. The owner gets the invitation, logs in, and gives `staff_account`. Seeding an area by hand therefore needs one step from each owner. **To reverse:** remove the consent check in `DecideClinicHandler`, after a lawyer has agreed to another basis.
+
+## D-22 Correcting a registration
+A doctor can work at several clinics. If a clinic could change the number, one clinic could take the doctor out of the search everywhere. So the doctor corrects it, and the clinic uploads the certificate. The name counts too, because the admin compares it with the certificate. **The cost:** a typing mistake of the clinic waits until the doctor has logged in, which the approval needs anyway (D-20). **To reverse:** let `CorrectRegistrationHandler` find the doctor through the link of the clinic.
 
 ## D-12 Children
 The DPDP Act needs verifiable consent from a parent for a child. The account belongs to an adult and the booking stores only a self or family flag. Confirm with a lawyer.

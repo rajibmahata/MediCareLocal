@@ -2,6 +2,7 @@ using MediCareLocal.Application;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure;
 using MediCareLocal.Infrastructure.Auth;
+using MediCareLocal.Infrastructure.Certificates;
 using MediCareLocal.Infrastructure.Logging;
 using MediCareLocal.Worker;
 using MediCareLocal.Worker.Health;
@@ -38,10 +39,12 @@ builder.Services.AddSingleton<IHealthCheckPublisher>(provider => provider.GetReq
 // The first check opens the connections to MongoDB and RabbitMQ, and later checks keep trying.
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddStaffAccounts(builder.Configuration, builder.Environment.IsProduction());
+builder.Services.AddCertificates(builder.Configuration);
 builder.Services.AddNotificationDelivery();
 builder.Services.AddWorkerUseCases();
 builder.Services.AddHostedService<ScheduleFiller>();
 builder.Services.AddHostedService<HoldSweeper>();
+builder.Services.AddCertificateCleaning();
 builder.Services.Configure<HealthCheckPublisherOptions>(options =>
 {
     options.Delay = TimeSpan.Zero;

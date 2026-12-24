@@ -43,7 +43,8 @@ stateDiagram-v2
   [*] --> PENDING: clinic adds doctor with registration number
   PENDING --> VERIFIED: admin checks certificate
   PENDING --> REJECTED: mismatch, with reason
-  REJECTED --> PENDING: corrected
+  REJECTED --> PENDING: corrected, or new certificate
+  VERIFIED --> PENDING: name or registration changed
   VERIFIED --> SUSPENDED: admin action
   SUSPENDED --> VERIFIED: restored
   PENDING --> CLOSED: doctor withdraws consent
@@ -68,8 +69,15 @@ stateDiagram-v2
 1. The clinic enters the details and uploads the certificate. No registration number means the form cannot be saved. Only an ACTIVE clinic can add a doctor, because this sends a message to the doctor.
 2. If the registration number and council already exist, a link request goes to that doctor instead. The clinic learns nothing about the doctor, and what it typed is not used.
 3. A new doctor gets an invitation at once, sets a password, and gives the consent `staff_account` (decision D-20). If the invitation is lost or went to a wrong email, the clinic adds the doctor again, and a new one is sent. This works until the first login.
-4. The admin compares name, number and council with the certificate, and with the public register of the council. The approval is refused while the doctor has not given the consent.
-5. Changing the registration number later returns the doctor to PENDING.
+4. The admin compares name, number and council with the certificate, and with the public register of the council. The admin also sees other doctors with the same number, because a council can be written in several ways. The approval is refused while the doctor has not given the consent (`DOCTOR_NOT_CONFIRMED`), while there is no certificate (`CERTIFICATE_MISSING`), and when a detail or the certificate changed after the admin read them.
+5. Changing the name, the registration number or the council later returns the doctor to PENDING. Only the doctor can do this (decision D-22). A suspended doctor cannot, because it would end the suspension.
+6. The doctor and the clinics where the doctor works are told the result by email.
+
+About the certificate:
+
+- A clinic with an ACTIVE link uploads it while the doctor is PENDING or REJECTED. A new one replaces the old one, and answers a rejection.
+- It is deleted 30 days after the doctor was verified or rejected, also when the doctor is PENDING again by then. The clinic then uploads it again.
+- When the doctor withdraws the consent, nobody can open it any more, and the worker deletes it within the hour.
 
 A doctor is visible when the doctor is VERIFIED **and** the affiliation is ACTIVE **and** the clinic is ACTIVE.
 

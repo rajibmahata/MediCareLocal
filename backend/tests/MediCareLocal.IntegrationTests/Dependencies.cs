@@ -31,6 +31,7 @@ public class Dependencies : IAsyncLifetime
         ["App:PublicUrl"] = "https://app.example.com/",
         ["Jwt:SigningKey"] = "signing-key-that-only-the-tests-use",
         ["Fields:EncryptionKey"] = "field-key-that-only-the-tests-use",
+        ["Certificates:Path"] = Path.Combine(Path.GetTempPath(), "medicarelocal-tests", "certificates"),
     };
 
     public async ValueTask InitializeAsync() => await Task.WhenAll(_mongo.StartAsync(), _rabbit.StartAsync());

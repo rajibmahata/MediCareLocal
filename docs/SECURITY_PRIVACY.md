@@ -84,7 +84,7 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 **Data**
 - TLS 1.2 or newer. HSTS after the domain is stable.
 - Disk encryption on the server. Field encryption for TOTP secrets and certificate files.
-- Certificate upload: JPEG, PNG or PDF, 5 MB at most, checked by content, stored under a random name, opened only through an admin endpoint that writes an audit record.
+- Certificate upload: JPEG, PNG or PDF, 5 MB at most, checked by content, stored under a random name, opened only through an admin endpoint that writes an audit record. The answer is a download of unknown type, so a browser does not run it. The API keeps an upload in memory and never in a temporary file. The upload has no virus scan, so admins open certificates in an updated browser.
 
 **Web**
 - Content Security Policy, no inline scripts, `frame-ancestors none`.
@@ -95,6 +95,7 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 - One active hold per device, and per patient when somebody is logged in. The device is a random value in the cookie `cm_device`, which ends with the hold and is stored as a hash. Somebody who deletes the cookie can hold again, so a script is stopped only by the rate limit: 30 requests in a minute from one address. At most 5 upcoming bookings for a patient, configurable.
 - Rate limits on search, OTP, hold, login, support, invitations and changes of a schedule. The registration of a clinic counts as an invitation.
 - An admin can create at most 60 clinics in 15 minutes from one address, because each one sends an invitation.
+- At most 60 certificate uploads in 15 minutes from one address.
 - At most 3 invitations to the front desk for each email in 15 minutes.
 - The registration of a clinic says when the email already has a staff account (409), because the owner must know to log in instead.
 

@@ -20,10 +20,25 @@ public interface IDoctorRepository
 
     Task<Doctor?> ReadOwnAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// A doctor by id. A clinic reaches only doctors with an ACTIVE link to it, a doctor only themselves, and an
+    /// admin and the worker everyone.
+    /// </summary>
+    Task<Doctor?> FindAsync(string id, CancellationToken cancellationToken);
+
+    /// <summary>For admins and the worker.</summary>
+    Task<Doctor?> ReadAsync(string id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// For admins: other doctors with the same <see cref="MedicalRegistration.NumberKey"/>, whatever their council
+    /// is. A clinic can write the name of a council in another way.
+    /// </summary>
+    Task<IReadOnlyList<Doctor>> ReadWithSameNumberAsync(Doctor doctor, CancellationToken cancellationToken);
+
     /// <summary>The doctors with an ACTIVE link to the clinic of the caller, by name.</summary>
     Task<IReadOnlyList<LinkedDoctor>> ReadOfClinicAsync(CancellationToken cancellationToken);
 
-    /// <summary>Saves the profile and the status. A caller who is another doctor saves nothing.</summary>
+    /// <summary>Saves everything that can change. It reaches the same doctors as <see cref="FindAsync"/>, and saves nothing about others.</summary>
     Task SaveAsync(Doctor doctor, CancellationToken cancellationToken);
 }
 

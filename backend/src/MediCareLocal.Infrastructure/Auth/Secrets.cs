@@ -21,24 +21,28 @@ internal sealed class Secrets(IOptions<FieldOptions> options) : ISecrets
     public bool HashMatches(string purpose, string value, string hash) =>
         CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Hash(purpose, value)), Encoding.ASCII.GetBytes(hash));
 
-    public string Encrypt(string purpose, string value)
+    public string Encrypt(string purpose, string value) =>
+        Convert.ToBase64String(EncryptBytes(purpose, Encoding.UTF8.GetBytes(value)));
+
+    public string Decrypt(string purpose, string encrypted) =>
+        Encoding.UTF8.GetString(DecryptBytes(purpose, Convert.FromBase64String(encrypted)));
+
+    public byte[] EncryptBytes(string purpose, ReadOnlySpan<byte> value)
     {
-        var text = Encoding.UTF8.GetBytes(value);
-        var result = new byte[NonceBytes + TagBytes + text.Length];
+        var result = new byte[NonceBytes + TagBytes + value.Length];
         var nonce = result.AsSpan(0, NonceBytes);
         RandomNumberGenerator.Fill(nonce);
         using var aes = new AesGcm(Key($"encrypt:{purpose}"), TagBytes);
-        aes.Encrypt(nonce, text, result.AsSpan(NonceBytes + TagBytes), result.AsSpan(NonceBytes, TagBytes));
-        return Convert.ToBase64String(result);
+        aes.Encrypt(nonce, value, result.AsSpan(NonceBytes + TagBytes), result.AsSpan(NonceBytes, TagBytes));
+        return result;
     }
 
-    public string Decrypt(string purpose, string encrypted)
+    public byte[] DecryptBytes(string purpose, ReadOnlySpan<byte> encrypted)
     {
-        var bytes = Convert.FromBase64String(encrypted);
-        var text = new byte[bytes.Length - NonceBytes - TagBytes];
+        var value = new byte[encrypted.Length - NonceBytes - TagBytes];
         using var aes = new AesGcm(Key($"encrypt:{purpose}"), TagBytes);
-        aes.Decrypt(bytes.AsSpan(0, NonceBytes), bytes.AsSpan(NonceBytes + TagBytes), bytes.AsSpan(NonceBytes, TagBytes), text);
-        return Encoding.UTF8.GetString(text);
+        aes.Decrypt(encrypted[..NonceBytes], encrypted[(NonceBytes + TagBytes)..], encrypted.Slice(NonceBytes, TagBytes), value);
+        return value;
     }
 
     private byte[] Key(string use) => _keys.GetOrAdd(use, name => HKDF.DeriveKey(
