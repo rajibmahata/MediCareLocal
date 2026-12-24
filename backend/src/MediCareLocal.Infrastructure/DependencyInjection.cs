@@ -1,10 +1,12 @@
 using MediCareLocal.Application.Notifications;
+using MediCareLocal.Application.Search;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure.Messaging;
 using MediCareLocal.Infrastructure.Mongo;
 using MediCareLocal.Infrastructure.Mongo.Migrations;
 using MediCareLocal.Infrastructure.Mongo.Transactions;
 using MediCareLocal.Infrastructure.Notifications;
+using MediCareLocal.Infrastructure.Search;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -63,6 +65,8 @@ public static class DependencyInjection
         MongoConventions.Register();
         services.AddScoped<MongoSession>();
         services.AddScoped<IUnitOfWork, MongoUnitOfWork>();
+        services.AddScoped<IPinCodeRepository, PinCodeRepository>();
+        services.AddSingleton<IPinCodeFile, PinCodeCsv>();
         foreach (var migration in typeof(IMigration).Assembly.GetTypes()
             .Where(type => type.IsClass && type.IsAssignableTo(typeof(IMigration))))
         {

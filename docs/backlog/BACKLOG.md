@@ -11,7 +11,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | INFRA-03 | Run the full local stack | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-01 | Done |
 | INFRA-04 | Make CI pass on the real projects | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-02 | Done |
 | INFRA-05 | Errors, logs, audit and transactions | backend-engineer | INFRA-03 | QA-INFRA-03, QA-INFRA-04 | Done |
-| DATA-01 | Import PIN codes and starting categories | backend-engineer | INFRA-05 | QA-DATA-01 | To do |
+| DATA-01 | Import PIN codes and starting categories | backend-engineer | INFRA-05 | QA-DATA-01 | Done |
 | AUTH-01 | Patient login with OTP | backend-engineer | INFRA-05 | QA-AUTH-01 | Done |
 | AUTH-02 | Staff login with second factor and invitations | backend-engineer | INFRA-05 | QA-AUTH-02 | To do |
 | AUTH-03 | Refresh tokens and logout | backend-engineer | AUTH-01, AUTH-02 | QA-AUTH-03 | To do |
@@ -111,9 +111,9 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### DATA-01: Import PIN codes and starting categories
 
-- [ ] Command imports the India Post file and can be run again safely
-- [ ] PIN codes without a location are listed in a report
-- [ ] Starter doctor categories exist in English, Hindi and Bengali
+- [x] Command imports the India Post file and can be run again safely
+- [x] PIN codes without a location are listed in a report
+- [x] Starter doctor categories exist in English, Hindi and Bengali
 
 ### AUTH-01: Patient login with OTP
 
