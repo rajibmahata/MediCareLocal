@@ -593,20 +593,27 @@ paths:
     post:
       tags: [admin]
       operationId: adminCreateClinic
+      summary: Creates a PENDING clinic and invites its owner. The owner accepts the privacy notice after the first login
       x-policy: admin.approve
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ClinicInput' } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminClinicInput' } } } }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Clinic' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { description: IN_USE when the email belongs to another account, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
   /admin/clinics/{clinicId}/decision:
     post:
       tags: [admin]
       operationId: decideClinic
+      summary: Approves or rejects a PENDING clinic, suspends an ACTIVE one, or restores a SUSPENDED one
       x-policy: admin.approve
       parameters: [{ name: clinicId, in: path, required: true, schema: { type: string } }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Decision' } } } }
       responses:
         '200': { description: Decided, content: { application/json: { schema: { $ref: '#/components/schemas/Clinic' } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the status does not allow it, OWNER_NOT_CONFIRMED when the owner has not opened the invitation or not accepted the privacy notice', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
   /admin/doctors/{doctorId}/decision:
     post:
@@ -816,6 +823,7 @@ components:
         - REGISTRATION_NUMBER_REQUIRED
         - REASON_REQUIRED
         - INVALID_STATE_CHANGE
+        - OWNER_NOT_CONFIRMED
         - SCHEDULE_OVERLAP
         - SESSION_IN_USE
         - SLOT_UNAVAILABLE
@@ -867,6 +875,16 @@ components:
         location: { $ref: '#/components/schemas/GeoPoint' }
         noticeVersion: { type: string }
         locale: { $ref: '#/components/schemas/Locale', description: The language of the notice that was shown. English when it is missing }
+    AdminClinicInput:
+      type: object
+      required: [name, email, phone, address, pinCode, location]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email }
+        phone: { $ref: '#/components/schemas/Phone' }
+        address: { $ref: '#/components/schemas/Address' }
+        pinCode: { $ref: '#/components/schemas/PinCode' }
+        location: { $ref: '#/components/schemas/GeoPoint' }
     ClinicPatch:
       type: object
       properties:

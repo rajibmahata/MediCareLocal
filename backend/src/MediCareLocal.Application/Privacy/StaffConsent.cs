@@ -76,6 +76,7 @@ public sealed class StaffConsent(
         if (clinic.Reopen())
         {
             transaction.Audit(new AuditEntry("CLINIC_REOPENED", "clinic", clinic.Id, "status"));
+            transaction.Publish(ClinicEvents.Submitted(clinic));
         }
 
         // Every change of consent also writes the clinic. So a grant and a withdrawal at the same time collide, and one runs again.

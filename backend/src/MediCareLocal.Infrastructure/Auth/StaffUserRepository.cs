@@ -8,6 +8,9 @@ namespace MediCareLocal.Infrastructure.Auth;
 
 internal sealed class StaffUserRepository(IMongoDatabase database, MongoSession session, TimeProvider time) : IStaffUserRepository
 {
+    // Far more than the platform has. It keeps the query small.
+    private const int MostApprovers = 100;
+
     private readonly IMongoCollection<StaffUserDocument> _staff = database.GetCollection<StaffUserDocument>(StaffUserDocument.Collection);
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
@@ -62,6 +65,38 @@ internal sealed class StaffUserRepository(IMongoDatabase database, MongoSession 
                 .Set(stored => stored.Status, user.Status)
                 .Set(stored => stored.UpdatedAt, Now),
             cancellationToken: cancellationToken);
+
+    public Task RemoveAsync(StaffUser user, CancellationToken cancellationToken)
+    {
+        var id = ObjectId.Parse(user.Id);
+        return _staff.DeleteOneAsync(
+            session.ForWrite(), stored => stored.Id == id && stored.PasswordHash == null, cancellationToken: cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<StaffContact>> ReadApproversAsync(CancellationToken cancellationToken)
+    {
+        var filter = Builders<StaffUserDocument>.Filter;
+        var approvers = await _staff
+            .Find(filter.And(
+                filter.Or(
+                    filter.Eq(user => user.Role, UserRole.RootAdmin),
+                    filter.And(
+                        filter.Eq(user => user.Role, UserRole.Admin),
+                        filter.AnyEq(user => user.Permissions, AdminPermissions.Approve))),
+                filter.Ne(user => user.PasswordHash, null),
+                filter.Ne(user => user.Status, StaffStatus.Suspended)))
+            .SortBy(user => user.Id)
+            .Limit(MostApprovers)
+            .Project(user => new { user.Id, user.Email })
+            .ToListAsync(cancellationToken);
+        return [.. approvers.Select(user => new StaffContact(user.Id.ToString(), user.Email))];
+    }
+
+    public Task<bool> HasAcceptedInvitationAsync(string email, string clinicId, CancellationToken cancellationToken)
+    {
+        var clinic = ObjectId.Parse(clinicId);
+        return _staff.Find(user => user.Email == email && user.ClinicId == clinic && user.PasswordHash != null).AnyAsync(cancellationToken);
+    }
 
     private async Task<StaffUser?> FindOneAsync(FilterDefinition<StaffUserDocument> filter, CancellationToken cancellationToken)
     {

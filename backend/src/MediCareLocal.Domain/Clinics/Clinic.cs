@@ -21,7 +21,8 @@ public sealed class Clinic(
     ClinicProfile profile,
     double? pinDistanceKm,
     ClinicStatus status,
-    string? statusReason)
+    string? statusReason,
+    ClinicDecision? lastDecision = null)
 {
     /// <summary>A map pin that is further away from the centre of the PIN code is shown to the admin.</summary>
     public const double FarFromPinCentreKm = 10;
@@ -46,6 +47,9 @@ public sealed class Clinic(
     /// that a suspended clinic cannot hide it from the admin who decides next.
     /// </summary>
     public string? StatusReason { get; private set; } = statusReason;
+
+    /// <summary>The latest decision of an admin. Empty until there is one.</summary>
+    public ClinicDecision? LastDecision { get; private set; } = lastDecision;
 
     public bool IsFarFromPinCentre => PinDistanceKm > FarFromPinCentreKm;
 
@@ -95,6 +99,41 @@ public sealed class Clinic(
         PinDistanceKm = DistanceKm(Profile, pinCentre);
         return true;
     }
+
+    /// <summary>
+    /// Carries out the decision of an admin. Returns false, and changes nothing, when the workflow has no
+    /// such arrow from the current status.
+    /// </summary>
+    /// <param name="decision">Who decides what, and when.</param>
+    /// <param name="reason">Needed to reject and to suspend. The others remove the old reason.</param>
+    public bool Decide(ClinicDecision decision, string? reason)
+    {
+        var needsReason = NeedsReason(decision.Action);
+        if (needsReason && string.IsNullOrWhiteSpace(reason))
+        {
+            throw new ArgumentException("This decision needs a reason.", nameof(reason));
+        }
+
+        ClinicStatus? next = (Status, decision.Action) switch
+        {
+            (ClinicStatus.Pending, ClinicAction.Approve) => ClinicStatus.Active,
+            (ClinicStatus.Pending, ClinicAction.Reject) => ClinicStatus.Rejected,
+            (ClinicStatus.Active, ClinicAction.Suspend) => ClinicStatus.Suspended,
+            (ClinicStatus.Suspended, ClinicAction.Restore) => ClinicStatus.Active,
+            _ => null,
+        };
+        if (next is null)
+        {
+            return false;
+        }
+
+        Status = next.Value;
+        StatusReason = needsReason ? reason : null;
+        LastDecision = decision;
+        return true;
+    }
+
+    public static bool NeedsReason(ClinicAction action) => action is ClinicAction.Reject or ClinicAction.Suspend;
 
     /// <summary>The consent was withdrawn, so the listing ends whatever the status was. Returns false when it is closed already.</summary>
     public bool Close()

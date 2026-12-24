@@ -15,7 +15,8 @@ public sealed class StaffInvitations(IStaffUserRepository staff, IStaffLinkRepos
 
     /// <summary>
     /// Creates the account and sends a link that works once, for 72 hours. Inviting the same person
-    /// again before the first login sends a new link and ends the old one.
+    /// again before the first login sends a new link and ends the old one. An invitation to a clinic that
+    /// nobody accepted in time gives its email back, so a wrong or false registration does not block it.
     /// </summary>
     /// <returns>The id of the staff user, or IN_USE when the email belongs to another account.</returns>
     public async Task<Result<string>> InviteAsync(
@@ -23,16 +24,23 @@ public sealed class StaffInvitations(IStaffUserRepository staff, IStaffLinkRepos
     {
         email = StaffEmail.Normalize(email);
         var user = await staff.FindByEmailAsync(email, cancellationToken);
+        if (user is not null
+            && !IsSameInvitation(user, role, scope)
+            && user.MayBeReplaced
+            && !await links.HasOpenInvitationAsync(user.Id, cancellationToken))
+        {
+            await links.EndAllAsync(user.Id, cancellationToken);
+            await staff.RemoveAsync(user, cancellationToken);
+            transaction.Audit(new AuditEntry("STAFF_INVITATION_EXPIRED", "staffUser", user.Id));
+            user = null;
+        }
+
         if (user is null)
         {
             user = StaffUser.Invite(EntityId.New(), email, role, scope);
             await AddAsync(transaction, user, cancellationToken);
         }
-        else if (user.PasswordHash is not null
-            || user.Role != role
-            || user.Scope.ClinicId != scope.ClinicId
-            || user.Scope.DoctorId != scope.DoctorId
-            || !user.Scope.Permissions.ToHashSet().SetEquals(scope.Permissions))
+        else if (user.PasswordHash is not null || !IsSameInvitation(user, role, scope))
         {
             return EmailInUse;
         }
@@ -41,6 +49,12 @@ public sealed class StaffInvitations(IStaffUserRepository staff, IStaffLinkRepos
         transaction.Publish(new OutboxEvent(InvitedEvent, (LinkId, link.Id)));
         return user.Id;
     }
+
+    private static bool IsSameInvitation(StaffUser user, UserRole role, StaffScope scope) =>
+        user.Role == role
+        && user.Scope.ClinicId == scope.ClinicId
+        && user.Scope.DoctorId == scope.DoctorId
+        && user.Scope.Permissions.ToHashSet().SetEquals(scope.Permissions);
 
     internal async Task AddAsync(ITransaction transaction, StaffUser user, CancellationToken cancellationToken)
     {

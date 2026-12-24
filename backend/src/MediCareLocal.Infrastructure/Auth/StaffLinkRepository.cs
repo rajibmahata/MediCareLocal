@@ -48,6 +48,16 @@ internal sealed class StaffLinkRepository(IMongoDatabase database, MongoSession 
             cancellationToken: cancellationToken);
     }
 
+    public Task<bool> HasOpenInvitationAsync(string staffUserId, CancellationToken cancellationToken)
+    {
+        var now = Now;
+        var userId = ObjectId.Parse(staffUserId);
+        return _links.Find(
+                session.ForRead(),
+                link => link.StaffUserId == userId && link.Purpose == StaffLinkPurpose.Invitation && link.UsedAt == null && link.ExpiresAt > now)
+            .AnyAsync(cancellationToken);
+    }
+
     public async Task<StaffLinkRecipient?> ReadAsync(string id, CancellationToken cancellationToken)
     {
         var linkId = ObjectId.Parse(id);

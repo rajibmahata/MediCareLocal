@@ -41,6 +41,15 @@ internal sealed class ClinicDocument
 
     public string? StatusReason { get; init; }
 
+    /// <summary>The latest decision of an admin. The four fields are empty until there is one.</summary>
+    public ObjectId? DecisionId { get; init; }
+
+    public ClinicAction? Decision { get; init; }
+
+    public ObjectId? DecidedBy { get; init; }
+
+    public DateTime? DecidedAt { get; init; }
+
     public required DateTime CreatedAt { get; init; }
 
     public required DateTime UpdatedAt { get; init; }

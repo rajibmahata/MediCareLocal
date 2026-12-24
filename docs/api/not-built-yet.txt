@@ -37,8 +37,6 @@ POST /me/data-requests
 GET /support/tickets
 POST /support/tickets
 GET /admin/queue
-POST /admin/clinics
-POST /admin/clinics/{clinicId}/decision
 POST /admin/doctors/{doctorId}/decision
 GET /admin/doctors/{doctorId}/certificate
 GET /admin/settings
