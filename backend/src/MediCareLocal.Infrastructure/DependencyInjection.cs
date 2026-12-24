@@ -1,3 +1,4 @@
+using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Doctors;
 using MediCareLocal.Application.Notifications;
@@ -6,6 +7,7 @@ using MediCareLocal.Application.Schedules;
 using MediCareLocal.Application.Search;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure.Access;
+using MediCareLocal.Infrastructure.Bookings;
 using MediCareLocal.Infrastructure.Clinics;
 using MediCareLocal.Infrastructure.Doctors;
 using MediCareLocal.Infrastructure.Messaging;
@@ -63,6 +65,11 @@ public static class DependencyInjection
             .Validate(o => o.HasKnownProvider(), "Messaging:Provider is missing or unknown. The only one so far is fake.")
             .ValidateOnStart();
 
+        services.AddOptions<BookingOptions>()
+            .Bind(configuration.GetSection(BookingOptions.Section))
+            .Validate(o => o.HasGoodHoldTime(), "Booking:HoldMinutes must be from 2 to 15.")
+            .ValidateOnStart();
+
         services.AddSingleton<IMongoClient>(provider =>
             new MongoClient(provider.GetRequiredService<IOptions<MongoOptions>>().Value.ConnectionString));
         services.AddSingleton(provider =>
@@ -82,6 +89,8 @@ public static class DependencyInjection
         services.AddScoped<IDoctorRepository, DoctorRepository>();
         services.AddScoped<IAffiliationRepository, AffiliationRepository>();
         services.AddScoped<IScheduleRepository, ScheduleRepository>();
+        services.AddScoped<ISlotRepository, SlotRepository>();
+        services.AddSingleton<IBookingSettings, BookingSettings>();
         services.AddScoped<IConsentRepository, ConsentRepository>();
         services.AddScoped<IDataRequestRepository, DataRequestRepository>();
         services.AddSingleton<IConsentLookup, ConsentLookup>();

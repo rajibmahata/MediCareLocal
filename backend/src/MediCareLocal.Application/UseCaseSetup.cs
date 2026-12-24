@@ -1,4 +1,5 @@
 using MediCareLocal.Application.Auth;
+using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Doctors;
 using MediCareLocal.Application.Privacy;
@@ -41,6 +42,8 @@ public static class UseCaseSetup
             .AddScoped<SetWeeklyPatternHandler>()
             .AddScoped<SetDayOffHandler>()
             .AddScoped<CreateSessionHandler>()
+            .AddScoped<HoldSlotHandler>()
+            .AddScoped<ReleaseHoldHandler>()
             .AddScoped<UserSessions>()
             .AddScoped<StaffSuspension>()
             .AddScoped<RefreshSessionHandler>()
@@ -50,5 +53,6 @@ public static class UseCaseSetup
     public static IServiceCollection AddWorkerUseCases(this IServiceCollection services) =>
         services
             .AddScoped<ScheduleChanges>()
-            .AddScoped<FillScheduleHandler>();
+            .AddScoped<FillScheduleHandler>()
+            .AddScoped<FreeExpiredHoldsHandler>();
 }

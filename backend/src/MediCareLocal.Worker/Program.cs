@@ -41,6 +41,7 @@ builder.Services.AddStaffAccounts(builder.Configuration, builder.Environment.IsP
 builder.Services.AddNotificationDelivery();
 builder.Services.AddWorkerUseCases();
 builder.Services.AddHostedService<ScheduleFiller>();
+builder.Services.AddHostedService<HoldSweeper>();
 builder.Services.Configure<HealthCheckPublisherOptions>(options =>
 {
     options.Delay = TimeSpan.Zero;

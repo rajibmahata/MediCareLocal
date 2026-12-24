@@ -9,8 +9,6 @@ PUT /clinic/doctors/{doctorId}/certificate
 GET /sessions/{sessionId}/change-preview
 POST /sessions/{sessionId}/cancel
 GET /public/doctors/{slug}/slots
-POST /slots/{slotId}/hold
-DELETE /slots/{slotId}/hold
 GET /bookings
 POST /bookings
 POST /bookings/{bookingId}/cancel

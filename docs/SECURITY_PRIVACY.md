@@ -50,7 +50,7 @@ The notice is short, in the language of the user, and lists the data, the purpos
   - `whatsapp_messages`: every planner asks `PhoneChannel` before a message, so the next one is an SMS.
   - `public_review`: the withdrawal is recorded. REV-01 adds the removal of the text.
   - `staff_account`: the owner of a clinic gives it at the registration, or after the first login when an admin created the clinic. A withdrawal makes the clinic `CLOSED`, so its listing ends. Giving it again makes the clinic `PENDING`, and an admin decides again. A doctor gives it after the first login, and the same rules make the doctor `CLOSED` and `PENDING`. A clinic cannot give it for a doctor (decision D-20). The front desk and admins have no listing, so the purpose is not theirs (403).
-- **Still to build** with their tasks: cancelling future bookings at the withdrawal (BOOK-03), and refusing a hold or booking of an account that is not `ACTIVE` (BOOK-02, BOOK-03).
+- **Still to build** with their tasks: cancelling future bookings at the withdrawal (BOOK-03), and refusing a booking of an account that is not `ACTIVE` (BOOK-03). A hold of such an account is refused already.
 
 ## 4. Rights
 
@@ -92,7 +92,7 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 - Strict CORS list. Refresh cookie is HttpOnly, Secure, SameSite=Strict.
 
 **Abuse**
-- One active hold per phone or device. At most 5 upcoming bookings for a patient, configurable.
+- One active hold per device, and per patient when somebody is logged in. The device is a random value in the cookie `cm_device`, which ends with the hold and is stored as a hash. Somebody who deletes the cookie can hold again, so a script is stopped only by the rate limit: 30 requests in a minute from one address. At most 5 upcoming bookings for a patient, configurable.
 - Rate limits on search, OTP, hold, login, support, invitations and changes of a schedule. The registration of a clinic counts as an invitation.
 - An admin can create at most 60 clinics in 15 minutes from one address, because each one sends an invitation.
 - At most 3 invitations to the front desk for each email in 15 minutes.
