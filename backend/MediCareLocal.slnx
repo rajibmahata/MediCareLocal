@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MediCareLocal.Api/MediCareLocal.Api.csproj" />
+    <Project Path="src/MediCareLocal.Application/MediCareLocal.Application.csproj" />
+    <Project Path="src/MediCareLocal.Domain/MediCareLocal.Domain.csproj" />
+    <Project Path="src/MediCareLocal.Infrastructure/MediCareLocal.Infrastructure.csproj" />
+    <Project Path="src/MediCareLocal.Worker/MediCareLocal.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MediCareLocal.ArchitectureTests/MediCareLocal.ArchitectureTests.csproj" />
+    <Project Path="tests/MediCareLocal.IntegrationTests/MediCareLocal.IntegrationTests.csproj" />
+    <Project Path="tests/MediCareLocal.UnitTests/MediCareLocal.UnitTests.csproj" />
+  </Folder>
+</Solution>

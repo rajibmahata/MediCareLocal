@@ -1,0 +1,38 @@
+using DotNet.Testcontainers.Containers;
+using MediCareLocal.IntegrationTests;
+using Testcontainers.MongoDb;
+using Testcontainers.RabbitMq;
+
+[assembly: AssemblyFixture(typeof(SharedDependencies))]
+
+namespace MediCareLocal.IntegrationTests;
+
+/// <summary>A real MongoDB replica set and a real RabbitMQ, on the image versions of the local stack.</summary>
+public class Dependencies : IAsyncLifetime
+{
+    private readonly MongoDbContainer _mongo = new MongoDbBuilder("mongo:8.0").WithReplicaSet("rs0").Build();
+    private readonly RabbitMqContainer _rabbit = new RabbitMqBuilder("rabbitmq:4-management-alpine").Build();
+
+    public IContainer Mongo => _mongo;
+
+    public IContainer Rabbit => _rabbit;
+
+    public Dictionary<string, string?> Settings => new()
+    {
+        ["Mongo:ConnectionString"] = _mongo.GetConnectionString(),
+        ["Mongo:Database"] = "medicarelocal",
+        ["Rabbit:Uri"] = _rabbit.GetConnectionString(),
+    };
+
+    public async ValueTask InitializeAsync() => await Task.WhenAll(_mongo.StartAsync(), _rabbit.StartAsync());
+
+    public async ValueTask DisposeAsync()
+    {
+        await _mongo.DisposeAsync();
+        await _rabbit.DisposeAsync();
+        GC.SuppressFinalize(this);
+    }
+}
+
+/// <summary>Shared by the tests that never stop a container.</summary>
+public sealed class SharedDependencies : Dependencies;
