@@ -30,6 +30,7 @@ builder.Services.AddSingleton<IHealthCheckPublisher>(provider => provider.GetReq
 
 // The first check opens the connections to MongoDB and RabbitMQ, and later checks keep trying.
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddNotificationDelivery();
 builder.Services.Configure<HealthCheckPublisherOptions>(options =>
 {
     options.Delay = TimeSpan.Zero;

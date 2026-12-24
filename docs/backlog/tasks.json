@@ -55,7 +55,7 @@
     { "id": "BOOK-08", "phase": 2, "title": "Token queue mode and walk-in tokens", "agent": "backend-engineer", "deps": ["BOOK-05"], "docs": ["DECISIONS.md", "WORKFLOWS.md"], "qa": ["QA-BOOK-08"], "status": "todo",
       "acceptance": ["D-01 is confirmed by the owner before starting", "TOKEN sessions with a limit, no slots", "Tokens given by one conditional atomic update", "Front desk can give a walk-in token with name and phone only", "Estimated wait shown as a range"] },
 
-    { "id": "NOTIF-01", "phase": 1, "title": "Outbox publisher and consumer", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["NOTIFICATIONS.md", "ARCHITECTURE.md"], "qa": ["QA-NOTIF-01"], "status": "todo",
+    { "id": "NOTIF-01", "phase": 1, "title": "Outbox publisher and consumer", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["NOTIFICATIONS.md", "ARCHITECTURE.md"], "qa": ["QA-NOTIF-01"], "status": "done",
       "acceptance": ["Lease based reading, safe with two workers", "Publisher confirms are on, consumers acknowledge after saving", "Retry delays and dead letter queue", "Fake sender is the default outside production"] },
     { "id": "NOTIF-02", "phase": 1, "title": "Channels, consent and fallback", "agent": "backend-engineer", "deps": ["NOTIF-01", "BOOK-03", "PRIV-01"], "docs": ["NOTIFICATIONS.md"], "qa": ["QA-NOTIF-02"], "status": "todo",
       "acceptance": ["WhatsApp, SMS and email senders for the provider in D-11", "Fallback rules of section 1", "Delivery webhook with signature check", "If D-11 is still open, build against the fake sender and say so"] },

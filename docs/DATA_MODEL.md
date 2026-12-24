@@ -80,10 +80,13 @@ What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `l
 `subjectType`, `subjectId`, `type` (EXPORT, ERASE, CORRECT), `status`, `dueAt`, `completedAt`
 
 ### outbox
-`eventId`, `type`, `payload` (ids only, no personal data), `status` (PENDING, SENT, FAILED), `attempts`, `nextAttemptAt`, `leaseUntil`
+`eventId`, `type`, `payload` (ids only, no personal data), `status` (PENDING, SENT to the queue, FAILED when it is in the dead letter queue), `attempts`, `nextAttemptAt`, `leaseUntil`
 
 ### notifications
-`eventId`, `recipientType`, `recipientId`, `channel`, `templateId`, `templateVersion`, `locale`, `status`, `providerMessageId`, `attempts[]`
+`eventId`, `recipientType`, `recipientId`, `channel`, `templateId`, `templateVersion`, `locale`, `status` (SENDING, RETRYING, SENT, FAILED, SKIPPED), `skipReason`, `providerMessageId`, `attempts[]` (`at`, `error` as a code)
+
+### fakeMessages
+Only with the fake sender: `channel`, `to` P, `template`, `locale`, `subject` P, `text` P. Deleted after a day.
 
 ### templates
 `key`, `channel`, `locale`, `version`, `subject`, `body`, `providerTemplateId`, `active`
@@ -132,6 +135,7 @@ One document for each setting, with `updatedBy`.
 | refreshTokens | `expiresAt` TTL | These may be deleted |
 | outbox | `status, nextAttemptAt` | Worker |
 | notifications | `eventId, recipientId, channel` unique | No double sending |
+| fakeMessages | `createdAt`, deletes after a day | Retention |
 | auditLogs | `entityType, entityId, at desc` | Viewer |
 | pinCodes | `pinCode, area, district` unique | Lookup, and no duplicates when the import runs again |
 | pinCodes | text on `area, district` | Search by area name |
@@ -158,6 +162,7 @@ Confirm these with a lawyer before launch.
 | Bookings | 24 months, then made anonymous |
 | Patient with no activity | 24 months, with a warning 48 hours before erasure |
 | Notification records | 12 months |
+| Messages of the fake sender | 1 day |
 | Audit and access logs | At least 12 months |
 | Backups | 7 daily, 4 weekly |
 

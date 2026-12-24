@@ -87,4 +87,20 @@ public static class DependencyInjection
 
         return services;
     }
+
+    /// <summary>
+    /// Adds the way from the outbox to the people: publisher, queue and consumer. Only the worker
+    /// has it. Call it after <see cref="AddInfrastructure"/>, so that the migrations run first.
+    /// </summary>
+    public static IServiceCollection AddNotificationDelivery(this IServiceCollection services)
+    {
+        services.AddOptions<NotificationQueueOptions>();
+        services.AddSingleton<NotificationQueues>();
+        services.AddSingleton<OutboxStore>();
+        services.AddSingleton<INotificationLog, MongoNotificationLog>();
+        services.AddScoped<DeliverEvent>();
+        services.AddHostedService<OutboxPublisher>();
+        services.AddHostedService<EventConsumer>();
+        return services;
+    }
 }

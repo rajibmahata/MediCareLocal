@@ -30,7 +30,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | To do |
 | BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | To do |
 | BOOK-07 | Suspension flags future bookings | backend-engineer | BOOK-06, CLINIC-02 | QA-CLINIC-04 | To do |
-| NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | To do |
+| NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | Done |
 | NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | To do |
 | NOTIF-03 | Templates and reminders | backend-engineer | NOTIF-02, BOOK-06 | QA-NOTIF-03 | To do |
 | REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | To do |
@@ -245,10 +245,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### NOTIF-01: Outbox publisher and consumer
 
-- [ ] Lease based reading, safe with two workers
-- [ ] Publisher confirms are on, consumers acknowledge after saving
-- [ ] Retry delays and dead letter queue
-- [ ] Fake sender is the default outside production
+- [x] Lease based reading, safe with two workers
+- [x] Publisher confirms are on, consumers acknowledge after saving
+- [x] Retry delays and dead letter queue
+- [x] Fake sender is the default outside production
 
 ### NOTIF-02: Channels, consent and fallback
 

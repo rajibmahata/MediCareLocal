@@ -118,7 +118,7 @@ Then apply the erasure list with the command made in PRIV-02, so that erased peo
 ## 7. Monitoring
 
 - Uptime check of the site and `/api/v1/categories` from an outside service.
-- Alerts: service unhealthy, disk over 80 percent, no backup in 26 hours, messages in the dead letter queue, certificate with less than 14 days.
+- Alerts: service unhealthy, disk over 80 percent, no backup in 26 hours, messages in the dead letter queue `notifications.dead`, certificate with less than 14 days.
 - Logs: `docker compose -f compose.yaml -f compose.prod.yaml logs -f api`. Access logs must be kept for 12 months, so OPS-02 sends them to storage outside the server.
 
 ## 8. Before each release

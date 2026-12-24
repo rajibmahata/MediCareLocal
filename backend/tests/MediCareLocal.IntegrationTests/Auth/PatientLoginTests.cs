@@ -92,7 +92,7 @@ public sealed class PatientLoginTests : IAsyncLifetime
         Assert.Equal("2026-12", consent["noticeVersion"].AsString);
         Assert.Equal("bn", consent["locale"].AsString);
 
-        var actions = (await All("auditLogs")).Select(audit => audit["action"].AsString).Order(StringComparer.Ordinal);
+        var actions = (await LoginAudits()).Select(audit => audit["action"].AsString).Order(StringComparer.Ordinal);
         Assert.Equal(["CONSENT_GRANTED", "OTP_REQUESTED", "PATIENT_CREATED", "PATIENT_LOGGED_IN"], actions);
     }
 
@@ -341,7 +341,7 @@ public sealed class PatientLoginTests : IAsyncLifetime
 
         var challenge = Assert.Single(await All("otpChallenges"));
         Assert.Matches("^[0-9a-f]{64}$", challenge["codeHash"].AsString);
-        foreach (var record in new[] { challenge, Assert.Single(await All("otpSendLimits")), Assert.Single(await All("auditLogs")) })
+        foreach (var record in new[] { challenge, Assert.Single(await All("otpSendLimits")), Assert.Single(await LoginAudits()) })
         {
             Assert.All(record.Elements, element => Assert.NotEqual(code, element.Value.ToString()));
             Assert.DoesNotContain(_phone[3..], record.ToString(), StringComparison.Ordinal);
@@ -442,6 +442,10 @@ public sealed class PatientLoginTests : IAsyncLifetime
 
     private Task<List<BsonDocument>> All(string collection) =>
         _database.GetCollection<BsonDocument>(collection).Find(FilterDefinition<BsonDocument>.Empty).SortBy(record => record["_id"]).ToListAsync(Cancel);
+
+    // The migrations audit what they create too, such as the starting categories.
+    private async Task<List<BsonDocument>> LoginAudits() =>
+        [.. (await All("auditLogs")).Where(audit => audit["actorType"] != "SYSTEM")];
 
     private async Task<List<BsonDocument>> Indexes(string collection)
     {

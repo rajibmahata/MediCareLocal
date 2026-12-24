@@ -81,6 +81,16 @@ Hindi and Bengali versions need a native reader before approval.
 
 Delays of 30 seconds, 2 minutes, 10 minutes, 1 hour and 6 hours. Then dead letter, and it shows in the admin portal. Do not retry when the provider says the number is invalid.
 
+How the worker does it:
+
+- RabbitMQ queues: `notifications`, one waiting queue for each delay such as `notifications.wait-30s`, and `notifications.dead`.
+- The whole event is tried again, and messages that were already sent are left out.
+- When the queue is down, events stay PENDING in the outbox and are offered again every 10 seconds, without a limit.
+- An outbox record becomes FAILED when its event is in the dead letter queue. An event without a planner goes there at once.
+- A worker that crashes while sending uses up a try, so a message is never sent more than 6 times.
+
+To add an event, write an `INotificationPlanner` and register it in `AddNotificationDelivery`. It loads the people, the language and the consent, and returns the messages.
+
 ## 5. Provider interface
 
 ```csharp
@@ -91,4 +101,6 @@ public interface INotificationSender
 }
 ```
 
-A `FakeNotificationSender` writes to the database and is the default outside production, so no test or developer can message a real person by mistake.
+A `FakeNotificationSender` writes to the database and is the default outside production, so no test or developer can message a real person by mistake. Find the messages in the collection `fakeMessages`. They are deleted after a day.
+
+In production `Messaging__Provider` has no default. The API and the worker do not start without it.

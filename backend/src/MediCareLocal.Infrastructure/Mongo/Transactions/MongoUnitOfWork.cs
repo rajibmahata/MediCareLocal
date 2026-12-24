@@ -66,10 +66,10 @@ internal sealed class MongoUnitOfWork(IMongoDatabase database, MongoSession sess
                 transaction.Entries.Select(entry => new AuditLogDocument
                 {
                     ActorType = actor.Type,
-                    ActorId = actor.Id is null ? null : ToBsonId(actor.Id),
+                    ActorId = actor.Id is null ? null : BsonId.From(actor.Id),
                     Action = entry.Action,
                     EntityType = entry.EntityType,
-                    EntityId = ToBsonId(entry.EntityId),
+                    EntityId = BsonId.From(entry.EntityId),
                     ChangedFields = entry.ChangedFields,
                     TraceId = caller.TraceId,
                     At = now,
@@ -87,7 +87,7 @@ internal sealed class MongoUnitOfWork(IMongoDatabase database, MongoSession sess
                 {
                     EventId = Guid.CreateVersion7(time.GetUtcNow()).ToString(),
                     Type = outboxEvent.Type,
-                    Payload = new BsonDocument(outboxEvent.Ids.Select(id => new BsonElement(id.Key, ToBsonId(id.Value)))),
+                    Payload = new BsonDocument(outboxEvent.Ids.Select(id => new BsonElement(id.Key, BsonId.From(id.Value)))),
                     Status = OutboxStatus.Pending,
                     NextAttemptAt = now,
                     CreatedAt = now,
@@ -96,9 +96,6 @@ internal sealed class MongoUnitOfWork(IMongoDatabase database, MongoSession sess
                 cancellationToken: cancellationToken);
         }
     }
-
-    // Ids are ObjectId everywhere, apart from the keys of settings and counters.
-    private static BsonValue ToBsonId(string id) => ObjectId.TryParse(id, out var objectId) ? objectId : id;
 
     private sealed class Transaction : ITransaction
     {
