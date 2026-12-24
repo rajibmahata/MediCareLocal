@@ -2,6 +2,7 @@ using MediCareLocal.Application.Notifications;
 using MediCareLocal.Application.Results;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure;
+using MediCareLocal.Infrastructure.Auth;
 using MediCareLocal.Infrastructure.Messaging;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,18 +24,19 @@ internal sealed class TestWorker : IAsyncDisposable
     private readonly IHost _host;
     private readonly string _name;
 
-    public TestWorker(Dependencies dependencies, string name, INotificationSender? sender = null)
+    public TestWorker(Dependencies dependencies, string name, INotificationSender? sender = null, Type? planner = null)
     {
         _name = name;
         var settings = dependencies.Settings;
         settings["Mongo:Database"] = name;
-        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Development });
         builder.Configuration.AddInMemoryCollection(settings);
         builder.Logging.ClearProviders();
         builder.Services.AddInfrastructure(builder.Configuration)
+            .AddStaffAccounts(builder.Configuration, isProduction: false)
             .AddNotificationDelivery()
             .AddScoped<ICaller, TestDatabase.TestCaller>()
-            .AddScoped<INotificationPlanner, TestBookingPlanner>()
+            .AddScoped(typeof(INotificationPlanner), planner ?? typeof(TestBookingPlanner))
             .Configure<NotificationQueueOptions>(options =>
             {
                 options.Queue = name;
@@ -53,11 +55,15 @@ internal sealed class TestWorker : IAsyncDisposable
         _host = builder.Build();
     }
 
+    public IServiceProvider Services => _host.Services;
+
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     private IMongoDatabase Mongo => _host.Services.GetRequiredService<IMongoDatabase>();
 
     public static string NewName() => $"test-{Guid.NewGuid():N}";
+
+    public AsyncServiceScope NewScope() => _host.Services.CreateAsyncScope();
 
     public Task StartAsync() => _host.StartAsync(Cancel);
 

@@ -42,7 +42,7 @@ Weekly pattern: `affiliationId`, `weekday`, `startTime`, `endTime`, `slotMinutes
 `sessionId`, `clinicId`, `doctorId`, `serviceDate`, `startAt`, `endAt`, `status` (OPEN, HELD, BOOKED, BLOCKED), `holdTokenHash`, `holdExpiresAt`, `bookingId`
 
 ### patients
-`name` P, `email` P, `phone` P (E.164), `phoneVerifiedAt`, `locale`, `adultConfirmedAt` (no blood group, allergy or record), `status` (ACTIVE, ERASED)
+`name` P, `email` P, `phone` P (E.164), `phoneVerifiedAt`, `locale`, `adultConfirmedAt` (no blood group, allergy or record), `status` (ACTIVE, CLOSED, ERASED). CLOSED: the consent for the account is withdrawn, and erasure follows
 
 ### bookings
 `patientId`, `clinicId`, `doctorId`, `sessionId`, `slotId`, `serviceDate`, `startAt`, `serialNumber`, `bookingFor` (SELF, FAMILY), `status`, `statusHistory[]`, `idempotencyKey`
@@ -56,16 +56,19 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `bookingId`, `patientId`, `doctorId`, `clinicId`, `rating` (1 to 5), `text` P, `authorDisplayName`, `visible`, `hiddenAt`, `hiddenBy`, `reply { text, by, at }`
 
 ### staffUsers
-`email` P, `passwordHash`, `role` (ROOT_ADMIN, ADMIN, CLINIC_ADMIN, FRONT_DESK, DOCTOR), `clinicId`, `doctorId`, `permissions[]`, `totpSecret` (encrypted), `failedLogins`, `lockedUntil`
+`email` P, `passwordHash`, `role` (ROOT_ADMIN, ADMIN, CLINIC_ADMIN, FRONT_DESK, DOCTOR), `clinicId`, `doctorId`, `permissions[]`, `totpSecret` (encrypted), `totpConfirmedAt` (the second factor counts from here on), `totpLastStep` (no code works twice), `failedLogins`, `lockedUntil`, `status` (ACTIVE, SUSPENDED). The email is in lower case. `passwordHash` is empty until the invitation is accepted.
+
+### staffLinks
+`purpose` (INVITATION, PASSWORD_RESET), `staffUserId` (empty when a reset was asked for an unknown email), `expiresAt`, `usedAt`. The secret part of the link is not stored.
 
 ### refreshTokens
-`userId`, `userType`, `tokenHash`, `familyId`, `expiresAt`, `usedAt`, `revokedAt`
+`userId`, `userType` (PATIENT, STAFF), `tokenHash`, `familyId`, `expiresAt`, `usedAt`, `revokedAt` (the whole family has ended). A used token stays until it expires, so that a second use is seen.
 
 ### otpChallenges
 `phoneEncrypted` P, `codeHash`, `attempts`, `expiresAt`, `confirmedAt` (right code, but the profile was missing), `usedAt`. The phone is needed to create the patient, so it is encrypted and not only hashed.
 
 ### otpSendLimits
-`_id` = hash of the phone, `sentAt[]`, `expiresAt`. Counts the codes sent to one phone in 15 minutes.
+`_id` = hash of the phone, or of the staff email for a password reset, `sentAt[]`, `expiresAt`. Counts what was sent to one person in 15 minutes.
 
 ### fakeMessages
 What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `locale`, `subject`, `text` P. A login code is in the `text`, so in production the login refuses to use the fake sender.
@@ -74,10 +77,10 @@ What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `l
 `doctorId`, `storageKey`, `contentType`, `sha256`, `uploadedAt`, `deleteAfter`. The file lives outside the web root, encrypted.
 
 ### consents
-`subjectType` (PATIENT, STAFF), `subjectId`, `purpose`, `noticeVersion`, `locale`, `grantedAt`, `withdrawnAt`
+`subjectType` (PATIENT, STAFF), `subjectId`, `purpose`, `noticeVersion`, `locale`, `grantedAt`, `withdrawnAt`. A purpose is allowed while one of its records has no `withdrawnAt`.
 
 ### dataRequests
-`subjectType`, `subjectId`, `type` (EXPORT, ERASE, CORRECT), `status`, `dueAt`, `completedAt`
+`subjectType`, `subjectId`, `type` (EXPORT, ERASE, CORRECT), `status` (RECEIVED, VERIFIED, PROCESSING, COMPLETED, REFUSED), `dueAt`, `completedAt`
 
 ### outbox
 `eventId`, `type`, `payload` (ids only, no personal data), `status` (PENDING, SENT to the queue, FAILED when it is in the dead letter queue), `attempts`, `nextAttemptAt`, `leaseUntil`
@@ -128,10 +131,18 @@ One document for each setting, with `updatedBy`.
 | reviews | `bookingId` unique | BR-6 |
 | reviews | `doctorId, visible, createdAt desc` | Public list |
 | patients | `phone` unique, where `status` is ACTIVE | Login |
+| consents | `subjectId, subjectType, purpose, grantedAt desc` | Latest answer |
+| consents | `subjectId, subjectType, purpose, noticeVersion, locale` unique, where `withdrawnAt` is null | No double consent |
 | staffUsers | `email` unique | Login |
+| staffUsers | `role` | First root admin |
+| staffLinks | `staffUserId` | End older links |
+| staffLinks | `expiresAt` TTL | These may be deleted |
 | otpChallenges | `expiresAt` TTL, 5 minutes later | These may be deleted |
 | otpSendLimits | `expiresAt` TTL | These may be deleted |
 | fakeMessages | `createdAt` TTL, 1 day | These may be deleted |
+| refreshTokens | `tokenHash` unique | Refresh |
+| refreshTokens | `familyId` | End one session |
+| refreshTokens | `userId` | End all sessions |
 | refreshTokens | `expiresAt` TTL | These may be deleted |
 | outbox | `status, nextAttemptAt` | Worker |
 | notifications | `eventId, recipientId, channel` unique | No double sending |
@@ -161,6 +172,7 @@ Confirm these with a lawyer before launch.
 | OTP challenge | 10 minutes |
 | Bookings | 24 months, then made anonymous |
 | Patient with no activity | 24 months, with a warning 48 hours before erasure |
+| Consent records and data requests | Kept after erasure as proof, with ids only. The lawyer sets the period |
 | Notification records | 12 months |
 | Messages of the fake sender | 1 day |
 | Audit and access logs | At least 12 months |

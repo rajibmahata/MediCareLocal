@@ -1,6 +1,4 @@
 using MediCareLocal.Application.Auth;
-using MediCareLocal.Application.Privacy;
-using MediCareLocal.Infrastructure.Privacy;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,16 +13,15 @@ public static class LoginSetup
             .Bind(configuration.GetSection(JwtOptions.Section))
             .Validate(o => KeyRules.IsGood(o.SigningKey, isProduction), $"Jwt:SigningKey {KeyRules.Message}")
             .ValidateOnStart();
-        services.AddOptions<FieldOptions>()
-            .Bind(configuration.GetSection(FieldOptions.Section))
-            .Validate(o => KeyRules.IsGood(o.EncryptionKey, isProduction), $"Fields:EncryptionKey {KeyRules.Message}")
-            .ValidateOnStart();
+        services.AddStaffAccounts(configuration, isProduction);
 
-        services.AddSingleton<ISecrets, Secrets>();
+        services.AddSingleton<IPasswords, Passwords>();
+        services.AddSingleton<ILeakedPasswords>(provider =>
+            ActivatorUtilities.CreateInstance<LeakedPasswords>(provider, LeakedPasswords.NewClient()));
         services.AddSingleton<IAccessTokens, AccessTokens>();
         services.AddScoped<IOtpRepository, OtpRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IPatientRepository, PatientRepository>();
-        services.AddScoped<IConsentRepository, ConsentRepository>();
         services.AddSingleton<IOtpSender, OtpSender>();
         return services;
     }

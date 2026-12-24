@@ -3,7 +3,7 @@
 ## 1. Rules
 
 - The outbox event holds ids only. The worker loads the details when sending.
-- WhatsApp needs consent `whatsapp_messages`. Without it, start with SMS.
+- WhatsApp needs consent `whatsapp_messages`. Without it, start with SMS. `PhoneChannel` makes this choice. Every planner asks it.
 - Fallback to SMS when WhatsApp fails or is not delivered in 2 minutes.
 - Email is always sent too when an address exists.
 - One message for each event, person and channel. The unique index enforces it.
@@ -27,6 +27,8 @@
 | AFFILIATION_REQUESTED | | Yes | | | Email, SMS |
 | TICKET_REPLIED | Yes | Yes | Yes | | Email |
 | DATA_REQUEST_DONE | Yes | Yes | Yes | | Email |
+| STAFF_INVITED | | Yes | Yes | Yes | Email, to the invited person only |
+| PASSWORD_RESET_REQUESTED | | Yes | Yes | Yes | Email, to that person only. Nothing is sent for an unknown email |
 | OTP_CODE | Yes | | | | SMS. Sent directly, not through the outbox, because it must arrive in seconds |
 
 ## 3. Starter templates in English
@@ -74,6 +76,16 @@ Hindi and Bengali versions need a native reader before approval.
 >
 > Hello {contactName}, we could not approve the clinic yet. Reason: {reason}. Correct it here and send it again: {link}
 
+**staff_invited, email**
+> Subject: Your {productName} account
+>
+> Hello, you are invited to work with {productName}. Choose your password here: {link}. The link works once, for 72 hours.
+
+**password_reset, email**
+> Subject: A new password for {productName}
+>
+> Hello, choose a new password here: {link}. The link works once, for 1 hour. If you did not ask for it, ignore this email.
+
 **otp_code, SMS**
 > {code} is your {productName} code. It is valid for 5 minutes. Do not share it.
 
@@ -89,7 +101,7 @@ How the worker does it:
 - An outbox record becomes FAILED when its event is in the dead letter queue. An event without a planner goes there at once.
 - A worker that crashes while sending uses up a try, so a message is never sent more than 6 times.
 
-To add an event, write an `INotificationPlanner` and register it in `AddNotificationDelivery`. It loads the people, the language and the consent, and returns the messages.
+To add an event, write an `INotificationPlanner` and register it in `AddNotificationDelivery`, or with the services of its feature as `AddStaffAccounts` does. A message that lets a person in sets `HoldsSecret`, and the fake sender refuses it in production. It loads the people, the language and the consent, and returns the messages.
 
 ## 5. Provider interface
 

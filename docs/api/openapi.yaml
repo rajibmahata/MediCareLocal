@@ -53,60 +53,78 @@ paths:
     post:
       tags: [auth]
       operationId: staffLogin
+      summary: Log in with email and password. TOTP_REQUIRED asks for the code too, TOTP_SETUP_REQUIRED for /auth/staff/totp first. LOGIN_FAILED is also the answer for a locked account
       security: []
       x-policy: public
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string }, totpCode: { type: string, pattern: '^\d{6}$' } } } } } }
       responses:
         '200': { description: Logged in, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
   /auth/staff/totp:
     post:
       tags: [auth]
       operationId: enrolTotp
-      summary: Start or confirm second factor setup
-      x-policy: staff
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { code: { type: string } } } } } }
+      summary: Start (no code) or confirm (with a code) the second factor. It asks for the password, because a role that needs a second factor gets no token before this is done
+      security: []
+      x-policy: public
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string }, code: { type: string, pattern: '^\d{6}$' } } } } } }
       responses:
-        '200': { description: Setup data or confirmation, content: { application/json: { schema: { type: object, properties: { otpauthUri: { type: string }, confirmed: { type: boolean } } } } } }
+        '200': { description: Setup data or confirmation, content: { application/json: { schema: { type: object, required: [confirmed], properties: { otpauthUri: { type: [string, 'null'] }, confirmed: { type: boolean } } } } } }
         '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /auth/invitations/accept:
     post:
       tags: [auth]
       operationId: acceptInvitation
+      summary: Set the password with the link of an invitation (72 hours) or of a password reset (1 hour). A link works once
       security: []
       x-policy: public
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token, password], properties: { token: { type: string }, password: { type: string, minLength: 12 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token, password], properties: { token: { type: string }, password: { type: string, minLength: 12, maxLength: 200 } } } } } }
       responses:
         '204': { description: Password set }
         '400': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /auth/password-reset:
     post:
       tags: [auth]
       operationId: requestPasswordReset
+      summary: Send a link for a new password. The answer is the same for known and unknown emails
       security: []
       x-policy: public
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } } }
       responses:
         '202': { description: Same answer for every email }
+        '400': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /auth/refresh:
     post:
       tags: [auth]
       operationId: refreshSession
-      summary: Uses the HttpOnly refresh cookie
+      summary: Uses the HttpOnly refresh cookie that every login sets, and replaces it. A cookie works once. Using an old one again ends the whole session, so only one tab may refresh at a time
       security: [{ refreshCookie: [] }]
       x-policy: public
       responses:
-        '200': { description: New access token, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        '200': { description: New access token and a new cookie, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
         '401': { $ref: '#/components/responses/Error' }
   /auth/logout:
     post:
       tags: [auth]
       operationId: logout
+      summary: Ends the session of the refresh cookie and deletes the cookie. With everywhere=true it ends all sessions of the person. After a 401 the session goes on, so refresh first and try again. Access tokens that were given before work until they end, 15 minutes at most
       x-policy: authenticated
       parameters: [{ name: everywhere, in: query, schema: { type: boolean, default: false } }]
       responses:
         '204': { description: Logged out }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   # ---------- search ----------
   /search/clinics:
@@ -482,10 +500,20 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, properties: { name: { type: string }, email: { type: string, format: email }, locale: { $ref: '#/components/schemas/Locale' } } } } } }
       responses:
         '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Patient' } } } }
+  /public/consent-notices:
+    get:
+      tags: [privacy]
+      operationId: listConsentNotices
+      summary: The current notice of every purpose in every language. Send its version and locale back with the consent
+      security: []
+      x-policy: public
+      responses:
+        '200': { description: Notices, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ConsentNotice' } } } } }
   /me/consents:
     get:
       tags: [privacy]
       operationId: listConsents
+      summary: The latest answer for each purpose. A purpose that was never answered is missing
       x-policy: authenticated
       responses:
         '200': { description: Consents, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Consent' } } } } }
@@ -493,11 +521,17 @@ paths:
     put:
       tags: [privacy]
       operationId: setConsent
+      summary: Give or withdraw consent. Withdrawing account_booking closes the account and starts erasure
       x-policy: authenticated
       parameters: [{ name: purpose, in: path, required: true, schema: { $ref: '#/components/schemas/ConsentPurpose' } }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [granted, noticeVersion], properties: { granted: { type: boolean }, noticeVersion: { type: string } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [granted, noticeVersion], properties: { granted: { type: boolean }, noticeVersion: { type: string, description: The version that was shown. Only checked when consent is given }, locale: { $ref: '#/components/schemas/Locale', description: The language of the notice that was shown. Needed when consent is given } } } } } }
       responses:
         '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/Consent' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /me/data-requests:
     get:
       tags: [privacy]
@@ -742,6 +776,9 @@ components:
         - OTP_INVALID
         - LOGIN_FAILED
         - TOTP_REQUIRED
+        - TOTP_SETUP_REQUIRED
+        - LINK_INVALID
+        - PASSWORD_LEAKED
         - REGISTRATION_NUMBER_REQUIRED
         - REASON_REQUIRED
         - INVALID_STATE_CHANGE
@@ -861,6 +898,7 @@ components:
     Patient: { type: object, required: [id, name, email, phone, locale], properties: { id: { type: string }, name: { type: string }, email: { type: string }, phone: { type: string }, locale: { $ref: '#/components/schemas/Locale' } } }
     ConsentPurpose: { type: string, enum: [account_booking, whatsapp_messages, public_review, staff_account] }
     Consent: { type: object, required: [purpose, noticeVersion, granted], properties: { purpose: { $ref: '#/components/schemas/ConsentPurpose' }, noticeVersion: { type: string }, granted: { type: boolean }, grantedAt: { type: string, format: date-time }, withdrawnAt: { type: [string, 'null'], format: date-time } } }
+    ConsentNotice: { type: object, required: [purpose, version, locale, title, data, use, withdraw, complain], properties: { purpose: { $ref: '#/components/schemas/ConsentPurpose' }, version: { type: string }, locale: { $ref: '#/components/schemas/Locale' }, title: { type: string }, data: { type: string, description: What we hold }, use: { type: string, description: What it is for }, withdraw: { type: string, description: How to withdraw and what happens then }, complain: { type: string } } }
     DataRequest: { type: object, required: [id, type, status, dueAt], properties: { id: { type: string }, type: { type: string, enum: [EXPORT, ERASE, CORRECT] }, status: { type: string, enum: [RECEIVED, VERIFIED, PROCESSING, COMPLETED, REFUSED] }, dueAt: { type: string, format: date-time }, downloadUrl: { type: [string, 'null'] } } }
     Ticket: { type: object, required: [id, subject, status], properties: { id: { type: string }, subject: { type: string }, status: { type: string, enum: [OPEN, ANSWERED, CLOSED] }, messages: { type: array, items: { type: object, properties: { from: { type: string }, text: { type: string }, at: { type: string, format: date-time } } } } } }
     Decision: { type: object, required: [action], properties: { action: { type: string, enum: [APPROVE, REJECT, SUSPEND, RESTORE] }, reason: { type: string, description: Needed for REJECT and SUSPEND } } }

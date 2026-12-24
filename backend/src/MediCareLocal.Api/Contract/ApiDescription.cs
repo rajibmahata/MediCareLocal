@@ -1,6 +1,9 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
 namespace MediCareLocal.Api.Contract;
@@ -14,13 +17,32 @@ internal static class ApiDescription
         services.ConfigureHttpJsonOptions(o => o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
         services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 
-        return services.AddOpenApi(options => options.AddOperationTransformer((operation, context, _) =>
-        {
-            operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
-            operation.Extensions["x-policy"] = new JsonNodeExtension(
-                JsonValue.Create(Policy(context.Description.ActionDescriptor.EndpointMetadata)));
-            return Task.CompletedTask;
-        }));
+        return services.AddOpenApi(options => options
+            .AddOperationTransformer((operation, context, _) =>
+            {
+                operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
+                operation.Extensions["x-policy"] = new JsonNodeExtension(
+                    JsonValue.Create(Policy(context.Description.ActionDescriptor.EndpointMetadata)));
+                return Task.CompletedTask;
+            })
+            .AddSchemaTransformer((schema, context, _) =>
+            {
+                if (AllowedValues(context) is { } allowed)
+                {
+                    schema.Enum = [.. allowed.Values.Select(value => JsonValue.Create((string)value!)!)];
+                }
+
+                return Task.CompletedTask;
+            }));
+    }
+
+    // .NET checks [AllowedValues] on a request, but does not describe it.
+    private static AllowedValuesAttribute? AllowedValues(OpenApiSchemaTransformerContext context)
+    {
+        var place = context.JsonPropertyInfo is { } property
+            ? property.AttributeProvider
+            : (context.ParameterDescription?.ParameterDescriptor as ControllerParameterDescriptor)?.ParameterInfo;
+        return place?.GetCustomAttributes(typeof(AllowedValuesAttribute), inherit: true).Cast<AllowedValuesAttribute>().SingleOrDefault();
     }
 
     // "none" is never in the contract, so an endpoint where the policy was forgotten fails the check.

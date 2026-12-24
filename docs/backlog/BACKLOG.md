@@ -13,9 +13,9 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | INFRA-05 | Errors, logs, audit and transactions | backend-engineer | INFRA-03 | QA-INFRA-03, QA-INFRA-04 | Done |
 | DATA-01 | Import PIN codes and starting categories | backend-engineer | INFRA-05 | QA-DATA-01 | Done |
 | AUTH-01 | Patient login with OTP | backend-engineer | INFRA-05 | QA-AUTH-01 | Done |
-| AUTH-02 | Staff login with second factor and invitations | backend-engineer | INFRA-05 | QA-AUTH-02 | To do |
-| AUTH-03 | Refresh tokens and logout | backend-engineer | AUTH-01, AUTH-02 | QA-AUTH-03 | To do |
-| AUTH-04 | Policies and tenant isolation | backend-engineer | AUTH-02 | QA-AUTH-04 | To do |
+| AUTH-02 | Staff login with second factor and invitations | backend-engineer | INFRA-05 | QA-AUTH-02 | Done |
+| AUTH-03 | Refresh tokens and logout | backend-engineer | AUTH-01, AUTH-02 | QA-AUTH-03 | Done |
+| AUTH-04 | Policies and tenant isolation | backend-engineer | AUTH-02 | QA-AUTH-04 | Done |
 | CLINIC-01 | Clinic registration and profile | backend-engineer | AUTH-04, DATA-01 | QA-CLINIC-01, QA-CLINIC-03 | To do |
 | CLINIC-02 | Clinic approval, suspension and admin creation | backend-engineer | CLINIC-01 | QA-CLINIC-02 | To do |
 | DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | To do |
@@ -35,7 +35,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | NOTIF-03 | Templates and reminders | backend-engineer | NOTIF-02, BOOK-06 | QA-NOTIF-03 | To do |
 | REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | To do |
 | REV-02 | Reply, hide and show | backend-engineer | REV-01 | QA-REV-02, QA-REV-03 | To do |
-| PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | To do |
+| PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | Done |
 | PRIV-02 | Export and erasure | backend-engineer | PRIV-01, REV-01, NOTIF-01 | QA-PRIV-03, QA-PRIV-04 | To do |
 | PRIV-03 | Practise the breach runbook | security-privacy-reviewer | OPS-01 | QA-PRIV-05 | To do |
 | ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | To do |
@@ -124,23 +124,24 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### AUTH-02: Staff login with second factor and invitations
 
-- [ ] Email and password, TOTP for admin roles and clinic admin
-- [ ] Invitation link works once and ends after 72 hours
-- [ ] Password reset gives the same answer for unknown emails
-- [ ] Seed command creates the first root admin
+- [x] Email and password, TOTP for admin roles and clinic admin
+- [x] Invitation link works once and ends after 72 hours
+- [x] Password reset gives the same answer for unknown emails
+- [x] Seed command creates the first root admin
 
 ### AUTH-03: Refresh tokens and logout
 
-- [ ] Rotation, reuse detection, HttpOnly cookie
-- [ ] Logout and logout everywhere
-- [ ] Suspending a user ends sessions within 15 minutes
+- [x] Rotation, reuse detection, HttpOnly cookie
+- [x] Logout and logout everywhere
+- [x] Suspending a user ends sessions within 15 minutes
+- [x] Refresh tokens of a CLOSED patient are revoked at the withdrawal, and a refresh is refused
 
 ### AUTH-04: Policies and tenant isolation
 
-- [ ] Default policy denies
-- [ ] Tenant filter lives in the repository layer and reads the token
-- [ ] A shared test helper checks every tenant endpoint with a second clinic
-- [ ] A test fails when any endpoint has no policy
+- [x] Default policy denies
+- [x] Tenant filter lives in the repository layer and reads the token
+- [x] A shared test helper checks every tenant endpoint with a second clinic
+- [x] A test fails when any endpoint has no policy
 
 ### CLINIC-01: Clinic registration and profile
 
@@ -148,6 +149,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Distance between map pin and PIN centre is calculated and flagged above 10 km
 - [ ] Resubmit after rejection
 - [ ] Own profile, hours and radius can be edited
+- [ ] The consent staff_account can be given and withdrawn, and the withdrawal ends the listing, instead of the 409 of SetConsentHandler
 
 ### CLINIC-02: Clinic approval, suspension and admin creation
 
@@ -204,6 +206,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] The token is returned once and stored as a hash
 - [ ] One active hold for a person, with rate limit
 - [ ] Release endpoint and sweeper
+- [ ] A hold of a patient who is not ACTIVE is refused
 
 ### BOOK-03: Confirm a booking with serial number
 
@@ -211,6 +214,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Idempotency-Key is required
 - [ ] Transient transaction errors are retried
 - [ ] My bookings list
+- [ ] A booking of a patient who is not ACTIVE is refused, and withdrawing the consent account_booking cancels future bookings in the same transaction
 
 ### BOOK-04: Cancel and reschedule
 
@@ -256,6 +260,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Fallback rules of section 1
 - [ ] Delivery webhook with signature check
 - [ ] If D-11 is still open, build against the fake sender and say so
+- [ ] Every planner for patients asks PhoneChannel, proven again by QA-PRIV-02
 
 ### NOTIF-03: Templates and reminders
 
@@ -268,6 +273,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Own DONE booking, once, within 30 days
 - [ ] Rating totals and rankScore change in the same transaction
 - [ ] Public name is first name and last initial
+- [ ] Withdrawing the consent public_review removes the text and keeps the rating, in SetConsentHandler
 
 ### REV-02: Reply, hide and show
 
@@ -278,12 +284,13 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### PRIV-01: Consent records
 
-- [ ] Purposes of section 3, versioned notices by language
-- [ ] Withdraw works at once and starts the right effect
+- [x] Purposes of section 3, versioned notices by language
+- [x] Withdraw works at once and starts the right effect
 
 ### PRIV-02: Export and erasure
 
 - [ ] OTP again before a request
+- [ ] ERASE requests that a withdrawal of account_booking created are carried out too
 - [ ] A test fails when a new personal field is missing from export or erasure
 - [ ] Erasure list can be applied after a restore
 - [ ] Retention jobs of DATA_MODEL section 5

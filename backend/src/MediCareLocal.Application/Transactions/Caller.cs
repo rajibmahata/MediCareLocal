@@ -1,3 +1,5 @@
+using MediCareLocal.Application.Access;
+
 namespace MediCareLocal.Application.Transactions;
 
 public enum ActorType
@@ -19,6 +21,9 @@ public sealed record Actor(ActorType Type, string? Id)
 public interface ICaller
 {
     Actor Actor { get; }
+
+    /// <summary>Whose data the caller may reach.</summary>
+    Tenant Tenant { get; }
 
     string TraceId { get; }
 }

@@ -28,4 +28,36 @@ public sealed class AccessProbeController(ICaller caller) : ControllerBase
     [HttpGet("patient")]
     [Authorize(Policies.Patient)]
     public Actor Patient() => caller.Actor;
+
+    [HttpGet("doctor")]
+    [Authorize(Policies.Doctor)]
+    public Actor Doctor() => caller.Actor;
+
+    [HttpGet("clinicAdmin")]
+    [Authorize(Policies.ClinicAdmin)]
+    public Actor ClinicAdmin() => caller.Actor;
+
+    [HttpGet("clinicStaff")]
+    [Authorize(Policies.ClinicStaff)]
+    public Actor ClinicStaff() => caller.Actor;
+
+    [HttpGet("doctorOrClinicAdmin")]
+    [Authorize(Policies.DoctorOrClinicAdmin)]
+    public Actor DoctorOrClinicAdmin() => caller.Actor;
+
+    [HttpGet("doctorOrClinicStaff")]
+    [Authorize(Policies.DoctorOrClinicStaff)]
+    public Actor DoctorOrClinicStaff() => caller.Actor;
+
+    [HttpGet("patientOrClinicStaff")]
+    [Authorize(Policies.PatientOrClinicStaff)]
+    public Actor PatientOrClinicStaff() => caller.Actor;
+
+    [HttpGet("rootAdmin")]
+    [Authorize(Policies.RootAdmin)]
+    public Actor RootAdmin() => caller.Actor;
+
+    [HttpGet("admin.audit")]
+    [Authorize(Policies.AdminAudit)]
+    public Actor AdminAudit() => caller.Actor;
 }

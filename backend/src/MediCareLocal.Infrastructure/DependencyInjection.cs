@@ -1,11 +1,14 @@
 using MediCareLocal.Application.Notifications;
+using MediCareLocal.Application.Privacy;
 using MediCareLocal.Application.Search;
 using MediCareLocal.Application.Transactions;
+using MediCareLocal.Infrastructure.Access;
 using MediCareLocal.Infrastructure.Messaging;
 using MediCareLocal.Infrastructure.Mongo;
 using MediCareLocal.Infrastructure.Mongo.Migrations;
 using MediCareLocal.Infrastructure.Mongo.Transactions;
 using MediCareLocal.Infrastructure.Notifications;
+using MediCareLocal.Infrastructure.Privacy;
 using MediCareLocal.Infrastructure.Search;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -64,9 +67,14 @@ public static class DependencyInjection
 
         MongoConventions.Register();
         services.AddScoped<MongoSession>();
+        services.AddScoped<TenantFilter>();
         services.AddScoped<IUnitOfWork, MongoUnitOfWork>();
         services.AddScoped<IPinCodeRepository, PinCodeRepository>();
         services.AddSingleton<IPinCodeFile, PinCodeCsv>();
+        services.AddScoped<IConsentRepository, ConsentRepository>();
+        services.AddScoped<IDataRequestRepository, DataRequestRepository>();
+        services.AddSingleton<IConsentLookup, ConsentLookup>();
+        services.AddSingleton<PhoneChannel>();
         foreach (var migration in typeof(IMigration).Assembly.GetTypes()
             .Where(type => type.IsClass && type.IsAssignableTo(typeof(IMigration))))
         {

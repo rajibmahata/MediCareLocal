@@ -7,4 +7,7 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Privacy/Notices/*.json" LogicalName="Notices/%(Filename)" />
+  </ItemGroup>
 </Project>

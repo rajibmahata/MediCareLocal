@@ -42,6 +42,15 @@ Build everything below in Phase 1. Adding consent to a live product later is muc
 
 The notice is short, in the language of the user, and lists the data, the purpose, how to withdraw and how to complain. Boxes are never ticked in advance.
 
+- **Notices** are in `backend/src/MediCareLocal.Application/Privacy/Notices/`, one file for each version, in English, Hindi and Bengali. The name of the file is a date and is the version. The latest one is shown. Never change or delete a version that people have seen, because the consent records point to it.
+- **A consent** is only accepted for the current notice, in a language that has one. A new consent is a new record, so the history stays.
+- **A withdrawal** never depends on the notice, and its effect starts in the same transaction:
+  - `account_booking`: the account is `CLOSED`, every other consent and every session of the person ends, and an `ERASE` data request with a due date of 30 days is saved. The person cannot log in to it. A new login with the phone starts a new account.
+  - `whatsapp_messages`: every planner asks `PhoneChannel` before a message, so the next one is an SMS.
+  - `public_review`: the withdrawal is recorded. REV-01 adds the removal of the text.
+  - `staff_account`: cannot be given or withdrawn here (409) until CLINIC-01 can end a listing. A recorded withdrawal with a listing that stays public would be worse.
+- **Still to build** with their tasks: cancelling future bookings at the withdrawal (BOOK-03), and refusing a hold or booking of an account that is not `ACTIVE` (BOOK-02, BOOK-03).
+
 ## 4. Rights
 
 | Right | How | Target |
@@ -63,7 +72,8 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 **Login**
 - OTP: 6 digits, 5 minutes, 5 tries, 3 sends per phone in 15 minutes, plus a limit for each IP address. The code is stored as a hash.
 - The answer is the same whether or not the phone is known.
-- Staff password: at least 12 characters, checked against known leaked passwords. Lock for 15 minutes after 5 failures.
+- Staff password: at least 12 characters, checked against known leaked passwords. Lock for 15 minutes after 5 failures, passwords and codes together. The check asks the public list Pwned Passwords and sends only the first 5 characters of a hash. When the list does not answer, the password is accepted and a warning is logged.
+- Invitation links work once, for 72 hours. Password reset links work once, for 1 hour, at most 3 for each email in 15 minutes. The answer is the same whether or not the email is known.
 - TOTP is required for admins and clinic admins. Secrets are encrypted.
 
 **Access**

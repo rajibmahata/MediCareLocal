@@ -8,19 +8,38 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace MediCareLocal.Infrastructure.Auth;
 
-/// <summary>Signed tokens that live 15 minutes. They hold an id and a role, and no personal data.</summary>
+/// <summary>Signed tokens that live 15 minutes. They hold ids, a role and permissions, and no personal data.</summary>
 public sealed class AccessTokens(IOptions<JwtOptions> options, TimeProvider time) : IAccessTokens
 {
     public const string SubjectClaim = "sub";
     public const string RoleClaim = "role";
+    public const string ClinicClaim = "clinicId";
+    public const string DoctorClaim = "doctorId";
+    public const string PermissionClaim = "permission";
 
     private const string Party = "medicarelocal";
     private static readonly TimeSpan ValidFor = TimeSpan.FromMinutes(15);
 
     private readonly JsonWebTokenHandler _handler = new() { SetDefaultTimesOnTokenCreation = false };
 
-    public AccessToken Issue(string userId, UserRole role)
+    public AccessToken Issue(string userId, UserRole role, StaffScope? scope = null)
     {
+        var claims = new Dictionary<string, object> { [SubjectClaim] = userId, [RoleClaim] = NameOf(role) };
+        if (scope?.ClinicId is { } clinicId)
+        {
+            claims[ClinicClaim] = clinicId;
+        }
+
+        if (scope?.DoctorId is { } doctorId)
+        {
+            claims[DoctorClaim] = doctorId;
+        }
+
+        if (scope?.Permissions is { Count: > 0 } permissions)
+        {
+            claims[PermissionClaim] = permissions;
+        }
+
         // A token counts in whole seconds, and the answer must not promise more than the token holds.
         var now = DateTimeOffset.FromUnixTimeSeconds(time.GetUtcNow().ToUnixTimeSeconds()).UtcDateTime;
         var expiresAt = now + ValidFor;
@@ -31,7 +50,7 @@ public sealed class AccessTokens(IOptions<JwtOptions> options, TimeProvider time
             IssuedAt = now,
             NotBefore = now,
             Expires = expiresAt,
-            Claims = new Dictionary<string, object> { [SubjectClaim] = userId, [RoleClaim] = NameOf(role) },
+            Claims = claims,
             SigningCredentials = new SigningCredentials(SigningKey(options.Value), SecurityAlgorithms.HmacSha256),
         });
         return new AccessToken(token, expiresAt, role);

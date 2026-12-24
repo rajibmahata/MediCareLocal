@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using MediCareLocal.Application.Access;
 using MediCareLocal.Application.Transactions;
 
 namespace MediCareLocal.Worker;
@@ -7,6 +8,8 @@ namespace MediCareLocal.Worker;
 internal sealed class WorkerCaller : ICaller
 {
     public Actor Actor => Actor.System;
+
+    public Tenant Tenant => Tenant.Platform;
 
     public string TraceId { get; } = (Activity.Current?.TraceId ?? ActivityTraceId.CreateRandom()).ToHexString();
 }

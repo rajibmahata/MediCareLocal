@@ -47,6 +47,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Log in with email and password. TOTP_REQUIRED asks for the code too, TOTP_SETUP_REQUIRED for /auth/staff/totp first. LOGIN_FAILED is also the answer for a locked account */
         post: operations["staffLogin"];
         delete?: never;
         options?: never;
@@ -63,7 +64,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start or confirm second factor setup */
+        /** Start (no code) or confirm (with a code) the second factor. It asks for the password, because a role that needs a second factor gets no token before this is done */
         post: operations["enrolTotp"];
         delete?: never;
         options?: never;
@@ -80,6 +81,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Set the password with the link of an invitation (72 hours) or of a password reset (1 hour). A link works once */
         post: operations["acceptInvitation"];
         delete?: never;
         options?: never;
@@ -96,6 +98,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Send a link for a new password. The answer is the same for known and unknown emails */
         post: operations["requestPasswordReset"];
         delete?: never;
         options?: never;
@@ -112,7 +115,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Uses the HttpOnly refresh cookie */
+        /** Uses the HttpOnly refresh cookie that every login sets, and replaces it. A cookie works once. Using an old one again ends the whole session, so only one tab may refresh at a time */
         post: operations["refreshSession"];
         delete?: never;
         options?: never;
@@ -129,6 +132,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Ends the session of the refresh cookie and deletes the cookie. With everywhere=true it ends all sessions of the person. After a 401 the session goes on, so refresh first and try again. Access tokens that were given before work until they end, 15 minutes at most */
         post: operations["logout"];
         delete?: never;
         options?: never;
@@ -622,6 +626,23 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/public/consent-notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The current notice of every purpose in every language. Send its version and locale back with the consent */
+        get: operations["listConsentNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/consents": {
         parameters: {
             query?: never;
@@ -629,6 +650,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The latest answer for each purpose. A purpose that was never answered is missing */
         get: operations["listConsents"];
         put?: never;
         post?: never;
@@ -646,6 +668,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Give or withdraw consent. Withdrawing account_booking closes the account and starts erasure */
         put: operations["setConsent"];
         post?: never;
         delete?: never;
@@ -944,7 +967,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "RATE_LIMITED" | "PROFILE_REQUIRED" | "OTP_INVALID" | "LOGIN_FAILED" | "TOTP_REQUIRED" | "REGISTRATION_NUMBER_REQUIRED" | "REASON_REQUIRED" | "INVALID_STATE_CHANGE" | "SCHEDULE_OVERLAP" | "SESSION_IN_USE" | "SLOT_UNAVAILABLE" | "HOLD_INVALID" | "HOLD_EXPIRED" | "HOLD_LIMIT_REACHED" | "BOOKING_LIMIT_REACHED" | "REVIEW_NOT_ALLOWED" | "HIDE_LIMIT_REACHED" | "IN_USE" | "LAST_ROOT_ADMIN" | "FILE_NOT_ACCEPTED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "RATE_LIMITED" | "PROFILE_REQUIRED" | "OTP_INVALID" | "LOGIN_FAILED" | "TOTP_REQUIRED" | "TOTP_SETUP_REQUIRED" | "LINK_INVALID" | "PASSWORD_LEAKED" | "REGISTRATION_NUMBER_REQUIRED" | "REASON_REQUIRED" | "INVALID_STATE_CHANGE" | "SCHEDULE_OVERLAP" | "SESSION_IN_USE" | "SLOT_UNAVAILABLE" | "HOLD_INVALID" | "HOLD_EXPIRED" | "HOLD_LIMIT_REACHED" | "BOOKING_LIMIT_REACHED" | "REVIEW_NOT_ALLOWED" | "HIDE_LIMIT_REACHED" | "IN_USE" | "LAST_ROOT_ADMIN" | "FILE_NOT_ACCEPTED" | "INTERNAL_ERROR";
         Phone: string;
         PinCode: string;
         /** @enum {string} */
@@ -1234,6 +1257,19 @@ export interface components {
             /** Format: date-time */
             withdrawnAt?: string | null;
         };
+        ConsentNotice: {
+            purpose: components["schemas"]["ConsentPurpose"];
+            version: string;
+            locale: components["schemas"]["Locale"];
+            title: string;
+            /** @description What we hold */
+            data: string;
+            /** @description What it is for */
+            use: string;
+            /** @description How to withdraw and what happens then */
+            withdraw: string;
+            complain: string;
+        };
         DataRequest: {
             id: string;
             /** @enum {string} */
@@ -1405,7 +1441,9 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["Error"];
         };
     };
@@ -1419,6 +1457,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** Format: email */
+                    email: string;
+                    password: string;
                     code?: string;
                 };
             };
@@ -1431,12 +1472,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        otpauthUri?: string;
-                        confirmed?: boolean;
+                        otpauthUri?: string | null;
+                        confirmed: boolean;
                     };
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     acceptInvitation: {
@@ -1463,6 +1508,8 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     requestPasswordReset: {
@@ -1488,6 +1535,9 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     refreshSession: {
@@ -1499,7 +1549,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description New access token */
+            /** @description New access token and a new cookie */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1529,6 +1579,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     searchClinics: {
@@ -2487,6 +2539,26 @@ export interface operations {
             };
         };
     };
+    listConsentNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentNotice"][];
+                };
+            };
+        };
+    };
     listConsents: {
         parameters: {
             query?: never;
@@ -2520,7 +2592,10 @@ export interface operations {
             content: {
                 "application/json": {
                     granted: boolean;
+                    /** @description The version that was shown. Only checked when consent is given */
                     noticeVersion: string;
+                    /** @description The language of the notice that was shown. Needed when consent is given */
+                    locale?: components["schemas"]["Locale"];
                 };
             };
         };
@@ -2534,6 +2609,11 @@ export interface operations {
                     "application/json": components["schemas"]["Consent"];
                 };
             };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     listDataRequests: {

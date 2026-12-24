@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using MediCareLocal.Domain.Auth;
 using MediCareLocal.Infrastructure.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -19,14 +20,29 @@ internal static class AuthSetup
                 bearer.TokenValidationParameters = AccessTokens.Rules(jwt.Value);
             });
 
-        services.AddAuthorizationBuilder()
-            .AddPolicy(Policies.Authenticated, policy => policy.RequireAuthenticatedUser())
-            .AddPolicy(Policies.Patient, policy => policy.RequireRole(AccessTokens.NameOf(UserRole.Patient)))
+        var policies = services.AddAuthorizationBuilder()
+            .AddPolicy(Policies.Authenticated, policy => policy.RequireAuthenticatedUser());
+        foreach (var (name, roles) in Policies.Roles)
+        {
+            policies.AddPolicy(name, policy => policy.RequireRole(roles.Select(AccessTokens.NameOf)));
+        }
+
+        foreach (var permission in AdminPermissions.All)
+        {
+            policies.AddPolicy(permission, policy => policy.RequireAssertion(context => MayAdmin(context.User, permission)));
+        }
+
+        policies
             // An endpoint that forgot its policy, or has [Authorize] without a name, is closed to everyone.
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAssertion(IsNoEndpoint).Build())
             .SetDefaultPolicy(new AuthorizationPolicyBuilder().RequireAssertion(_ => false).Build());
         return services;
     }
+
+    // The root admin has every permission without a list.
+    private static bool MayAdmin(ClaimsPrincipal user, string permission) =>
+        user.IsInRole(AccessTokens.NameOf(UserRole.RootAdmin))
+        || (user.IsInRole(AccessTokens.NameOf(UserRole.Admin)) && user.HasClaim(AccessTokens.PermissionClaim, permission));
 
     // An address or method that does not exist has no route, and it keeps its 404 or 405.
     private static bool IsNoEndpoint(AuthorizationHandlerContext context) =>
