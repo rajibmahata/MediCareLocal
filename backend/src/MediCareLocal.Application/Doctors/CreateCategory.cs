@@ -9,7 +9,7 @@ public sealed class CreateCategoryHandler(IUnitOfWork unitOfWork, ICategoryRepos
 {
     public async Task<Result<Category>> HandleAsync(CategoryInput request, CancellationToken cancellationToken)
     {
-        var input = request.Trimmed();
+        var input = request.Normalized();
         if (CategoryInputValidator.Instance.Validate(input) is { IsValid: false } invalid)
         {
             return invalid.ToError();

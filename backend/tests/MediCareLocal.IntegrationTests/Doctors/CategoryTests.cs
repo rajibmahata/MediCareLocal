@@ -236,6 +236,35 @@ public sealed class CategoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Tree_WhenACategoryMovesWhileItGetsASubcategory_KeepsTwoLevels()
+    {
+        for (var round = 0; round < 10; round++)
+        {
+            var category = await Create(Input("Moves"));
+
+            var statuses = await AtOnce(
+                Send(HttpMethod.Put, $"{Admin}/{category}", _admin, Input("Moves", FirstStarter)),
+                Send(HttpMethod.Post, Admin, _admin, Input("Child", category)));
+
+            Assert.Contains(
+                (statuses[0], statuses[1]),
+                new[] { (HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity), (HttpStatusCode.UnprocessableEntity, HttpStatusCode.Created) });
+        }
+    }
+
+    [Fact]
+    public async Task Save_WithTheParentIdInUpperCase_CountsAsTheSameParent()
+    {
+        var parent = await Create(Input("Parent"));
+        var child = await Create(Input("Child", parent));
+
+        var updated = await Update(child, Input("Child", parent.ToUpperInvariant()));
+
+        Assert.Equal(parent, updated.GetProperty("parentId").GetString());
+        Assert.Single(await Audits(child));
+    }
+
+    [Fact]
     public async Task Delete_WhenUnused_RemovesItWithAnAuditRecord()
     {
         var id = await Create(Input("Unused"));

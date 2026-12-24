@@ -1158,6 +1158,7 @@ export interface components {
             active: boolean;
             sortOrder: number;
         };
+        /** @description The name has at most 80 characters in each language, and the description 300 */
         CategoryInput: {
             name: components["schemas"]["LocalText"];
             description: components["schemas"]["LocalText"];

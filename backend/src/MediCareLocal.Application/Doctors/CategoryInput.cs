@@ -7,7 +7,9 @@ namespace MediCareLocal.Application.Doctors;
 /// <summary>Everything that an admin can fill in for a category.</summary>
 public sealed record CategoryInput(LocalText Name, LocalText Description, string? ParentId, bool Active, int SortOrder)
 {
-    internal CategoryInput Trimmed() => this with { Name = Name.Trimmed(), Description = Description.Trimmed() };
+    /// <summary>With clean texts, and the parent id written as we write ids, because upper case finds the same category.</summary>
+    internal CategoryInput Normalized() =>
+        this with { Name = Name.Trimmed(), Description = Description.Trimmed(), ParentId = ParentId?.ToLowerInvariant() };
 }
 
 internal sealed class CategoryInputValidator : AbstractValidator<CategoryInput>

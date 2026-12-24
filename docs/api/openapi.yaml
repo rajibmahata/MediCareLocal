@@ -905,6 +905,7 @@ components:
     Category: { type: object, required: [id, name, description, parentId, active, sortOrder], properties: { id: { type: string }, name: { $ref: '#/components/schemas/LocalText' }, description: { $ref: '#/components/schemas/LocalText' }, parentId: { type: [string, 'null'] }, active: { type: boolean }, sortOrder: { type: integer } } }
     CategoryInput:
       type: object
+      description: The name has at most 80 characters in each language, and the description 300
       required: [name, description, parentId, active, sortOrder]
       properties:
         name: { $ref: '#/components/schemas/LocalText' }
