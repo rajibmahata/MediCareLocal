@@ -13,7 +13,7 @@ public sealed class ApiLogTests(SharedDependencies shared) : IAsyncLifetime
 {
     private static readonly object Patient = new { name = "Asha Rao", phone = "+919876543210", email = "asha@example.com" };
 
-    private readonly ApiFactory _api = new(shared.Settings);
+    private readonly ApiFactory _api = new(shared.Settings) { WithTestControllers = true };
     private HttpClient _client = null!;
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;

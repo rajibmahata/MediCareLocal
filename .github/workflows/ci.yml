@@ -13,13 +13,10 @@ permissions:
   contents: read
 
 jobs:
-  # Projects are created by tasks, so each job waits until its folder exists.
   setup:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      backend: ${{ steps.find.outputs.backend }}
-      frontend_dir: ${{ steps.find.outputs.frontend_dir }}
       ai: ${{ steps.find.outputs.ai }}
     steps:
       - uses: actions/checkout@v5
@@ -41,19 +38,13 @@ jobs:
           DOMAIN_NAME=example.com docker compose -f compose.yaml -f compose.prod.yaml config --quiet
       - name: API contract
         run: pipx run openapi-spec-validator docs/api/openapi.yaml
-      - name: Find projects
+      - name: Find the AI service
+        # Created in Phase 3. The backend and the frontend must always be there.
         id: find
-        run: |
-          {
-            echo "backend=$([ -f backend/MediCareLocal.slnx ] && echo true || echo false)"
-            # The existing app is in the repo root until INFRA-02 moves it.
-            echo "frontend_dir=$([ -f frontend/package.json ] && echo frontend || echo .)"
-            echo "ai=$([ -f ai-service/requirements.txt ] && echo true || echo false)"
-          } >> "$GITHUB_OUTPUT"
+        run: echo "ai=$([ -f ai-service/requirements.txt ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
   backend:
     needs: setup
-    if: needs.setup.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults: { run: { working-directory: backend } }
@@ -65,10 +56,13 @@ jobs:
       - run: dotnet restore MediCareLocal.slnx
       - run: dotnet format MediCareLocal.slnx --verify-no-changes --no-restore
       - run: dotnet build MediCareLocal.slnx -c Release --no-restore
-      - run: dotnet test MediCareLocal.slnx -c Release --no-build
+      - name: Unit, layer, integration and contract tests
+        # The integration tests start their own MongoDB and RabbitMQ containers.
+        run: dotnet test MediCareLocal.slnx -c Release --no-build
       - name: Packages with known problems
         # The command itself always returns 0, so the output is checked.
         run: |
+          set -o pipefail
           dotnet list MediCareLocal.slnx package --vulnerable --include-transitive | tee audit.txt
           ! grep -E '\b(High|Critical)\b' audit.txt
 
@@ -76,7 +70,7 @@ jobs:
     needs: setup
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults: { run: { working-directory: "${{ needs.setup.outputs.frontend_dir }}" } }
+    defaults: { run: { working-directory: frontend } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -85,12 +79,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run lint
-      - run: bun run --if-present typecheck
+      - run: bun run typecheck
+      - name: API types are generated from the contract
+        run: bun run api:types && git diff --exit-code src/shared/api/schema.d.ts
       - run: bun run test
       - run: bun run build
       - name: Packages with known problems
-        # Reported only until INFRA-02 fixes them, then it must pass.
-        continue-on-error: ${{ needs.setup.outputs.frontend_dir == '.' }}
         run: bun audit --audit-level=high
 
   ai-service:
@@ -123,6 +117,8 @@ jobs:
         run: |
           cp .env.example .env
           docker compose up -d --build --wait --wait-timeout 300
+      - name: The stack works
+        run: bash infra/scripts/check-local.sh
       - working-directory: frontend
         run: bun install --frozen-lockfile && bunx playwright install --with-deps chromium && bun run e2e
       - if: failure()

@@ -14,6 +14,7 @@ Read only what the task needs.
 | `DATA_MODEL.md` | You touch a collection, field or index |
 | `WORKFLOWS.md` | You change a status or a business flow |
 | `api/openapi.yaml` | You add or call an endpoint. Search for the path, do not read it all |
+| `api/not-built-yet.txt` | You build an endpoint. Remove its line. The contract check reads it |
 | `NOTIFICATIONS.md` | You send any message |
 | `SECURITY_PRIVACY.md` | You touch login, access or personal data |
 | `DESIGN_BRIEF.md` | You build a screen |

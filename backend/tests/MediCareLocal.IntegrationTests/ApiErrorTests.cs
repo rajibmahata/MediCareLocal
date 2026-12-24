@@ -7,7 +7,7 @@ namespace MediCareLocal.IntegrationTests;
 
 public sealed class ApiErrorTests(SharedDependencies shared) : IAsyncLifetime
 {
-    private readonly ApiFactory _api = new(shared.Settings);
+    private readonly ApiFactory _api = new(shared.Settings) { WithTestControllers = true };
     private HttpClient _client = null!;
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;

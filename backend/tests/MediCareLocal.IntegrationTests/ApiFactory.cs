@@ -8,9 +8,12 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MediCareLocal.IntegrationTests;
 
-/// <summary>The real API, plus the controllers of this test project. Its caller seems to be Nginx.</summary>
+/// <summary>The real API. Its caller seems to be Nginx.</summary>
 internal sealed class ApiFactory(IReadOnlyDictionary<string, string?> settings) : WebApplicationFactory<Program>
 {
+    /// <summary>Adds the controllers of this test project, such as <see cref="ProbeController"/>.</summary>
+    public bool WithTestControllers { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         foreach (var (key, value) in settings)
@@ -20,7 +23,11 @@ internal sealed class ApiFactory(IReadOnlyDictionary<string, string?> settings) 
 
         builder.ConfigureTestServices(services =>
         {
-            services.AddControllers().AddApplicationPart(typeof(ApiFactory).Assembly);
+            if (WithTestControllers)
+            {
+                services.AddControllers().AddApplicationPart(typeof(ApiFactory).Assembly);
+            }
+
             services.AddSingleton<IStartupFilter, NginxAddress>();
         });
     }
