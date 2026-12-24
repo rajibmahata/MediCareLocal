@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { 
   ArrowLeft, 
   Ticket, 
@@ -15,23 +15,28 @@ import {
   Activity,
   Share2
 } from 'lucide-react';
-import { Booking, LanguageCode } from '../../types';
+import { Booking, LanguageCode, Slot } from '../../types';
 import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
-import { BiometricAuthCard } from '../auth/BiometricAuthCard';
+import type { UserProfile } from '../../services/authService';
 
 interface MyBookingsViewProps {
+  user: UserProfile | null;
+  onSignIn: () => void;
   currentLanguage: LanguageCode;
   onBack: () => void;
 }
 
 export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
+  user,
+  onSignIn,
   currentLanguage,
   onBack,
 }) => {
   const t = TRANSLATIONS[currentLanguage];
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [slots, setSlots] = useState<Record<string, Slot | null>>({});
   const [selectedBookingForReview, setSelectedBookingForReview] = useState<Booking | null>(null);
 
   // Review form state
@@ -40,14 +45,18 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
   const [isSubmittingReview, setIsSubmittingReview] = useState<boolean>(false);
   const [reviewSuccessMsg, setReviewSuccessMsg] = useState<string | null>(null);
 
+  const loadBookings = useCallback(async () => {
+    if (!user) return;
+    const list = await dbService.getBookingsByPatient(user.phone);
+    // The doctor's reason for a change is kept on the slot, not on the patient's booking.
+    const found = await Promise.all(list.map(async (b) => [b.slotId, await dbService.getSlotById(b.slotId)] as const));
+    setSlots(Object.fromEntries(found));
+    setBookings(list.sort((a, b) => b.createdAt - a.createdAt));
+  }, [user]);
+
   useEffect(() => {
     loadBookings();
-  }, []);
-
-  const loadBookings = async () => {
-    const list = await dbService.getBookings();
-    setBookings(list.sort((a, b) => b.createdAt - a.createdAt));
-  };
+  }, [loadBookings]);
 
   const handleCancelBooking = async (booking: Booking) => {
     if (!confirm(`Cancel appointment ${booking.serialNumber}? Your slot will be released.`)) return;
@@ -83,6 +92,23 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
       setReviewText('');
     }, 2000);
   };
+
+  if (!user) {
+    return (
+      <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 text-center">
+        <Ticket className="mx-auto h-12 w-12 text-slate-400" aria-hidden="true" />
+        <h2 className="text-lg font-bold">{t.myBookings}</h2>
+        <p>{t.signInForBookings}</p>
+        <button
+          type="button"
+          onClick={onSignIn}
+          className="min-h-12 w-full rounded-2xl bg-teal-700 px-4 font-bold text-white hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+        >
+          {t.signIn}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -194,6 +220,18 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                   </div>
                 </div>
 
+                {isCancelled && slots[booking.slotId]?.cancellationReason && (
+                  <p className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
+                    <strong>{t.doctorReason}</strong> {slots[booking.slotId]?.cancellationReason}
+                  </p>
+                )}
+                {slots[booking.slotId]?.movedFrom && (
+                  <p className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                    <strong>{t.sessionMoved}</strong> {slots[booking.slotId]?.movedFrom?.date}, {slots[booking.slotId]?.movedFrom?.time}.{' '}
+                    {slots[booking.slotId]?.movedFrom?.reason}
+                  </p>
+                )}
+
                 {/* Actions (Cancel or Review) */}
                 <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">
                   {booking.isOfflineCreated && (
@@ -232,16 +270,6 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
             );
           })
         )}
-      </div>
-
-      {/* Patient Biometric Hardware Vault & Passkey Security */}
-      <div className="pt-2">
-        <BiometricAuthCard
-          targetRole="patient"
-          onSuccess={() => {
-            loadBookings();
-          }}
-        />
       </div>
 
       {/* Verified Review Modal */}
@@ -292,7 +320,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                     required
                     value={reviewText}
                     onChange={(e) => setReviewText(e.target.value)}
-                    placeholder="Describe the doctor's consultation, clinic cleanliness, and waiting time..."
+                    placeholder="Waiting time, cleanliness, how you were treated. Do not write about your health."
                     className="w-full bg-slate-50 border border-slate-200 focus:border-teal-500 focus:bg-white rounded-2xl p-3 text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all shadow-xs"
                   />
                 </div>

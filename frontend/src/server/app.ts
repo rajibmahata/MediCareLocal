@@ -5,7 +5,6 @@ import { clinicsRouter } from './routes/clinics';
 import { doctorsRouter } from './routes/doctors';
 import { slotsRouter } from './routes/slots';
 import { bookingsRouter } from './routes/bookings';
-import { triageRouter } from './routes/triage';
 import { privacyRouter } from './routes/privacy';
 import { reviewsRouter } from './routes/reviews';
 import { docsRouter } from './routes/docs';
@@ -57,17 +56,10 @@ export function createBackendApp(): Express {
   });
 
   // Mount API Endpoints
-  app.use('/api/docs', docsRouter);
   app.use('/api/health', healthRouter);
-  app.use('/api/auth', authRouter);
-  app.use('/api/clinics', clinicsRouter);
-  app.use('/api/doctors', doctorsRouter);
-  app.use('/api/slots', slotsRouter);
-  app.use('/api/bookings', bookingsRouter);
-  app.use('/api/triage', triageRouter);
-  app.use('/api/privacy', privacyRouter);
-  app.use('/api/reviews', reviewsRouter);
-  app.use('/api/logs', logsRouter);
+
+  // This prototype API has no access checks, no real codes and invented data, so it is demo only.
+  if (__DEMO__) mountDemoApi(app);
 
   // 404 handler for API routes
   app.use('/api/*', (req, res) => {
@@ -77,3 +69,14 @@ export function createBackendApp(): Express {
   return app;
 }
 
+function mountDemoApi(app: Express): void {
+  app.use('/api/docs', docsRouter);
+  app.use('/api/auth', authRouter);
+  app.use('/api/clinics', clinicsRouter);
+  app.use('/api/doctors', doctorsRouter);
+  app.use('/api/slots', slotsRouter);
+  app.use('/api/bookings', bookingsRouter);
+  app.use('/api/privacy', privacyRouter);
+  app.use('/api/reviews', reviewsRouter);
+  app.use('/api/logs', logsRouter);
+}

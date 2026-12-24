@@ -86,13 +86,13 @@ class NativeFeedbackService {
     }
   }
 
-  private playArpeggio(notes: number[]): void {
+  private playArpeggio(tones: number[]): void {
     if (!this.isSoundEnabled) return;
     const ctx = this.getAudioContext();
     if (!ctx) return;
 
     try {
-      notes.forEach((freq, idx) => {
+      tones.forEach((freq, idx) => {
         const startTime = ctx.currentTime + idx * 0.07;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();

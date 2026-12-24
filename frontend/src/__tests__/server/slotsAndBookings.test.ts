@@ -97,17 +97,14 @@ describe('Backend API: Atomic Slot Holds, Concurrency & Booking Lifecycle', () =
         .send({
           slotId: openSlot.id,
           holdToken,
-          patientName: 'Ananya Deshmukh',
-          patientPhone: '9845011992',
-          patientEmail: 'ananya.d@example.com',
-          notes: 'Routine health checkup',
-          age: 32,
-          gender: 'female',
+          patientName: 'Test Person',
+          patientPhone: '0000000099',
+          patientEmail: 'test@example.com',
         });
 
       expect(bookRes.status).toBe(201);
       expect(bookRes.body.success).toBe(true);
-      expect(bookRes.body.booking.patientName).toBe('Ananya Deshmukh');
+      expect(bookRes.body.booking.patientName).toBe('Test Person');
       expect(bookRes.body.booking.queueToken).toBeGreaterThanOrEqual(1);
       expect(bookRes.body.booking.serialNumber).toMatch(/^#SL-\d+/);
       expect(bookRes.body.booking.status).toBe('waiting');
@@ -123,7 +120,7 @@ describe('Backend API: Atomic Slot Holds, Concurrency & Booking Lifecycle', () =
           slotId: openSlot.id,
           holdToken: 'INVALID-TOKEN-999',
           patientName: 'Tester',
-          patientPhone: '9845011992',
+          patientPhone: '0000000099',
         });
 
       expect(bookRes.status).toBe(409);
@@ -131,12 +128,12 @@ describe('Backend API: Atomic Slot Holds, Concurrency & Booking Lifecycle', () =
     });
 
     it('GET /api/bookings?phone=... - should fetch patient appointment history', async () => {
-      const res = await request(app).get('/api/bookings?phone=9876543210');
+      const res = await request(app).get('/api/bookings?phone=0000000001');
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.count).toBeGreaterThan(0);
-      expect(res.body.data[0].patientPhone).toContain('98765 43210');
+      expect(res.body.data[0].patientPhone).toContain('0000000001');
     });
 
     it('PATCH /api/bookings/:id/status - should update queue token status across operational stages', async () => {
@@ -146,7 +143,7 @@ describe('Backend API: Atomic Slot Holds, Concurrency & Booking Lifecycle', () =
       // In progress
       const progressRes = await request(app)
         .patch(`/api/bookings/${targetBooking.id}/status`)
-        .send({ status: 'in_progress', operatorName: 'Dr. Sengupta Desk' });
+        .send({ status: 'in_progress', operatorName: 'Demo desk' });
 
       expect(progressRes.status).toBe(200);
       expect(progressRes.body.data.status).toBe('in_progress');
@@ -154,7 +151,7 @@ describe('Backend API: Atomic Slot Holds, Concurrency & Booking Lifecycle', () =
       // Done
       const doneRes = await request(app)
         .patch(`/api/bookings/${targetBooking.id}/status`)
-        .send({ status: 'done', operatorName: 'Dr. Sengupta Desk' });
+        .send({ status: 'done', operatorName: 'Demo desk' });
 
       expect(doneRes.status).toBe(200);
       expect(doneRes.body.data.status).toBe('done');

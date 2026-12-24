@@ -1,30 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  Calendar, 
-  Clock, 
-  Building2, 
-  ShieldCheck, 
-  CheckCircle2, 
-  AlertCircle, 
-  Ticket, 
-  User, 
-  Phone, 
-  Mail, 
-  ArrowRight,
-  ArrowLeft,
-  Sparkles,
-  RotateCw,
-  Lock,
-  Star
-} from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Building2, Calendar, CheckCircle2, Clock, RotateCw, Ticket, User } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { Slot, Doctor, Clinic, Booking, LanguageCode } from '../../types';
 import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
-import { notificationService } from '../../services/notificationService';
+import { authService } from '../../services/authService';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { validation } from '../../utils/validation';
+import { Avatar } from '../shared/Avatar';
+import { PhoneCodeStep } from '../shared/PhoneCodeStep';
 
 interface BookingFlowModalProps {
   slot: Slot;
@@ -34,6 +18,9 @@ interface BookingFlowModalProps {
   onClose: () => void;
   onBookingSuccess: (booking: Booking) => void;
 }
+
+const fieldClass =
+  'min-h-12 w-full rounded-xl border border-slate-400 bg-white px-3 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003d9b]';
 
 export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
   slot,
@@ -49,17 +36,18 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
   const [holdError, setHoldError] = useState<string | null>(null);
   const [isHolding, setIsHolding] = useState<boolean>(true);
 
-  const [patientName, setPatientName] = useState<string>('Rahul Sharma');
-  const [patientPhone, setPatientPhone] = useState<string>('9876543210');
-  const [patientEmail, setPatientEmail] = useState<string>('rahul.sharma@example.com');
-  const [notes, setNotes] = useState<string>('');
-  const [dpdpConsentAgreed, setDpdpConsentAgreed] = useState<boolean>(true);
+  // Only a signed-in patient's own details are filled in. Everyone else starts with empty fields.
+  const currentUser = authService.getCurrentUser();
+  const patient = currentUser?.role === 'patient' ? currentUser : null;
+  const [patientName, setPatientName] = useState<string>(patient?.name ?? '');
+  const [patientPhone, setPatientPhone] = useState<string>(patient?.phone ?? '');
+  const [patientEmail, setPatientEmail] = useState<string>(patient?.email ?? '');
+  const [dpdpConsentAgreed, setDpdpConsentAgreed] = useState<boolean>(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
-  // OTP Verification Simulation State
-  const [otpSent, setOtpSent] = useState<boolean>(false);
-  const [otpCode, setOtpCode] = useState<string[]>(['4', '2', '8', '9']);
-  const [otpVerified, setOtpVerified] = useState<boolean>(true);
+  // The checked code. It counts only for the phone number it was sent to.
+  const [confirmedCode, setConfirmedCode] = useState<string | null>(null);
+  const isPhoneConfirmed = confirmedCode !== null || (patient !== null && patient.phone === patientPhone);
 
   // Confirmed State
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
@@ -103,29 +91,12 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
     }
   };
 
-  const handleSendOtp = () => {
-    const phoneVal = validation.phone(patientPhone);
-    if (!phoneVal.isValid) {
-      setFormErrors({ ...formErrors, phone: phoneVal.error || 'Enter a valid 10-digit mobile number' });
-      nativeFeedback.warning();
-      return;
-    }
-    setOtpSent(true);
-    nativeFeedback.success();
-  };
-
-  const handleOtpChange = (index: number, val: string) => {
-    const newOtp = [...otpCode];
-    newOtp[index] = val.slice(-1);
-    setOtpCode(newOtp);
-    if (newOtp.join('').length === 4) {
-      setOtpVerified(true);
-      nativeFeedback.success();
-    }
-  };
-
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!navigator.onLine) {
+      setHoldError(t.offlineNoBooking);
+      return;
+    }
     const errors: Record<string, string> = {};
 
     const nameVal = validation.name(patientName);
@@ -133,13 +104,14 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
 
     const phoneVal = validation.phone(patientPhone);
     if (!phoneVal.isValid) errors.phone = phoneVal.error || 'Please enter a valid 10-digit mobile';
+    else if (!isPhoneConfirmed) errors.phone = t.confirmPhoneFirst;
 
     if (patientEmail && !validation.email(patientEmail).isValid) {
       errors.email = 'Please enter a valid email';
     }
 
     if (!dpdpConsentAgreed) {
-      errors.consent = 'DPDP Act consent is mandatory for OPD registration';
+      errors.consent = t.agreeFirst;
     }
 
     if (Object.keys(errors).length > 0) {
@@ -162,13 +134,16 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
       patientName: patientName.trim(),
       patientPhone: patientPhone.trim(),
       patientEmail: patientEmail.trim(),
-      notes: notes.trim(),
     });
 
     setIsSubmitting(false);
 
     if (result.success && result.booking) {
       setConfirmedBooking(result.booking);
+      // The phone number was just checked, so the person can see this booking without a second code.
+      if (!patient && confirmedCode && !authService.loginCustomer(patientPhone, confirmedCode).success) {
+        authService.registerCustomer({ name: patientName, phone: patientPhone, email: patientEmail });
+      }
       nativeFeedback.success();
       try {
         confetti({
@@ -231,7 +206,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
           <div className="bg-[#eff4ff] border-2 border-[#003d9b]/30 rounded-2xl p-6 text-center space-y-2 shadow-xs">
             <span className="text-xs font-bold uppercase tracking-wider text-[#003d9b]">Your Serial Number</span>
             <p className="text-4xl font-extrabold text-[#003d9b] font-mono tracking-tight">
-              {confirmedBooking.serialNumber || '#42'}
+              {confirmedBooking.serialNumber}
             </p>
             <p className="text-xs text-slate-500 font-medium">Please show this serial number at the clinic reception.</p>
           </div>
@@ -241,7 +216,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
             <div className="flex items-center justify-between border-b border-slate-200 pb-2">
               <span className="font-bold text-sm text-[#0b1c30]">{doctor.name}</span>
               <span className="text-emerald-700 font-extrabold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                Token #{confirmedBooking.queueToken || 12}
+                Token #{confirmedBooking.queueToken}
               </span>
             </div>
             <div className="flex items-center space-x-2 text-slate-600">
@@ -312,12 +287,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
 
           {/* Doctor & Clinic Summary Card */}
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center space-x-4">
-            <img
-              src={doctor.avatarUrl || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=120&q=80'}
-              alt={doctor.name}
-              referrerPolicy="no-referrer"
-              className="w-16 h-16 rounded-2xl object-cover border border-slate-200 shrink-0"
-            />
+            <Avatar name={doctor.name} className="w-16 h-16 rounded-2xl text-lg" />
             <div className="flex-1 min-w-0">
               <div className="flex items-center space-x-1.5">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
@@ -333,9 +303,8 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
           {/* Appointment Schedule Time Card */}
           <div className="bg-[#eff4ff] border border-[#d3e4fe] rounded-2xl p-3.5 flex items-center justify-between text-xs">
             <div className="flex items-center space-x-3">
-              <div className="w-11 h-11 rounded-xl bg-[#003d9b] text-white flex flex-col items-center justify-center font-bold shrink-0 shadow-xs">
-                <span className="text-[9px] uppercase leading-none">OCT</span>
-                <span className="text-sm leading-none mt-0.5">24</span>
+              <div className="w-11 h-11 rounded-xl bg-[#003d9b] text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Calendar className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
                 <span className="font-bold text-[#0b1c30] block text-xs sm:text-sm">
@@ -344,98 +313,60 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
                 <span className="text-[11px] text-slate-500">In-Chamber OPD Consultation</span>
               </div>
             </div>
-            <span className="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2.5 py-1 rounded-lg border border-emerald-200 shrink-0">
-              Confirmed Slot
-            </span>
           </div>
 
           {/* Patient Details Form */}
-          <form onSubmit={handleConfirm} className="space-y-3.5 text-xs">
+          <form onSubmit={handleConfirm} noValidate className="space-y-3.5 text-xs">
             <div>
-              <label className="block text-slate-700 font-bold mb-1">
-                Patient Full Name *
-              </label>
+              <label htmlFor="booking-name" className="block text-sm text-slate-800 font-bold mb-1">{t.fullName}</label>
               <input
+                id="booking-name"
                 type="text"
-                required
+                autoComplete="name"
                 value={patientName}
                 onChange={(e) => {
                   setPatientName(e.target.value);
                   if (formErrors.name) setFormErrors({ ...formErrors, name: '' });
                 }}
-                placeholder="e.g. Rahul Sharma"
-                className={`w-full bg-slate-50 border ${formErrors.name ? 'border-rose-400' : 'border-slate-200'} focus:border-[#003d9b] focus:bg-white rounded-xl px-3.5 py-2.5 text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all shadow-xs`}
+                aria-invalid={formErrors.name ? true : undefined}
+                aria-describedby={formErrors.name ? 'booking-name-error' : undefined}
+                className={fieldClass}
               />
-              {formErrors.name && <p className="text-[10px] text-rose-600 font-semibold mt-1">{formErrors.name}</p>}
+              {formErrors.name && <p id="booking-name-error" role="alert" className="text-sm text-rose-700 font-semibold mt-1">{formErrors.name}</p>}
             </div>
 
-            <div>
-              <label className="block text-slate-700 font-bold mb-1">
-                Mobile Number (for SMS &amp; Queue Alerts) *
-              </label>
-              <div className="flex space-x-2">
-                <div className="bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 font-bold text-slate-700 flex items-center shrink-0">
-                  +91
-                </div>
-                <input
-                  type="tel"
-                  required
-                  value={patientPhone}
-                  onChange={(e) => {
-                    setPatientPhone(e.target.value);
-                    if (formErrors.phone) setFormErrors({ ...formErrors, phone: '' });
-                  }}
-                  placeholder="98765 43210"
-                  className={`flex-1 bg-slate-50 border ${formErrors.phone ? 'border-rose-400' : 'border-slate-200'} focus:border-[#003d9b] focus:bg-white rounded-xl px-3.5 py-2.5 text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all shadow-xs`}
-                />
-                <button
-                  type="button"
-                  onClick={handleSendOtp}
-                  className="bg-[#eff4ff] hover:bg-[#dce9ff] text-[#003d9b] font-bold px-3.5 py-2.5 rounded-xl border border-[#d3e4fe] transition-colors shrink-0 text-xs cursor-pointer"
-                >
-                  {otpSent ? 'Resend' : 'Send OTP'}
-                </button>
-              </div>
-              {formErrors.phone && <p className="text-[10px] text-rose-600 font-semibold mt-1">{formErrors.phone}</p>}
-            </div>
-
-            {/* 4-digit OTP box */}
-            {otpSent && (
-              <div className="bg-[#eff4ff]/60 border border-[#d3e4fe] p-3 rounded-2xl space-y-2">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-bold text-[#003d9b]">Enter 4-Digit Verification Code</span>
-                  <span className="text-emerald-600 font-bold">Auto-verified</span>
-                </div>
-                <div className="flex justify-center space-x-2.5">
-                  {otpCode.map((digit, idx) => (
-                    <input
-                      key={idx}
-                      type="text"
-                      maxLength={1}
-                      value={digit}
-                      onChange={(e) => handleOtpChange(idx, e.target.value)}
-                      className="w-10 h-10 text-center font-bold text-base bg-white border border-[#c3c6d6] focus:border-[#003d9b] rounded-xl focus:outline-none shadow-xs"
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
+            <PhoneCodeStep
+              t={t}
+              phone={patientPhone}
+              onPhoneChange={(phone) => {
+                setPatientPhone(phone);
+                setConfirmedCode(null);
+                if (formErrors.phone) setFormErrors({ ...formErrors, phone: '' });
+              }}
+              isConfirmed={isPhoneConfirmed}
+              onConfirmed={(code) => {
+                setConfirmedCode(code);
+                setFormErrors({ ...formErrors, phone: '' });
+              }}
+              error={formErrors.phone || undefined}
+            />
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">
-                Email Address (Optional)
-              </label>
+              <label htmlFor="booking-email" className="block text-sm text-slate-800 font-bold mb-1">{t.emailOptional}</label>
               <input
+                id="booking-email"
                 type="email"
+                autoComplete="email"
                 value={patientEmail}
                 onChange={(e) => {
                   setPatientEmail(e.target.value);
                   if (formErrors.email) setFormErrors({ ...formErrors, email: '' });
                 }}
-                placeholder="patient@example.com"
-                className={`w-full bg-slate-50 border ${formErrors.email ? 'border-rose-400' : 'border-slate-200'} focus:border-[#003d9b] focus:bg-white rounded-xl px-3.5 py-2.5 text-slate-800 placeholder:text-slate-400 focus:outline-none transition-all shadow-xs`}
+                aria-invalid={formErrors.email ? true : undefined}
+                aria-describedby={formErrors.email ? 'booking-email-error' : undefined}
+                className={fieldClass}
               />
-              {formErrors.email && <p className="text-[10px] text-rose-600 font-semibold mt-1">{formErrors.email}</p>}
+              {formErrors.email && <p id="booking-email-error" role="alert" className="text-sm text-rose-700 font-semibold mt-1">{formErrors.email}</p>}
             </div>
 
             {/* Price Breakdown */}
@@ -456,18 +387,18 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
 
             {/* DPDP Act Consent Checkbox */}
             <div className="bg-slate-50 border border-slate-200 p-3.5 rounded-2xl space-y-1">
-              <label className="flex items-start space-x-2.5 cursor-pointer">
+              <label className="flex min-h-12 items-center space-x-2.5 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={dpdpConsentAgreed}
                   onChange={(e) => setDpdpConsentAgreed(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-[#003d9b] focus:ring-[#003d9b]"
+                  className="h-6 w-6 shrink-0 rounded border-slate-400 text-[#003d9b] focus:ring-[#003d9b]"
                 />
-                <span className="text-[11px] text-slate-600 leading-snug">
+                <span className="text-sm text-slate-700 leading-snug">
                   I agree to the <strong>DPDP Act 2023</strong> data policy for OPD token generation &amp; queue tracking.
                 </span>
               </label>
-              {formErrors.consent && <p className="text-[10px] text-rose-600 font-semibold">{formErrors.consent}</p>}
+              {formErrors.consent && <p role="alert" className="text-sm text-rose-700 font-semibold">{formErrors.consent}</p>}
             </div>
 
             {/* Confirm Action Button */}

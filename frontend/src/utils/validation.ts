@@ -1,6 +1,6 @@
 /**
  * Comprehensive Multi-Portal Validation Utilities
- * MediCareLocal: Validation rules for Patient, Doctor, Clinic and Admin workflows
+ * Validation rules for Patient, Doctor, Clinic and Admin workflows
  */
 
 export interface ValidationResult {
@@ -11,7 +11,7 @@ export interface ValidationResult {
 export const validation = {
   /**
    * Validates 10-digit Indian Mobile Phone Number
-   * Accepts: "9845012345", "+91 9845012345", "+91-9845012345", "09845012345"
+   * Accepts ten digits, also with "+91", "+91-" or "0" in front
    */
   isValidIndianMobile(phone: string): ValidationResult {
     if (!phone || !phone.trim()) {
@@ -24,6 +24,11 @@ export const validation = {
       normalized = cleanNumber.substring(2);
     } else if (cleanNumber.length === 11 && cleanNumber.startsWith('0')) {
       normalized = cleanNumber.substring(1);
+    }
+
+    // The invented numbers of the demo people, such as 00000 00001. Nobody can have these.
+    if (__DEMO__ && /^0{7}\d{3}$/.test(normalized)) {
+      return { isValid: true };
     }
 
     const indianMobileRegex = /^[6-9]\d{9}$/;

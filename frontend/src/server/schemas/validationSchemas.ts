@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 // Custom regex patterns for Indian Healthcare specifics
-const INDIAN_PHONE_REGEX = /^(?:(?:\+|0{0,2})91[\s-]?)?[6-9]\d{9}$/;
+// The demo build also takes the invented numbers of the demo people, such as 0000000001.
+const INDIAN_PHONE_REGEX = __DEMO__
+  ? /^(?:(?:\+|0{0,2})91[\s-]?)?(?:[6-9]\d{9}|0{7}\d{3})$/
+  : /^(?:(?:\+|0{0,2})91[\s-]?)?[6-9]\d{9}$/;
 const PIN_CODE_REGEX = /^[1-9][0-9]{5}$/;
 const DOCTOR_REG_REGEX = /^(?:MCI|NMC|WBMC|MMC|KMC|TNMC|DMC|APMC|GMC|RMC|UPMC|BMR|TSMC)?-?[A-Z0-9]{3,12}$/i;
 
@@ -119,9 +122,6 @@ export const CreateBookingSchema = z.object({
     .refine((val) => INDIAN_PHONE_REGEX.test(val.replace(/\s+/g, '')), {
       message: 'Invalid Indian mobile number for patient.',
     }),
-  patientAge: z.number().int().min(0).max(125, { message: 'Patient age must be between 0 and 125' }).optional(),
-  patientGender: z.enum(['male', 'female', 'other']).optional(),
-  symptoms: z.string().trim().optional(),
   dpdpConsentAccepted: z.boolean().refine((val) => val === true, {
     message: 'DPDP Act 2023 / 2025 patient data processing consent must be explicitly accepted.',
   }),
@@ -129,15 +129,6 @@ export const CreateBookingSchema = z.object({
 
 export const UpdateBookingStatusSchema = z.object({
   status: z.enum(['waiting', 'in_progress', 'done', 'cancelled', 'no_show']),
-  notes: z.string().trim().optional(),
-});
-
-// 3. Clinical AI Triage Schemas
-export const TriageAssessmentSchema = z.object({
-  symptoms: z.string().trim().min(3, { message: 'Please describe the symptoms (at least 3 characters)' }),
-  age: z.number().int().min(0).max(125).optional(),
-  gender: z.enum(['male', 'female', 'other']).optional(),
-  language: z.enum(['en', 'hi', 'bn', 'ta', 'te', 'mr', 'gu', 'kn', 'ml']).default('en'),
 });
 
 // 4. Review & Rating Schemas
@@ -177,7 +168,7 @@ export const PrivacyErasureSchema = z.object({
 // 6. Application Logging Schemas
 export const IngestLogSchema = z.object({
   level: z.enum(['DEBUG', 'INFO', 'WARN', 'ERROR', 'AUDIT', 'ACCESS']).default('INFO'),
-  category: z.enum(['HTTP', 'AUTH', 'BOOKING', 'CLINICAL', 'TRIAGE', 'DPDP_PRIVACY', 'SYSTEM', 'SECURITY', 'SYNC', 'CLIENT']).default('CLIENT'),
+  category: z.enum(['HTTP', 'AUTH', 'BOOKING', 'CLINICAL', 'DPDP_PRIVACY', 'SYSTEM', 'SECURITY', 'SYNC', 'CLIENT']).default('CLIENT'),
   message: z.string().trim().min(1, { message: 'Log message is required' }),
   source: z.enum(['server', 'client', 'background']).default('client'),
   traceId: z.string().trim().optional(),

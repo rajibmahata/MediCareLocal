@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { authService } from '../../services/authService';
+import { isCodeCorrect } from '../../services/verification';
 import { validation } from '../../utils/validation';
 
 export const authRouter = Router();
@@ -13,12 +14,11 @@ const handleOtpSend = (req: Request, res: Response): void => {
     return;
   }
 
-  // Simulated instant OTP send (sandbox test code: 123456)
+  // Nothing is sent. The demo code is shown only in the demo bar of the app.
   res.status(200).json({
     success: true,
-    message: 'OTP sent to mobile number',
+    message: 'Demo: no message is sent',
     phone: phone.trim(),
-    testOtp: '123456',
     expiresInSeconds: 300,
   });
 };
@@ -35,51 +35,37 @@ authRouter.post('/otp/verify', (req: Request, res: Response): void => {
     return;
   }
 
-  if (otp !== '123456' && otp !== '999999') {
-    res.status(401).json({ success: false, error: 'Invalid or expired OTP. Use test OTP: 123456' });
+  if (typeof otp !== 'string' || !isCodeCorrect(otp)) {
+    res.status(401).json({ success: false, error: 'The code is wrong or has expired.' });
     return;
   }
 
-  const cleaned = phone.replace(/\D/g, '');
-  const existingUser = authService.getAllUsers().find(
-    (u) => u.role === 'patient' && (u.phone.replace(/\D/g, '') === cleaned || (cleaned.length >= 10 && u.phone.includes(cleaned.slice(-10))))
-  );
-
-  if (existingUser) {
-    authService.switchProfile(existingUser);
-    res.status(200).json({
-      success: true,
-      user: existingUser,
-      isNewUser: false,
-    });
+  const existing = authService.loginCustomer(phone, otp);
+  if (existing.success) {
+    res.status(200).json({ success: true, user: existing.user, isNewUser: false });
     return;
   }
 
-  // Provision new user
-  const newUser = authService.registerCustomer({
-    name: name?.trim() || `Patient ${phone.slice(-4)}`,
-    phone: phone.trim(),
-    email: `${phone.trim()}@patient.carelocal.in`,
-  });
+  const nameVal = validation.isValidName(name || '');
+  if (!nameVal.isValid) {
+    res.status(400).json({ success: false, error: nameVal.error });
+    return;
+  }
 
-  res.status(201).json({
-    success: true,
-    user: newUser,
-    isNewUser: true,
-  });
+  res.status(201).json({ success: true, user: authService.registerCustomer({ name, phone }), isNewUser: true });
 });
 
 // 3. Doctor Login
 authRouter.post('/doctor/login', (req: Request, res: Response): void => {
-  const { phone, regNumber } = req.body;
+  const { phone, regNumber, otp } = req.body;
   if (!phone || !regNumber) {
     res.status(400).json({ success: false, error: 'Phone number and Medical Registration Number are required.' });
     return;
   }
 
-  const result = authService.loginDoctor(phone, regNumber);
+  const result = authService.loginDoctor(phone, regNumber, String(otp ?? ''));
   if (!result.success) {
-    res.status(401).json({ success: false, error: result.error || 'Authentication failed' });
+    res.status(401).json({ success: false, error: 'Sign-in failed' });
     return;
   }
 
@@ -120,9 +106,10 @@ authRouter.post('/doctor/register', (req: Request, res: Response): void => {
   }
 
   const doctor = authService.registerDoctorUser({
+    id: `doc-${Date.now()}`,
     name: name?.trim() || 'Dr. Practitioner',
     phone: phone.trim(),
-    email: email?.trim() || `${phone.trim()}@doctor.carelocal.in`,
+    email: email?.trim() || '',
     regNumber: regNumber.trim(),
     qualification: qualification?.trim() || 'MBBS',
     specialization: specialization?.trim() || 'General Physician',
@@ -137,15 +124,15 @@ authRouter.post('/doctor/register', (req: Request, res: Response): void => {
 
 // 5. Clinic Login
 authRouter.post('/clinic/login', (req: Request, res: Response): void => {
-  const { phone, clinicNumber } = req.body;
+  const { phone, otp } = req.body;
   if (!phone) {
     res.status(400).json({ success: false, error: 'Clinic contact number is required.' });
     return;
   }
 
-  const result = authService.loginClinic(phone);
+  const result = authService.loginClinic(phone, String(otp ?? ''));
   if (!result.success) {
-    res.status(401).json({ success: false, error: result.error || 'Authentication failed' });
+    res.status(401).json({ success: false, error: 'Sign-in failed' });
     return;
   }
 
@@ -178,9 +165,10 @@ authRouter.post('/clinic/register', (req: Request, res: Response): void => {
   }
 
   const clinic = authService.registerClinicUser({
+    id: `cln-${Date.now()}`,
     name: name.trim(),
-    phone: phone?.trim() || '08025531001',
-    email: email?.trim() || `desk@${name.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`,
+    phone: phone?.trim() || '',
+    email: email?.trim() || '',
     clinicRegistrationNumber: clinicRegistrationNumber?.trim() || `CEA/KA/BLR/${Date.now().toString().slice(-4)}`,
     address: address?.trim() || 'Main Road',
     pinCode: pinCode.trim(),
@@ -194,15 +182,15 @@ authRouter.post('/clinic/register', (req: Request, res: Response): void => {
 
 // 7. Admin MFA Login
 authRouter.post('/admin/mfa', (req: Request, res: Response): void => {
-  const { mfaCode } = req.body;
-  if (!mfaCode) {
-    res.status(400).json({ success: false, error: '6-digit TOTP MFA code is required.' });
+  const { username, mfaCode } = req.body;
+  if (!username || !mfaCode) {
+    res.status(400).json({ success: false, error: 'Username and 6-digit code are required.' });
     return;
   }
 
-  const result = authService.loginAdmin(mfaCode);
+  const result = authService.loginAdmin(username, String(mfaCode));
   if (!result.success) {
-    res.status(401).json({ success: false, error: result.error || 'Invalid MFA code' });
+    res.status(401).json({ success: false, error: 'Sign-in failed' });
     return;
   }
 

@@ -25,7 +25,7 @@ describe('OfflineDatabaseEngine & Business Logic Suites', () => {
         state: 'Karnataka',
         latitude: 12.9121,
         longitude: 77.6446,
-        phone: '08022334455',
+        phone: '0000000199',
         facilities: ['OPD', 'Pharmacy'],
         openingHours: '09:00 AM - 08:00 PM',
         operatingDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
@@ -80,14 +80,13 @@ describe('OfflineDatabaseEngine & Business Logic Suites', () => {
       const bookingRes = await dbService.confirmBooking({
         slotId: testSlot.id,
         holdToken: hold.holdToken,
-        patientName: 'Kavita Verma',
-        patientPhone: '9845099881',
-        patientEmail: 'kavita.verma@example.com',
-        notes: 'Follow-up for blood pressure checkup',
+        patientName: 'Test Person',
+        patientPhone: '0000000099',
+        patientEmail: 'test@example.com',
       });
 
       expect(bookingRes.success).toBe(true);
-      expect(bookingRes.booking?.patientName).toBe('Kavita Verma');
+      expect(bookingRes.booking?.patientName).toBe('Test Person');
       expect(bookingRes.booking?.queueToken).toBeGreaterThanOrEqual(1);
       expect(bookingRes.booking?.serialNumber).toMatch(/^#SL-\d+/);
       expect(bookingRes.booking?.status).toBe('waiting');
@@ -122,7 +121,7 @@ describe('OfflineDatabaseEngine & Business Logic Suites', () => {
         bookingId: 'bk-test-review-01',
         doctorId: testDoc.id,
         clinicId: testDoc.associatedClinicIds[0],
-        patientName: 'Aarav Patel',
+        patientName: 'Test Person',
         rating: 5,
         text: 'Wonderful experience, very attentive doctor!',
       });
@@ -136,19 +135,27 @@ describe('OfflineDatabaseEngine & Business Logic Suites', () => {
   });
 
   describe('DPDP Act 2025 Data Rights & Portability', () => {
-    it('should export all user data in standard JSON format without storing EMR', async () => {
-      const exportPayload = await dbService.exportAllUserData('9876543210');
+    it('should export all user data in standard JSON format', async () => {
+      const exportPayload = await dbService.exportAllUserData('0000000001');
       expect(exportPayload.regime).toContain('Digital Personal Data Protection');
       expect(exportPayload.dataRecords).toBeDefined();
       expect(Array.isArray(exportPayload.dataRecords.appointments)).toBe(true);
       expect(Array.isArray(exportPayload.dataRecords.consentHistory)).toBe(true);
     });
 
+    it('shows a patient only their own bookings', async () => {
+      const own = await dbService.getBookingsByPatient('0000000001');
+      expect(own.length).toBeGreaterThan(0);
+      expect(own.every((b) => b.patientPhone.endsWith('0000000001'))).toBe(true);
+      expect(await dbService.getBookingsByPatient('1')).toEqual([]);
+      expect(await dbService.getBookingsByPatient('')).toEqual([]);
+    });
+
     it('should support Right to Erasure by pseudonymizing user booking records', async () => {
-      const eraseRes = await dbService.eraseUserData('9876543210');
+      const eraseRes = await dbService.eraseUserData('0000000001');
       expect(eraseRes.success).toBe(true);
 
-      const patientBookings = await dbService.getBookingsByPatient('9876543210');
+      const patientBookings = await dbService.getBookingsByPatient('0000000001');
       expect(patientBookings.length).toBe(0);
     });
 

@@ -8,6 +8,6 @@ beforeEach(async () => {
     window.localStorage.clear();
   }
   await dbService.resetToSeedData();
-  authService.resetToDemoProfiles();
+  authService.reset();
 });
 

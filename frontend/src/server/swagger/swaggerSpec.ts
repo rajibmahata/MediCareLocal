@@ -1,23 +1,19 @@
+import { APP_NAME } from '../../config';
+
 export const swaggerSpec = {
   openapi: '3.0.3',
   info: {
-    title: 'MediCareLocal OPD & Healthcare API',
+    title: `${APP_NAME} demo API`,
     version: '1.0.0',
     description: `
-**MediCareLocal** is an end-to-end Local Clinic OPD Booking & Queue Management Platform engineered in full compliance with the **India Digital Personal Data Protection (DPDP) Act, 2023 / 2025 Rules**.
+**${APP_NAME}** is an end-to-end Local Clinic OPD Booking & Queue Management Platform engineered in full compliance with the **India Digital Personal Data Protection (DPDP) Act, 2023 / 2025 Rules**.
 
 ### Key Capabilities:
 - **Zero-Friction Authentication**: OTP mobile sign-in, Medical Council registration checks, 6-digit postal PIN validation, and Admin MFA.
 - **OPD Concurrency Engine**: Atomic slot holds with lock mutexes preventing overbooking and race conditions.
-- **AI Clinical Triage Assistant**: Symptom assessment, multilingual emergency red-flag identification, and doctor specialty routing.
 - **DPDP Act Compliance**: Right to Data Portability (JSON export), Right to Erasure (anonymization/pseudonymization), and immutable compliance audit trails.
 - **Transparent Review System**: Mathematical average preservation with transparent 10-hide quota limit for doctors.
     `,
-    contact: {
-      name: 'MediCareLocal Engineering & Compliance Team',
-      email: 'compliance@medicarelocal.in',
-      url: 'https://medicarelocal.in',
-    },
     license: {
       name: 'Proprietary - Indian Healthcare DPDP Standards',
       url: 'https://www.meity.gov.in/dpdp',
@@ -36,7 +32,6 @@ export const swaggerSpec = {
     { name: 'Doctors', description: 'Doctor directory, specialty filtering, and detailed profile lookup' },
     { name: 'Slots', description: 'Real-time OPD slots, atomic slot holds, and mutex releases' },
     { name: 'Bookings', description: 'OPD booking creation, queue token generation, and status progression' },
-    { name: 'Triage', description: 'AI clinical triage and emergency red-flag symptom evaluator' },
     { name: 'Privacy', description: 'India DPDP Act 2025 data portability, user erasure, and audit logs' },
     { name: 'Reviews', description: 'Doctor reviews, patient ratings, and transparent moderation' },
     { name: 'Validation', description: 'Swagger and OpenAPI schema validation utilities' },
@@ -245,7 +240,7 @@ export const swaggerSpec = {
                 type: 'object',
                 required: ['phone'],
                 properties: {
-                  phone: { type: 'string', example: '9876543212' },
+                  phone: { type: 'string', example: '6000000003' },
                 },
               },
             },
@@ -705,45 +700,6 @@ export const swaggerSpec = {
         },
       },
     },
-    '/api/triage/assess': {
-      post: {
-        tags: ['Triage'],
-        summary: 'Clinical AI symptom triage & red-flag detection',
-        description: 'Evaluates patient symptoms, flags urgent cardiac/stroke/respiratory emergencies, recommends medical specialty, and returns regional language guidance.',
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: { $ref: '#/components/schemas/TriageAssessmentRequest' },
-            },
-          },
-        },
-        responses: {
-          '200': {
-            description: 'Clinical triage assessment generated',
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  properties: {
-                    success: { type: 'boolean', example: true },
-                    data: { $ref: '#/components/schemas/TriageAssessment' },
-                  },
-                },
-              },
-            },
-          },
-          '400': {
-            description: 'Symptoms text too short or invalid',
-            content: {
-              'application/json': {
-                schema: { $ref: '#/components/schemas/ErrorResponse' },
-              },
-            },
-          },
-        },
-      },
-    },
     '/api/privacy/export/{phone}': {
       get: {
         tags: ['Privacy'],
@@ -768,7 +724,7 @@ export const swaggerSpec = {
       post: {
         tags: ['Privacy'],
         summary: 'DPDP Section 12 Right to Erasure / Anonymization',
-        description: 'Permanently anonymizes patient PII and pseudonymizes historical medical records while preserving epidemiological counters.',
+        description: 'Permanently removes the name, phone number and email from the bookings of a person.',
         requestBody: {
           required: true,
           content: {
@@ -932,7 +888,7 @@ export const swaggerSpec = {
                   method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], example: 'POST' },
                   payload: {
                     type: 'object',
-                    example: { phone: '9876543210' },
+                    example: { phone: '6000000001' },
                   },
                 },
               },
@@ -974,7 +930,7 @@ export const swaggerSpec = {
         type: 'object',
         required: ['phone'],
         properties: {
-          phone: { type: 'string', example: '9876543210', description: '10-digit Indian mobile number' },
+          phone: { type: 'string', example: '6000000001', description: '10-digit Indian mobile number' },
         },
       },
       OtpResponse: {
@@ -983,26 +939,25 @@ export const swaggerSpec = {
           success: { type: 'boolean', example: true },
           message: { type: 'string', example: 'OTP sent successfully' },
           expiresInSeconds: { type: 'integer', example: 300 },
-          demoOtp: { type: 'string', example: '123456', description: 'Available in local sandbox mode' },
         },
       },
       OtpVerify: {
         type: 'object',
         required: ['phone', 'otp'],
         properties: {
-          phone: { type: 'string', example: '9876543210' },
+          phone: { type: 'string', example: '6000000001' },
           otp: { type: 'string', example: '123456' },
-          name: { type: 'string', example: 'Priya Sharma' },
+          name: { type: 'string', example: 'Demo Patient' },
         },
       },
       DoctorRegister: {
         type: 'object',
         required: ['name', 'phone', 'specialty', 'registrationNumber', 'stateMedicalCouncil', 'experienceYears', 'consultationFee', 'clinicId', 'qualifications', 'languages'],
         properties: {
-          name: { type: 'string', example: 'Dr. Anita Roy' },
-          phone: { type: 'string', example: '9876543211' },
+          name: { type: 'string', example: 'Dr. Asha Demo' },
+          phone: { type: 'string', example: '6000000002' },
           specialty: { type: 'string', example: 'Cardiology' },
-          registrationNumber: { type: 'string', example: 'WBMC-88741' },
+          registrationNumber: { type: 'string', example: 'WBMC-DEMO1' },
           stateMedicalCouncil: { type: 'string', example: 'West Bengal Medical Council' },
           experienceYears: { type: 'integer', example: 14 },
           consultationFee: { type: 'number', example: 600 },
@@ -1016,22 +971,22 @@ export const swaggerSpec = {
         type: 'object',
         required: ['phone', 'registrationNumber'],
         properties: {
-          phone: { type: 'string', example: '9876543211' },
-          registrationNumber: { type: 'string', example: 'WBMC-88741' },
+          phone: { type: 'string', example: '6000000002' },
+          registrationNumber: { type: 'string', example: 'WBMC-DEMO1' },
         },
       },
       ClinicRegister: {
         type: 'object',
         required: ['name', 'phone', 'area', 'address', 'pinCode', 'city', 'state'],
         properties: {
-          name: { type: 'string', example: 'Apex Polyclinic & Diagnostic Centre' },
-          phone: { type: 'string', example: '9876543212' },
+          name: { type: 'string', example: 'Demo Family Clinic' },
+          phone: { type: 'string', example: '6000000003' },
           area: { type: 'string', example: 'Salt Lake Sector 1' },
-          address: { type: 'string', example: 'Block BD-45, Near City Centre 1' },
+          address: { type: 'string', example: '1 Demo Street' },
           pinCode: { type: 'string', example: '700064' },
           city: { type: 'string', example: 'Kolkata' },
           state: { type: 'string', example: 'West Bengal' },
-          facilities: { type: 'array', items: { type: 'string' }, example: ['Pharmacy', 'ECG', 'Blood Collection'] },
+          facilities: { type: 'array', items: { type: 'string' }, example: ['Pharmacy', 'Waiting Lounge'] },
           operatingHours: { type: 'string', example: '08:00 AM - 09:00 PM' },
         },
       },
@@ -1039,9 +994,9 @@ export const swaggerSpec = {
         type: 'object',
         required: ['username', 'password', 'mfaCode'],
         properties: {
-          username: { type: 'string', example: 'admin@medicarelocal.in' },
-          password: { type: 'string', example: 'Admin@2025#Sec' },
-          mfaCode: { type: 'string', example: '849201' },
+          username: { type: 'string', example: 'admin@example.com' },
+          password: { type: 'string' },
+          mfaCode: { type: 'string', example: '123456' },
         },
       },
       HoldSlot: {
@@ -1049,7 +1004,7 @@ export const swaggerSpec = {
         required: ['slotId', 'patientId'],
         properties: {
           slotId: { type: 'string', example: 's101' },
-          patientId: { type: 'string', example: 'pat-9876543210' },
+          patientId: { type: 'string', example: 'pat-6000000001' },
         },
       },
       ReleaseSlot: {
@@ -1066,11 +1021,8 @@ export const swaggerSpec = {
         properties: {
           slotId: { type: 'string', example: 's101' },
           holdToken: { type: 'string', example: 'hold_99a8b7c6d5' },
-          patientName: { type: 'string', example: 'Rajesh Mukherjee' },
-          patientPhone: { type: 'string', example: '9876543210' },
-          patientAge: { type: 'integer', example: 34 },
-          patientGender: { type: 'string', enum: ['male', 'female', 'other'], example: 'male' },
-          symptoms: { type: 'string', example: 'Persistent dry cough and mild fever for 3 days.' },
+          patientName: { type: 'string', example: 'Demo Patient' },
+          patientPhone: { type: 'string', example: '6000000001' },
           dpdpConsentAccepted: { type: 'boolean', example: true },
         },
       },
@@ -1079,36 +1031,13 @@ export const swaggerSpec = {
         required: ['status'],
         properties: {
           status: { type: 'string', enum: ['waiting', 'in_progress', 'done', 'cancelled', 'no_show'], example: 'in_progress' },
-          notes: { type: 'string', example: 'Patient checked in at reception desk.' },
-        },
-      },
-      TriageAssessmentRequest: {
-        type: 'object',
-        required: ['symptoms'],
-        properties: {
-          symptoms: { type: 'string', example: 'Sudden chest heaviness radiating to left arm with cold sweats' },
-          age: { type: 'integer', example: 52 },
-          gender: { type: 'string', enum: ['male', 'female', 'other'], example: 'male' },
-          language: { type: 'string', example: 'en' },
-        },
-      },
-      TriageAssessment: {
-        type: 'object',
-        properties: {
-          urgencyLevel: { type: 'string', enum: ['emergency', 'high', 'medium', 'routine'] },
-          isEmergency: { type: 'boolean' },
-          recommendedSpecialty: { type: 'string' },
-          specialtyReason: { type: 'string' },
-          redFlags: { type: 'array', items: { type: 'string' } },
-          firstAidGuidance: { type: 'array', items: { type: 'string' } },
-          disclaimer: { type: 'string' },
         },
       },
       PrivacyErasure: {
         type: 'object',
         required: ['phone', 'confirmAcknowledgement'],
         properties: {
-          phone: { type: 'string', example: '9876543210' },
+          phone: { type: 'string', example: '6000000001' },
           reason: { type: 'string', example: 'User requested account closure.' },
           confirmAcknowledgement: { type: 'boolean', example: true },
         },
@@ -1118,10 +1047,10 @@ export const swaggerSpec = {
         required: ['doctorId', 'patientName', 'patientPhone', 'rating', 'text'],
         properties: {
           doctorId: { type: 'string', example: 'doc-1' },
-          patientName: { type: 'string', example: 'Sourav Ganguly' },
-          patientPhone: { type: 'string', example: '9876543210' },
+          patientName: { type: 'string', example: 'Demo Patient' },
+          patientPhone: { type: 'string', example: '6000000001' },
           rating: { type: 'number', minimum: 1, maximum: 5, example: 5 },
-          text: { type: 'string', example: 'Dr. Sen was extremely patient and diagnosed accurately.' },
+          text: { type: 'string', example: 'Demo review: the visit started on time.' },
           bookingId: { type: 'string', example: 'bk-101' },
         },
       },
@@ -1137,10 +1066,10 @@ export const swaggerSpec = {
         type: 'object',
         properties: {
           id: { type: 'string', example: 'c1' },
-          name: { type: 'string', example: 'Lifecare Polyclinic' },
-          phone: { type: 'string', example: '9876543212' },
+          name: { type: 'string', example: 'Demo Family Clinic' },
+          phone: { type: 'string', example: '6000000003' },
           area: { type: 'string', example: 'Ballygunge' },
-          address: { type: 'string', example: '12 Dover Lane' },
+          address: { type: 'string', example: '1 Demo Street' },
           pinCode: { type: 'string', example: '700019' },
           city: { type: 'string', example: 'Kolkata' },
           state: { type: 'string', example: 'West Bengal' },
@@ -1153,10 +1082,10 @@ export const swaggerSpec = {
         type: 'object',
         properties: {
           id: { type: 'string', example: 'doc-1' },
-          name: { type: 'string', example: 'Dr. Rajesh Sengupta' },
-          phone: { type: 'string', example: '9876543211' },
+          name: { type: 'string', example: 'Dr. Asha Demo' },
+          phone: { type: 'string', example: '6000000002' },
           specialty: { type: 'string', example: 'Cardiologist' },
-          registrationNumber: { type: 'string', example: 'WBMC-45982' },
+          registrationNumber: { type: 'string', example: 'WBMC-DEMO1' },
           stateMedicalCouncil: { type: 'string', example: 'West Bengal Medical Council' },
           experienceYears: { type: 'integer', example: 16 },
           consultationFee: { type: 'number', example: 700 },
@@ -1185,8 +1114,8 @@ export const swaggerSpec = {
           slotId: { type: 'string', example: 's101' },
           doctorId: { type: 'string', example: 'doc-1' },
           clinicId: { type: 'string', example: 'c1' },
-          patientName: { type: 'string', example: 'Aarav Patel' },
-          patientPhone: { type: 'string', example: '+91 98765 43210' },
+          patientName: { type: 'string', example: 'Demo Patient' },
+          patientPhone: { type: 'string', example: '6000000001' },
           tokenNumber: { type: 'integer', example: 4 },
           status: { type: 'string', enum: ['waiting', 'in_progress', 'done', 'cancelled', 'no_show'] },
           createdAt: { type: 'integer' },
@@ -1197,7 +1126,7 @@ export const swaggerSpec = {
         properties: {
           id: { type: 'string', example: 'rev-1' },
           doctorId: { type: 'string', example: 'doc-1' },
-          patientName: { type: 'string', example: 'Kunal Sen' },
+          patientName: { type: 'string', example: 'Demo Patient' },
           rating: { type: 'number', example: 5 },
           text: { type: 'string', example: 'Outstanding doctor, very patient.' },
           isHidden: { type: 'boolean', example: false },

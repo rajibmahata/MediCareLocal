@@ -28,9 +28,9 @@ describe('Backend API: Doctor Reviews & 10-Hide Quota Moderation', () => {
         bookingId: 'bk-new-review-99',
         doctorId: 'doc-001',
         clinicId: 'cln-001',
-        patientName: 'Subhashish Bose',
+        patientName: 'Test Person',
         rating: 5,
-        text: 'Extremely polite doctor, gave ample time to explain my cardiology report.',
+        text: 'Extremely polite doctor, gave enough time.',
       });
 
     expect(res.status).toBe(201);

@@ -11,13 +11,13 @@ describe('Backend API: DPDP Act 2025 Privacy, Portability & Erasure', () => {
     await dbService.resetToSeedData();
   });
 
-  it('GET /api/privacy/export - should export user data in standard portable JSON without EMR exposure', async () => {
-    const res = await request(app).get('/api/privacy/export?phone=9876543210');
+  it('GET /api/privacy/export - should export user data in standard portable JSON and nothing else', async () => {
+    const res = await request(app).get('/api/privacy/export?phone=0000000001');
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.regime).toContain('Digital Personal Data Protection');
-    expect(res.body.data.userPhone).toBe('9876543210');
+    expect(res.body.data.userPhone).toBe('0000000001');
     expect(Array.isArray(res.body.data.dataRecords.appointments)).toBe(true);
     expect(Array.isArray(res.body.data.dataRecords.consentHistory)).toBe(true);
   });
@@ -32,13 +32,13 @@ describe('Backend API: DPDP Act 2025 Privacy, Portability & Erasure', () => {
   it('POST /api/privacy/erase - should execute Right to Erasure and pseudonymize PII records', async () => {
     const res = await request(app)
       .post('/api/privacy/erase')
-      .send({ phone: '9876543210' });
+      .send({ phone: '0000000001' });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
     // Verify user appointments are no longer queryable under their phone
-    const verifyRes = await request(app).get('/api/bookings?phone=9876543210');
+    const verifyRes = await request(app).get('/api/bookings?phone=0000000001');
     expect(verifyRes.body.count).toBe(0);
   });
 

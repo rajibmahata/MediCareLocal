@@ -18,6 +18,7 @@ import { Clinic, Doctor, LanguageCode } from '../../types';
 import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
+import { Avatar } from '../shared/Avatar';
 
 interface ClinicDetailViewProps {
   clinic: Clinic;
@@ -80,8 +81,8 @@ export const ClinicDetailView: React.FC<ClinicDetailViewProps> = ({
       <div className="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-xs">
         <div className="h-36 w-full relative bg-slate-100 overflow-hidden">
           <img
-            src={clinic.coverImage || 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=800&q=80'}
-            alt={clinic.name}
+            src={clinic.coverImage || '/images/clinic.svg'}
+            alt=""
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover"
           />
@@ -153,12 +154,7 @@ export const ClinicDetailView: React.FC<ClinicDetailViewProps> = ({
             className="bg-white border border-slate-200/90 rounded-3xl p-4 flex items-center justify-between hover:border-teal-300 hover:shadow-xs transition-all"
           >
             <div className="flex items-center space-x-3.5">
-              <img
-                src={doctor.avatarUrl || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=150&q=80'}
-                alt={doctor.name}
-                referrerPolicy="no-referrer"
-                className="w-14 h-14 rounded-2xl object-cover border border-slate-200 shrink-0"
-              />
+              <Avatar name={doctor.name} className="w-14 h-14 rounded-2xl text-base" />
               <div>
                 <div className="flex items-center space-x-1.5">
                   <h4 className="text-xs font-extrabold text-slate-900">{doctor.name}</h4>

@@ -9,7 +9,7 @@ const features = existsSync(featuresDir)
   : [];
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'playwright-report', 'test-results', 'src/shared/api/schema.d.ts'] },
+  { ignores: ['build', 'dist', 'dist-demo', 'coverage', 'playwright-report', 'test-results', 'src/shared/api/schema.d.ts'] },
   ...tseslint.configs.recommended,
   {
     files: ['src/**/*.{ts,tsx}'],

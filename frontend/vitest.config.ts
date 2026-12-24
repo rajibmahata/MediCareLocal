@@ -7,8 +7,24 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     globals: true,
-    include: ['src/**/*.test.{ts,tsx}'],
-    setupFiles: ['./src/__tests__/setup.ts'],
+    projects: [
+      {
+        extends: true,
+        define: { __DEMO__: 'true' },
+        test: {
+          name: 'demo',
+          include: ['src/**/*.test.{ts,tsx}'],
+          exclude: ['src/**/*.standard.test.{ts,tsx}'],
+          setupFiles: ['./src/__tests__/setup.ts'],
+        },
+      },
+      {
+        // The build that people get: no demo people, no demo code, no demo tools.
+        extends: true,
+        define: { __DEMO__: 'false' },
+        test: { name: 'standard', include: ['src/**/*.standard.test.{ts,tsx}'] },
+      },
+    ],
   },
   resolve: {
     alias: {

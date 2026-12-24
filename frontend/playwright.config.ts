@@ -1,23 +1,29 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// server.ts always listens on this port.
-const baseURL = 'http://localhost:3000';
+// The demo build has invented clinics and people, so most tests use it.
+// The standard build is what a person gets.
+const demoURL = 'http://localhost:3001';
+const standardURL = 'http://localhost:3000';
+const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } };
+const phone = { ...devices['Pixel 7'], viewport: { width: 360, height: 740 } };
 
-// Runs against the production build, so the test sees what a person would get.
+const server = (name: 'build' | 'build:demo', start: 'start' | 'start:demo', url: string) => ({
+  command: `bun run ${name} && bun run ${start}`,
+  url: `${url}/api/health`,
+  env: { NODE_ENV: 'production', PORT: new URL(url).port },
+  reuseExistingServer: !process.env.CI,
+  timeout: 120_000,
+});
+
 export default defineConfig({
   testDir: './e2e',
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL, trace: 'retain-on-failure' },
+  use: { trace: 'retain-on-failure' },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
-    { name: 'phone', use: { ...devices['Pixel 7'], viewport: { width: 360, height: 740 } } },
+    { name: 'desktop', testMatch: 'app.spec.ts', use: { ...desktop, baseURL: demoURL } },
+    { name: 'phone', testMatch: 'app.spec.ts', use: { ...phone, baseURL: demoURL } },
+    { name: 'standard', testMatch: 'standard.spec.ts', use: { ...phone, baseURL: standardURL } },
   ],
-  webServer: {
-    command: 'bun run build && bun run start',
-    url: `${baseURL}/api/health`,
-    env: { NODE_ENV: 'production' },
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: [server('build:demo', 'start:demo', demoURL), server('build', 'start', standardURL)],
 });

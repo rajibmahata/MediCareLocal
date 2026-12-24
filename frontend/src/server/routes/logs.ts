@@ -48,7 +48,7 @@ logsRouter.post('/ingest', (req: Request, res: Response): void => {
   const sanitizedLevel: AppLogLevel = validLevels.includes(level) ? level : 'INFO';
   
   const validCategories: AppLogCategory[] = [
-    'HTTP', 'AUTH', 'BOOKING', 'CLINICAL', 'TRIAGE', 'DPDP_PRIVACY', 'SYSTEM', 'SECURITY', 'SYNC', 'CLIENT'
+    'HTTP', 'AUTH', 'BOOKING', 'CLINICAL', 'DPDP_PRIVACY', 'SYSTEM', 'SECURITY', 'SYNC', 'CLIENT'
   ];
   const sanitizedCategory: AppLogCategory = validCategories.includes(category) ? category : 'CLIENT';
 
@@ -85,7 +85,7 @@ logsRouter.post('/simulate', (req: Request, res: Response): void => {
   } else if (type === 'audit') {
     simulated = loggerService.audit(
       'DPDP_PRIVACY',
-      'DPDP Data Portability SAR export dispatched for Patient P-99120',
+      'DPDP Data Portability SAR export sent for a demo patient',
       'admin_root_01',
       'admin',
       { dataRequestId: 'dr_9921', encryption: 'AES-256-GCM' }
@@ -93,13 +93,13 @@ logsRouter.post('/simulate', (req: Request, res: Response): void => {
   } else if (type === 'auth') {
     simulated = loggerService.warn(
       'AUTH',
-      'Failed OTP verification attempt for mobile +91-9876543210 (Attempt 2 of 3)',
-      { phoneMasked: '98****3210', attemptsRemaining: 1 }
+      'Failed OTP verification attempt for a demo phone number (attempt 2 of 3)',
+      { attemptsRemaining: 1 }
     );
   } else {
     simulated = loggerService.info(
       'BOOKING',
-      'Queue slot #14 confirmed for Dr. Anita Roy (Clinic: Dr. Sen PolyClinic)',
+      'Queue slot #14 confirmed for Dr. Asha Demo (Demo Family Clinic)',
       { slotId: 's102', tokenNumber: 14 }
     );
   }
@@ -114,7 +114,7 @@ logsRouter.post('/simulate', (req: Request, res: Response): void => {
 logsRouter.get('/export', (_req: Request, res: Response): void => {
   const logs = loggerService.getLogs({ limit: 1000 });
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Content-Disposition', 'attachment; filename="medicare_application_logs.json"');
+  res.setHeader('Content-Disposition', 'attachment; filename="application_logs.json"');
   res.status(200).json({
     exportedAt: new Date().toISOString(),
     totalEntries: logs.length,

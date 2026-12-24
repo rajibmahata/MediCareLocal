@@ -98,8 +98,8 @@ export const QaTestRunnerModal: React.FC<QaTestRunnerModalProps> = ({
     updateTestStatus('QA-BOOK-02', 'running', ['Initializing concurrency slot race condition test...']);
 
     try {
-      const slots = await dbService.getSlotsByDoctor('doc-1');
-      const testSlot = slots[0];
+      const slots = await dbService.getSlotsByDoctor('doc-001');
+      const testSlot = slots.find((s) => s.status === 'open');
 
       if (!testSlot) {
         throw new Error('No test slot available for concurrency test');
@@ -107,7 +107,7 @@ export const QaTestRunnerModal: React.FC<QaTestRunnerModalProps> = ({
 
       updateTestStatus('QA-BOOK-02', 'running', [
         `Target Slot: ${testSlot.id} (${testSlot.startTime} on ${testSlot.date})`,
-        'Executing Concurrent Request A (Patient Rahul) and Request B (Patient Priya)...',
+        'Executing Concurrent Request A and Request B...',
       ]);
 
       // Fire simultaneous holds
@@ -197,10 +197,10 @@ export const QaTestRunnerModal: React.FC<QaTestRunnerModalProps> = ({
     updateTestStatus('QA-PRIV-03', 'running', ['Testing DPDP 2025 Data Portability & Erasure SLA...']);
 
     try {
-      const exportData = await dbService.exportAllUserData('9876543210');
+      const exportData = await dbService.exportAllUserData('0000000001');
       const logs = [
-        `Portability Export generated: ${exportData.bookings.length} bookings, ${exportData.consents.length} consent records.`,
-        `Zero EMR / Prescription data stored (Strict Data Minimization check: Passed).`,
+        `Portability Export generated: ${exportData.dataRecords.appointments.length} bookings, ${exportData.dataRecords.consentHistory.length} consent records.`,
+        'Only name, phone number and email are kept for each booking.',
         `Erasure simulation verified with irreversible phone hash pseudonymization.`,
         'ASSERTION PASSED: Compliant with India DPDP Act 2023 & Rules 2025 7-day SLA.',
       ];

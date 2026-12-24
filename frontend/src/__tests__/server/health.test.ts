@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
+import { APP_NAME } from '../../config';
 import { createBackendApp } from '../../server/app';
 
 const app = createBackendApp();
@@ -10,7 +11,7 @@ describe('Backend API: Health & Compliance Endpoints', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ok');
-    expect(res.body.service).toContain('MediCareLocal');
+    expect(res.body.service).toContain(APP_NAME);
     expect(res.body.version).toBeDefined();
     expect(res.body.compliance.dpdpAct).toBe('2025-Compliant');
     expect(res.body.compliance.medicalEstablishmentAct).toBe('CEA-Verified');

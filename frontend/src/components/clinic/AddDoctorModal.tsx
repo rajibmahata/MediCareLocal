@@ -36,22 +36,23 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
   onSuccess,
 }) => {
   const [name, setName] = useState<string>('');
-  const [specialization, setSpecialization] = useState<string>('General Physician');
-  const [categoryId, setCategoryId] = useState<string>('cat-gp');
+  const [phone, setPhone] = useState<string>('');
+  const [specialization, setSpecialization] = useState<string>('');
+  const [categoryId, setCategoryId] = useState<string>('');
   const [regNumber, setRegNumber] = useState<string>('');
-  const [councilName, setCouncilName] = useState<string>('Maharashtra Medical Council (MMC)');
-  const [experienceYears, setExperienceYears] = useState<number>(8);
-  const [qualification, setQualification] = useState<string>('MBBS, MD');
-  const [consultationFee, setConsultationFee] = useState<number>(500);
-  const [languages, setLanguages] = useState<string>('English, Hindi, Marathi');
-  const [bio, setBio] = useState<string>('Experienced physician dedicated to compassionate patient care.');
+  const [councilName, setCouncilName] = useState<string>('');
+  const [experienceYears, setExperienceYears] = useState<string>('');
+  const [qualification, setQualification] = useState<string>('');
+  const [consultationFee, setConsultationFee] = useState<string>('');
+  const [languages, setLanguages] = useState<string>('');
+  const [bio, setBio] = useState<string>('');
   
   // Optional links & credentials
   const [website, setWebsite] = useState<string>('');
   const [linkedin, setLinkedin] = useState<string>('');
   const [youtube, setYoutube] = useState<string>('');
-  const [educationText, setEducationText] = useState<string>('MBBS - Grant Medical College\nMD General Medicine');
-  const [awardsText, setAwardsText] = useState<string>('Excellence in Clinical Care Award');
+  const [educationText, setEducationText] = useState<string>('');
+  const [awardsText, setAwardsText] = useState<string>('');
 
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -70,8 +71,15 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
       errors.regNumber = 'Medical registration number is required (min 4 characters)';
     }
 
-    if (consultationFee < 0) {
-      errors.fee = 'Consultation fee cannot be negative';
+    const phoneVal = validation.phone(phone);
+    if (!phoneVal.isValid) errors.phone = phoneVal.error || 'Enter a valid 10-digit mobile number';
+    if (!categoryId) errors.category = 'Choose a specialty';
+    if (!experienceYears || !validation.isValidExperience(experienceYears).isValid) {
+      errors.experience = 'Enter the years of experience';
+    }
+
+    if (!consultationFee || Number(consultationFee) < 0) {
+      errors.fee = 'Enter the consultation fee';
     }
 
     if (website && !validation.url(website).isValid) {
@@ -103,19 +111,17 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
       categoryName: specialization,
       qualification: qualification.trim(),
       specialization: `${specialization} • ${qualification.trim()}`,
-      experienceYears: Number(experienceYears) || 5,
-      registrationNumber: `${regNumber.trim()} (${councilName})`,
-      contactNumber: '+91 98200 11223',
+      experienceYears: Number(experienceYears),
+      registrationNumber: councilName.trim() ? `${regNumber.trim()} (${councilName.trim()})` : regNumber.trim(),
+      contactNumber: phone.trim(),
       verificationStatus: 'verified',
-      hprId: `HPR-IN-2024-${Math.floor(10000 + Math.random() * 90000)}`,
-      consultationFee: Number(consultationFee) || 500,
-      rating: 4.9,
-      reviewCount: 1,
+      consultationFee: Number(consultationFee),
+      rating: 0,
+      reviewCount: 0,
       hiddenReviewCount: 0,
       associatedClinicIds: [clinicId],
       bio: bio.trim(),
-      languages: langArray.length > 0 ? langArray : ['English', 'Hindi'],
-      avatarUrl: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=300&q=80',
+      languages: langArray,
       socialLinks: {
         website: website.trim() || undefined,
         linkedin: linkedin.trim() || undefined,
@@ -123,7 +129,6 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
       },
       education: eduArray,
       awards: awardArray,
-      opdScheduleInfo: 'Morning: 09:00 AM - 01:00 PM | Evening: 05:00 PM - 08:30 PM',
     });
 
     setIsSubmitting(false);
@@ -181,7 +186,6 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
                     setName(e.target.value);
                     if (formErrors.name) setFormErrors({ ...formErrors, name: '' });
                   }}
-                  placeholder="e.g. Dr. Rajesh Kumar"
                   className={`w-full bg-slate-50 border ${formErrors.name ? 'border-rose-400' : 'border-slate-200'} focus:border-[#003d9b] rounded-xl px-3.5 py-2.5 text-slate-800 placeholder:text-slate-400 focus:outline-none`}
                 />
                 {formErrors.name && <p className="text-[10px] text-rose-600 mt-1">{formErrors.name}</p>}
@@ -202,10 +206,11 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
                       'cat-dent': 'Dentist',
                       'cat-derm': 'Dermatologist',
                     };
-                    setSpecialization(names[e.target.value] || 'Specialist');
+                    setSpecialization(names[e.target.value] ?? '');
                   }}
                   className="w-full bg-slate-50 border border-slate-200 focus:border-[#003d9b] rounded-xl px-3.5 py-2.5 text-slate-800 focus:outline-none"
                 >
+                  <option value="">Choose a specialty</option>
                   <option value="cat-gp">General Physician</option>
                   <option value="cat-ped">Pediatrician</option>
                   <option value="cat-cardio">Cardiologist</option>
@@ -214,6 +219,7 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
                   <option value="cat-dent">Dentist</option>
                   <option value="cat-derm">Dermatologist</option>
                 </select>
+                {formErrors.category && <p className="text-sm text-rose-700 mt-1">{formErrors.category}</p>}
               </div>
             </div>
 
@@ -225,7 +231,6 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
                   required
                   value={regNumber}
                   onChange={(e) => setRegNumber(e.target.value)}
-                  placeholder="e.g. MMC-54219"
                   className="w-full bg-slate-50 border border-slate-200 focus:border-[#003d9b] rounded-xl px-3.5 py-2.5 text-slate-800 placeholder:text-slate-400 focus:outline-none"
                 />
               </div>
@@ -237,7 +242,6 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
                   required
                   value={qualification}
                   onChange={(e) => setQualification(e.target.value)}
-                  placeholder="e.g. MBBS, MD, DM"
                   className="w-full bg-slate-50 border border-slate-200 focus:border-[#003d9b] rounded-xl px-3.5 py-2.5 text-slate-800 focus:outline-none"
                 />
               </div>
@@ -249,8 +253,54 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
                   min="0"
                   required
                   value={consultationFee}
-                  onChange={(e) => setConsultationFee(Number(e.target.value))}
+                  onChange={(e) => setConsultationFee(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 focus:border-[#003d9b] rounded-xl px-3.5 py-2.5 text-slate-800 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="add-doctor-phone" className="block text-slate-700 font-bold mb-1">Doctor mobile number *</label>
+                <input
+                  id="add-doctor-phone"
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full min-h-12 bg-slate-50 border border-slate-200 focus:border-[#003d9b] rounded-xl px-3.5 py-2.5 text-slate-800 focus:outline-none"
+                />
+                {formErrors.phone && <p className="text-sm text-rose-700 mt-1">{formErrors.phone}</p>}
+              </div>
+              <div>
+                <label htmlFor="add-doctor-council" className="block text-slate-700 font-bold mb-1">Medical council</label>
+                <input
+                  id="add-doctor-council"
+                  type="text"
+                  value={councilName}
+                  onChange={(e) => setCouncilName(e.target.value)}
+                  className="w-full min-h-12 bg-slate-50 border border-slate-200 focus:border-[#003d9b] rounded-xl px-3.5 py-2.5 text-slate-800 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label htmlFor="add-doctor-experience" className="block text-slate-700 font-bold mb-1">Years of experience *</label>
+                <input
+                  id="add-doctor-experience"
+                  type="number"
+                  min="0"
+                  value={experienceYears}
+                  onChange={(e) => setExperienceYears(e.target.value)}
+                  className="w-full min-h-12 bg-slate-50 border border-slate-200 focus:border-[#003d9b] rounded-xl px-3.5 py-2.5 text-slate-800 focus:outline-none"
+                />
+                {formErrors.experience && <p className="text-sm text-rose-700 mt-1">{formErrors.experience}</p>}
+              </div>
+              <div>
+                <label htmlFor="add-doctor-languages" className="block text-slate-700 font-bold mb-1">Languages, separated by commas</label>
+                <input
+                  id="add-doctor-languages"
+                  type="text"
+                  value={languages}
+                  onChange={(e) => setLanguages(e.target.value)}
+                  className="w-full min-h-12 bg-slate-50 border border-slate-200 focus:border-[#003d9b] rounded-xl px-3.5 py-2.5 text-slate-800 focus:outline-none"
                 />
               </div>
             </div>

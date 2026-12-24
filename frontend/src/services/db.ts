@@ -15,7 +15,6 @@ import {
   DataRequestType,
 } from '../types';
 import {
-  SEED_CATEGORIES,
   SEED_CLINICS,
   SEED_DOCTORS,
   generateInitialSlots,
@@ -23,10 +22,28 @@ import {
   SEED_REVIEWS,
   SEED_CONSENTS,
   SEED_AUDIT_LOGS,
-} from './seedData';
+} from '../demo/seedData';
+import { DEFAULT_CATEGORIES } from './categories';
+import { removeLegacyData } from './legacyStorage';
 import { safeStorage } from './safeStorage';
 
-const DB_NAME = 'CareLocal_DB_v1';
+/** What a new database starts with. Only the demo build has invented clinics, doctors and bookings. */
+const startingData = () => ({
+  clinics: __DEMO__ ? SEED_CLINICS : [],
+  doctors: __DEMO__ ? SEED_DOCTORS : [],
+  categories: DEFAULT_CATEGORIES,
+  slots: __DEMO__ ? generateInitialSlots() : [],
+  bookings: __DEMO__ ? generateInitialBookings() : [],
+  reviews: __DEMO__ ? SEED_REVIEWS : [],
+  consents: __DEMO__ ? SEED_CONSENTS : [],
+  dataRequests: [],
+  auditLogs: __DEMO__ ? SEED_AUDIT_LOGS : [],
+  syncQueue: [],
+});
+
+// The demo has its own database, so its invented people never show up in the normal build.
+export const DB_NAME = __DEMO__ ? 'clinic_booking_demo' : 'clinic_booking';
+export const STORAGE_PREFIX = `${DB_NAME}_`;
 const DB_VERSION = 1;
 
 type DBStoreName =
@@ -41,6 +58,14 @@ type DBStoreName =
   | 'auditLogs'
   | 'syncQueue';
 
+/** True when the booking has this patient id, or this complete phone number. */
+function belongsTo(booking: Booking, patientPhoneOrId: string): boolean {
+  if (booking.patientId === patientPhoneOrId) return true;
+  if (/[a-z]/i.test(patientPhoneOrId)) return false;
+  const wanted = patientPhoneOrId.replace(/\D/g, '').slice(-10);
+  return wanted.length === 10 && booking.patientPhone.replace(/\D/g, '').slice(-10) === wanted;
+}
+
 class OfflineDatabaseEngine {
   private db: IDBDatabase | null = null;
   private isInitialized = false;
@@ -53,6 +78,7 @@ class OfflineDatabaseEngine {
 
   public async init(): Promise<void> {
     if (this.isInitialized) return;
+    if (typeof window !== 'undefined') removeLegacyData();
 
     return new Promise((resolve) => {
       try {
@@ -111,60 +137,45 @@ class OfflineDatabaseEngine {
 
   // --- FALLBACK LOCALSTORAGE METHODS ---
   private initLocalStorageFallback() {
-    if (!safeStorage.getItem('carelocal_seeded')) {
-      safeStorage.setItem('carelocal_clinics', JSON.stringify(SEED_CLINICS));
-      safeStorage.setItem('carelocal_doctors', JSON.stringify(SEED_DOCTORS));
-      safeStorage.setItem('carelocal_categories', JSON.stringify(SEED_CATEGORIES));
-      safeStorage.setItem('carelocal_slots', JSON.stringify(generateInitialSlots()));
-      safeStorage.setItem('carelocal_bookings', JSON.stringify(generateInitialBookings()));
-      safeStorage.setItem('carelocal_reviews', JSON.stringify(SEED_REVIEWS));
-      safeStorage.setItem('carelocal_consents', JSON.stringify(SEED_CONSENTS));
-      safeStorage.setItem('carelocal_dataRequests', JSON.stringify([]));
-      safeStorage.setItem('carelocal_auditLogs', JSON.stringify(SEED_AUDIT_LOGS));
-      safeStorage.setItem('carelocal_syncQueue', JSON.stringify([]));
-      safeStorage.setItem('carelocal_seeded', 'true');
+    if (!safeStorage.getItem(`${STORAGE_PREFIX}seeded`)) {
+      for (const [store, items] of Object.entries(startingData())) {
+        safeStorage.setItem(`${STORAGE_PREFIX}${store}`, JSON.stringify(items));
+      }
+      safeStorage.setItem(`${STORAGE_PREFIX}seeded`, 'true');
     }
   }
 
   private async seedInitialDataIfEmpty(): Promise<void> {
     if (!this.db) return;
-    const clinics = await this.getAllFromStore<Clinic>('clinics');
-    if (clinics.length === 0) {
-      await this.bulkInsert('clinics', SEED_CLINICS);
-      await this.bulkInsert('doctors', SEED_DOCTORS);
-      await this.bulkInsert('categories', SEED_CATEGORIES);
-      await this.bulkInsert('slots', generateInitialSlots());
-      await this.bulkInsert('bookings', generateInitialBookings());
-      await this.bulkInsert('reviews', SEED_REVIEWS);
-      await this.bulkInsert('consents', SEED_CONSENTS);
-      await this.bulkInsert('auditLogs', SEED_AUDIT_LOGS);
-      await this.bulkInsert('syncQueue', []);
-    }
+    const categories = await this.getAllFromStore<DoctorCategory>('categories');
+    if (categories.length === 0) await this.insertStartingData();
+  }
+
+  private async insertStartingData(): Promise<void> {
+    const data = startingData();
+    await this.bulkInsert('clinics', data.clinics);
+    await this.bulkInsert('doctors', data.doctors);
+    await this.bulkInsert('categories', data.categories);
+    await this.bulkInsert('slots', data.slots);
+    await this.bulkInsert('bookings', data.bookings);
+    await this.bulkInsert('reviews', data.reviews);
+    await this.bulkInsert('consents', data.consents);
+    await this.bulkInsert('auditLogs', data.auditLogs);
   }
 
   public async resetToSeedData(): Promise<void> {
-    safeStorage.removeItem('carelocal_seeded');
+    safeStorage.removeItem(`${STORAGE_PREFIX}seeded`);
     this.initLocalStorageFallback();
-    if (this.db) {
-      await this.bulkInsert('clinics', SEED_CLINICS);
-      await this.bulkInsert('doctors', SEED_DOCTORS);
-      await this.bulkInsert('categories', SEED_CATEGORIES);
-      await this.bulkInsert('slots', generateInitialSlots());
-      await this.bulkInsert('bookings', generateInitialBookings());
-      await this.bulkInsert('reviews', SEED_REVIEWS);
-      await this.bulkInsert('consents', SEED_CONSENTS);
-      await this.bulkInsert('auditLogs', SEED_AUDIT_LOGS);
-      await this.bulkInsert('syncQueue', []);
-    }
+    if (this.db) await this.insertStartingData();
   }
 
   // --- GENERIC IDB OPERATIONS ---
   private async getAllFromStore<T>(storeName: DBStoreName): Promise<T[]> {
     if (!this.db) {
-      if (!safeStorage.getItem('carelocal_seeded')) {
+      if (!safeStorage.getItem(`${STORAGE_PREFIX}seeded`)) {
         this.initLocalStorageFallback();
       }
-      const data = safeStorage.getItem(`carelocal_${storeName}`);
+      const data = safeStorage.getItem(`${STORAGE_PREFIX}${storeName}`);
       return data ? JSON.parse(data) : [];
     }
 
@@ -177,10 +188,10 @@ class OfflineDatabaseEngine {
         req.onerror = () => reject(req.error);
       } catch (err) {
         // Fallback to localstorage
-        if (!safeStorage.getItem('carelocal_seeded')) {
+        if (!safeStorage.getItem(`${STORAGE_PREFIX}seeded`)) {
           this.initLocalStorageFallback();
         }
-        const data = safeStorage.getItem(`carelocal_${storeName}`);
+        const data = safeStorage.getItem(`${STORAGE_PREFIX}${storeName}`);
         resolve(data ? JSON.parse(data) : []);
       }
     });
@@ -188,10 +199,10 @@ class OfflineDatabaseEngine {
 
   private async getByIdFromStore<T>(storeName: DBStoreName, id: string): Promise<T | null> {
     if (!this.db) {
-      if (!safeStorage.getItem('carelocal_seeded')) {
+      if (!safeStorage.getItem(`${STORAGE_PREFIX}seeded`)) {
         this.initLocalStorageFallback();
       }
-      const items: T[] = JSON.parse(safeStorage.getItem(`carelocal_${storeName}`) || '[]');
+      const items: T[] = JSON.parse(safeStorage.getItem(`${STORAGE_PREFIX}${storeName}`) || '[]');
       return (items as any).find((item: any) => item.id === id) || null;
     }
 
@@ -203,10 +214,10 @@ class OfflineDatabaseEngine {
         req.onsuccess = () => resolve(req.result || null);
         req.onerror = () => reject(req.error);
       } catch (err) {
-        if (!safeStorage.getItem('carelocal_seeded')) {
+        if (!safeStorage.getItem(`${STORAGE_PREFIX}seeded`)) {
           this.initLocalStorageFallback();
         }
-        const items: T[] = JSON.parse(safeStorage.getItem(`carelocal_${storeName}`) || '[]');
+        const items: T[] = JSON.parse(safeStorage.getItem(`${STORAGE_PREFIX}${storeName}`) || '[]');
         resolve((items as any).find((item: any) => item.id === id) || null);
       }
     });
@@ -214,14 +225,14 @@ class OfflineDatabaseEngine {
 
   private async putInStore<T extends { id: string }>(storeName: DBStoreName, item: T): Promise<void> {
     if (!this.db) {
-      if (!safeStorage.getItem('carelocal_seeded')) {
+      if (!safeStorage.getItem(`${STORAGE_PREFIX}seeded`)) {
         this.initLocalStorageFallback();
       }
-      const items: T[] = JSON.parse(safeStorage.getItem(`carelocal_${storeName}`) || '[]');
+      const items: T[] = JSON.parse(safeStorage.getItem(`${STORAGE_PREFIX}${storeName}`) || '[]');
       const idx = items.findIndex((i: any) => i.id === item.id);
       if (idx >= 0) items[idx] = item;
       else items.push(item);
-      safeStorage.setItem(`carelocal_${storeName}`, JSON.stringify(items));
+      safeStorage.setItem(`${STORAGE_PREFIX}${storeName}`, JSON.stringify(items));
       return;
     }
 
@@ -240,9 +251,9 @@ class OfflineDatabaseEngine {
 
   private async deleteFromStore(storeName: DBStoreName, id: string): Promise<void> {
     if (!this.db) {
-      const items = JSON.parse(safeStorage.getItem(`carelocal_${storeName}`) || '[]');
+      const items = JSON.parse(safeStorage.getItem(`${STORAGE_PREFIX}${storeName}`) || '[]');
       const filtered = items.filter((i: any) => i.id !== id);
-      safeStorage.setItem(`carelocal_${storeName}`, JSON.stringify(filtered));
+      safeStorage.setItem(`${STORAGE_PREFIX}${storeName}`, JSON.stringify(filtered));
       return;
     }
 
@@ -261,7 +272,7 @@ class OfflineDatabaseEngine {
 
   private async bulkInsert<T extends { id: string }>(storeName: DBStoreName, items: T[]): Promise<void> {
     if (!this.db) {
-      safeStorage.setItem(`carelocal_${storeName}`, JSON.stringify(items));
+      safeStorage.setItem(`${STORAGE_PREFIX}${storeName}`, JSON.stringify(items));
       return;
     }
 
@@ -315,7 +326,7 @@ class OfflineDatabaseEngine {
     const newClinic: Clinic = {
       id: `cln-${Date.now()}`,
       name: params.name,
-      email: `contact@${params.name.toLowerCase().replace(/\s+/g, '')}.in`,
+      email: '',
       phone: params.phone,
       geo: { lat: params.latitude, lng: params.longitude },
       address: params.address,
@@ -328,7 +339,6 @@ class OfflineDatabaseEngine {
       createdAt: Date.now(),
       registrationNumber: params.licenseNumber,
       licenseDocUrl: params.licenseDocUrl,
-      coverImage: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=600&q=80',
     };
     await this.putInStore('clinics', newClinic);
     await this.addAuditLog('clinic_self', 'clinic', 'CLINIC_REGISTERED', 'CLINIC', newClinic.id, `Clinic ${newClinic.name} registered for PIN ${newClinic.pinCode}. Awaiting admin verification.`);
@@ -383,40 +393,12 @@ class OfflineDatabaseEngine {
   // --- DOCTOR OPERATIONS ---
   public async getDoctors(): Promise<Doctor[]> {
     await this.init();
-    const docs = await this.getAllFromStore<Doctor>('doctors');
-    // Ensure social links and rich fields from seed are preserved if upgraded
-    return docs.map((d) => {
-      const seedMatch = SEED_DOCTORS.find((s) => s.id === d.id);
-      if (seedMatch && !d.socialLinks && seedMatch.socialLinks) {
-        return {
-          ...d,
-          socialLinks: seedMatch.socialLinks,
-          education: d.education || seedMatch.education,
-          awards: d.awards || seedMatch.awards,
-          specialistInterests: d.specialistInterests || seedMatch.specialistInterests,
-          opdScheduleInfo: d.opdScheduleInfo || seedMatch.opdScheduleInfo,
-        };
-      }
-      return d;
-    });
+    return this.getAllFromStore<Doctor>('doctors');
   }
 
   public async getDoctorById(id: string): Promise<Doctor | null> {
     await this.init();
-    const doc = await this.getByIdFromStore<Doctor>('doctors', id);
-    if (!doc) return null;
-    const seedMatch = SEED_DOCTORS.find((s) => s.id === doc.id);
-    if (seedMatch && !doc.socialLinks && seedMatch.socialLinks) {
-      return {
-        ...doc,
-        socialLinks: seedMatch.socialLinks,
-        education: doc.education || seedMatch.education,
-        awards: doc.awards || seedMatch.awards,
-        specialistInterests: doc.specialistInterests || seedMatch.specialistInterests,
-        opdScheduleInfo: doc.opdScheduleInfo || seedMatch.opdScheduleInfo,
-      };
-    }
-    return doc;
+    return this.getByIdFromStore<Doctor>('doctors', id);
   }
 
   public async getDoctorsByClinic(clinicId: string): Promise<Doctor[]> {
@@ -437,15 +419,8 @@ class OfflineDatabaseEngine {
     bio: string;
     clinicId: string;
     clinicName: string;
-    photoUrl?: string;
+    contactNumber: string;
     availableDays?: string[];
-    rating?: number;
-    totalReviews?: number;
-    visibleReviewsCount?: number;
-    hiddenReviewsCount?: number;
-    isAvailableToday?: boolean;
-    maxDailyTokens?: number;
-    currentDailyTokens?: number;
     socialLinks?: Doctor['socialLinks'];
     education?: string[];
     awards?: string[];
@@ -462,16 +437,15 @@ class OfflineDatabaseEngine {
       specialization: params.specialization,
       experienceYears: params.experienceYears,
       registrationNumber: params.regNumber,
-      contactNumber: '+91 98200 11223',
+      contactNumber: params.contactNumber,
       verificationStatus: 'verified',
       consultationFee: params.consultationFee,
-      rating: params.rating || 5.0,
-      reviewCount: params.totalReviews || 1,
+      rating: 0,
+      reviewCount: 0,
       associatedClinicIds: [params.clinicId],
       bio: params.bio,
       languages: params.languages,
-      avatarUrl: params.photoUrl || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&q=80',
-      hiddenReviewCount: params.hiddenReviewsCount || 0,
+      hiddenReviewCount: 0,
       socialLinks: params.socialLinks || {},
       education: params.education,
       awards: params.awards,
@@ -486,7 +460,7 @@ class OfflineDatabaseEngine {
     await this.generateDoctorSlots(newDoc.id, params.clinicId, today, '09:00 AM', '12:00 PM', 30, params.consultationFee);
     await this.generateDoctorSlots(newDoc.id, params.clinicId, tomorrow, '09:00 AM', '12:00 PM', 30, params.consultationFee);
 
-    await this.addAuditLog('clinic_desk', 'clinic', 'DOCTOR_REGISTERED', 'DOCTOR', newDoc.id, `Dr. ${newDoc.name} registered under clinic ${params.clinicName} (Reg: ${newDoc.registrationNumber}).`);
+    await this.addAuditLog('clinic_desk', 'clinic', 'DOCTOR_REGISTERED', 'DOCTOR', newDoc.id, `${newDoc.name} registered under clinic ${params.clinicName} (Reg: ${newDoc.registrationNumber}).`);
     return newDoc;
   }
 
@@ -505,7 +479,7 @@ class OfflineDatabaseEngine {
     await this.generateDoctorSlots(newDoc.id, clinicId, today, '09:00 AM', '01:00 PM', 30, newDoc.consultationFee);
     await this.generateDoctorSlots(newDoc.id, clinicId, tomorrow, '09:00 AM', '01:00 PM', 30, newDoc.consultationFee);
 
-    await this.addAuditLog('clinic_desk', 'clinic', 'DOCTOR_REGISTERED', 'DOCTOR', newDoc.id, `Dr. ${newDoc.name} registered and onboarded.`);
+    await this.addAuditLog('clinic_desk', 'clinic', 'DOCTOR_REGISTERED', 'DOCTOR', newDoc.id, `${newDoc.name} registered and onboarded.`);
     return newDoc;
   }
 
@@ -622,13 +596,11 @@ class OfflineDatabaseEngine {
     slot.updatedAt = Date.now();
     await this.putInStore('slots', slot);
 
-    // Cancel any bookings for this slot and record alternate date note for patient visibility
+    // Cancel the bookings for this slot. The reason stays on the slot, not on the booking.
     const allBookings = await this.getBookings();
     const affected = allBookings.filter((b) => b.slotId === slotId && b.status !== 'cancelled');
     for (const b of affected) {
       b.status = 'cancelled';
-      const altNote = alternateDate ? ` | Alternate Available Date: ${alternateDate}` : '';
-      b.notes = `Cancelled by Doctor: ${reason}${altNote}`;
       b.statusUpdatedAt = Date.now();
       await this.putInStore('bookings', b);
     }
@@ -683,9 +655,10 @@ class OfflineDatabaseEngine {
     } else {
       newSlot.status = 'booked';
     }
+    newSlot.movedFrom = { date: oldSlot.date, time: oldSlot.startTime, reason };
     await this.putInStore('slots', newSlot);
 
-    // Move existing bookings to the new slot and mark with reschedule notice
+    // Move existing bookings to the new slot
     const allBookings = await this.getBookings();
     const affected = allBookings.filter((b) => b.slotId === slotId && b.status !== 'cancelled');
     for (const b of affected) {
@@ -693,7 +666,6 @@ class OfflineDatabaseEngine {
       b.slotDate = alternateDate;
       b.slotTime = `${alternateStartTime} - ${alternateEndTime}`;
       b.status = 'booked';
-      b.notes = `Rescheduled by Doctor to ${alternateDate} (${alternateStartTime}). Reason: ${reason}`;
       b.statusUpdatedAt = Date.now();
       await this.putInStore('bookings', b);
     }
@@ -907,13 +879,7 @@ class OfflineDatabaseEngine {
 
   public async getBookingsByPatient(patientPhoneOrId: string): Promise<Booking[]> {
     const all = await this.getBookings();
-    const cleanQuery = patientPhoneOrId.replace(/\D/g, '');
-    return all.filter((b) => {
-      if (b.patientId === patientPhoneOrId) return true;
-      if (b.patientPhone === patientPhoneOrId) return true;
-      if (cleanQuery && b.patientPhone && b.patientPhone.replace(/\D/g, '').endsWith(cleanQuery.slice(-10))) return true;
-      return false;
-    }).sort((a, b) => b.createdAt - a.createdAt);
+    return all.filter((b) => belongsTo(b, patientPhoneOrId)).sort((a, b) => b.createdAt - a.createdAt);
   }
 
   public async getBookingsByClinic(clinicId: string, date?: string): Promise<Booking[]> {
@@ -940,10 +906,7 @@ class OfflineDatabaseEngine {
     patientName: string;
     patientPhone: string;
     patientEmail?: string;
-    notes?: string;
     isOffline?: boolean;
-    age?: number;
-    gender?: string;
   }): Promise<{ success: boolean; booking?: Booking; error?: string }> {
     await this.init();
     const slot = await this.getByIdFromStore<Slot>('slots', params.slotId);
@@ -982,7 +945,7 @@ class OfflineDatabaseEngine {
       patientId: `pat-${params.patientPhone.replace(/\D/g, '') || 'guest'}`,
       patientName: params.patientName,
       patientPhone: params.patientPhone,
-      patientEmail: params.patientEmail || 'patient@carelocal.in',
+      patientEmail: params.patientEmail || '',
       doctorId: doctor.id,
       doctorName: doctor.name,
       doctorSpecialization: doctor.specialization,
@@ -997,7 +960,6 @@ class OfflineDatabaseEngine {
       createdAt: Date.now(),
       statusUpdatedAt: Date.now(),
       isOfflineCreated: params.isOffline || !navigator.onLine,
-      notes: params.notes,
     };
 
     // Mark slot booked
@@ -1298,19 +1260,13 @@ class OfflineDatabaseEngine {
     await this.init();
     const bookings = await this.getBookings();
     let count = 0;
-    const cleanTarget = patientPhoneOrId.replace(/\D/g, '');
 
     for (const b of bookings) {
-      const bPhoneClean = b.patientPhone ? b.patientPhone.replace(/\D/g, '') : '';
-      const matchesPhone = cleanTarget && bPhoneClean.endsWith(cleanTarget.slice(-10));
-      const matchesId = b.patientId === patientPhoneOrId;
-
-      if (matchesId || matchesPhone) {
+      if (belongsTo(b, patientPhoneOrId)) {
         b.patientId = `pat-erased-${Date.now()}`;
         b.patientName = '[Anonymized DPDP User]';
         b.patientPhone = '+91 00000 00000';
         b.patientEmail = 'erased@anonymized.dpdp';
-        b.notes = undefined;
         await this.putInStore('bookings', b);
         count++;
       }

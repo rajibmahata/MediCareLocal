@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { PortalRole, LanguageCode, Clinic, Doctor, Slot, Booking } from './types';
-import { NativeAppShell } from './components/pwa/NativeAppShell';
+import React, { useEffect, useRef, useState } from 'react';
+import type { LanguageCode, Clinic, Doctor, Slot } from './types';
+import { NativeAppShell, type PatientTab } from './components/pwa/NativeAppShell';
 import { PatientHome } from './components/patient/PatientHome';
 import { ClinicDetailView } from './components/patient/ClinicDetailView';
 import { DoctorDetailView } from './components/patient/DoctorDetailView';
@@ -11,30 +11,47 @@ import { DoctorPortal } from './components/doctor/DoctorPortal';
 import { ClinicPortal } from './components/clinic/ClinicPortal';
 import { AdminPortal } from './components/admin/AdminPortal';
 import { PrivacyConsentCenter } from './components/privacy/PrivacyConsentCenter';
-import { OfflineDiagnosticsModal } from './components/pwa/OfflineDiagnosticsModal';
+import { authService, type UserProfile } from './services/authService';
 import { nativeFeedback } from './services/nativeFeedback';
 
+type PatientView = PatientTab | 'clinic_detail' | 'doctor_detail' | 'review_booking';
+
 export default function App() {
-  const [currentRole, setCurrentRole] = useState<PortalRole>('patient');
+  const [user, setUser] = useState<UserProfile | null>(authService.getCurrentUser());
   const [currentLanguage, setCurrentLanguage] = useState<LanguageCode>('en');
 
   // Patient Sub-view State (All integrated in-flow views, no popups)
-  const [patientView, setPatientView] = useState<
-    'home' | 'clinic_detail' | 'doctor_detail' | 'review_booking' | 'my_bookings' | 'account' | 'privacy' | 'diagnostics'
-  >('home');
+  const [patientView, setPatientView] = useState<PatientView>('home');
   const [selectedClinic, setSelectedClinic] = useState<Clinic | null>(null);
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
 
   // Global overlay-free screens
-  const [isDiagnosticsOpen, setIsDiagnosticsOpen] = useState<boolean>(false);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState<boolean>(false);
+  const [isSignInOpen, setIsSignInOpen] = useState<boolean>(false);
+  const userId = useRef<string | null>(user?.id ?? null);
+
+  useEffect(
+    () =>
+      authService.subscribe((next) => {
+        // The next person on this device must not land on the previous person's screen.
+        // A visitor who signs in while booking stays where they are.
+        const personLeft = userId.current !== null && userId.current !== (next?.id ?? null);
+        userId.current = next?.id ?? null;
+        setUser(next);
+        if (personLeft) {
+          setPatientView('home');
+          setSelectedSlot(null);
+          setIsPrivacyOpen(false);
+        }
+      }),
+    [],
+  );
 
   // --- NAVIGATION HANDLERS ---
   const handleSelectClinic = (clinic: Clinic) => {
     setSelectedClinic(clinic);
     setPatientView('clinic_detail');
-    setIsDiagnosticsOpen(false);
     setIsPrivacyOpen(false);
   };
 
@@ -42,64 +59,64 @@ export default function App() {
     setSelectedDoctor(doctor);
     setSelectedClinic(clinic);
     setPatientView('doctor_detail');
-    setIsDiagnosticsOpen(false);
     setIsPrivacyOpen(false);
   };
 
   const handleBookSlot = (slot: Slot) => {
     setSelectedSlot(slot);
     setPatientView('review_booking');
-    setIsDiagnosticsOpen(false);
     setIsPrivacyOpen(false);
   };
 
-  const handleBookingSuccess = (booking: Booking) => {
+  const handleBookingSuccess = () => {
     setSelectedSlot(null);
     setPatientView('my_bookings');
   };
 
-  const handleRoleChange = (role: PortalRole) => {
-    setCurrentRole(role);
-    setIsDiagnosticsOpen(false);
+  const handlePatientTab = (tab: PatientTab) => {
     setIsPrivacyOpen(false);
-    if (role === 'patient') {
-      setPatientView('home');
-    }
+    setSelectedSlot(null);
+    setPatientView(tab);
   };
+
+  const isPatient = !user || user.role === 'patient';
+  const patientTab: PatientTab | null =
+    isPrivacyOpen || patientView === 'clinic_detail' || patientView === 'doctor_detail' || patientView === 'review_booking'
+      ? null
+      : patientView;
 
   return (
     <NativeAppShell
-      currentRole={currentRole}
-      onRoleChange={handleRoleChange}
+      user={user}
+      patientTab={patientTab}
+      onPatientTab={handlePatientTab}
+      isBooking={isPatient && !isPrivacyOpen && patientView === 'review_booking'}
       currentLanguage={currentLanguage}
       onLanguageChange={setCurrentLanguage}
-      onOpenDiagnostics={() => {
-        setIsDiagnosticsOpen(true);
-        setIsPrivacyOpen(false);
-        nativeFeedback.tap();
-      }}
       onOpenPrivacy={() => {
         setIsPrivacyOpen(true);
-        setIsDiagnosticsOpen(false);
         nativeFeedback.tap();
       }}
+      isSignInOpen={isSignInOpen}
+      onSignInOpenChange={setIsSignInOpen}
     >
-      {/* 1. Global Diagnostics Screen (Rendered In-Flow) */}
-      {isDiagnosticsOpen ? (
-        <OfflineDiagnosticsModal onClose={() => setIsDiagnosticsOpen(false)} />
-      ) : isPrivacyOpen ? (
-        /* 2. Global Privacy Screen (Rendered In-Flow) */
+      {isPrivacyOpen ? (
         <PrivacyConsentCenter
+          key={user?.id ?? 'visitor'}
           currentLanguage={currentLanguage}
+          user={user}
+          onSignIn={() => setIsSignInOpen(true)}
           onBack={() => setIsPrivacyOpen(false)}
         />
       ) : (
         <>
           {/* PATIENT PORTAL IN-FLOW NAVIGATION */}
-          {currentRole === 'patient' && (
+          {isPatient && (
             <>
               {patientView === 'home' && (
                 <PatientHome
+                  key={user?.id ?? 'visitor'}
+                  user={user}
                   currentLanguage={currentLanguage}
                   onSelectClinic={handleSelectClinic}
                   onSelectDoctor={handleSelectDoctor}
@@ -143,6 +160,9 @@ export default function App() {
 
               {patientView === 'my_bookings' && (
                 <MyBookingsView
+                  key={user?.id ?? 'visitor'}
+                  user={user}
+                  onSignIn={() => setIsSignInOpen(true)}
                   currentLanguage={currentLanguage}
                   onBack={() => setPatientView('home')}
                 />
@@ -150,37 +170,28 @@ export default function App() {
 
               {patientView === 'account' && (
                 <CustomerAccountView
+                  key={user?.id ?? 'visitor'}
+                  user={user}
+                  onSignIn={() => setIsSignInOpen(true)}
                   currentLanguage={currentLanguage}
-                  onBack={() => setPatientView('home')}
                 />
-              )}
-
-              {patientView === 'privacy' && (
-                <PrivacyConsentCenter
-                  currentLanguage={currentLanguage}
-                  onBack={() => setPatientView('home')}
-                />
-              )}
-
-              {patientView === 'diagnostics' && (
-                <OfflineDiagnosticsModal onClose={() => setPatientView('home')} />
               )}
             </>
           )}
 
           {/* DOCTOR CHAMBER PORTAL */}
-          {currentRole === 'doctor' && (
-            <DoctorPortal currentLanguage={currentLanguage} />
+          {user?.role === 'doctor' && (
+            <DoctorPortal key={user.id} doctorId={user.id} />
           )}
 
           {/* CLINIC FRONT-DESK PORTAL */}
-          {currentRole === 'clinic' && (
-            <ClinicPortal currentLanguage={currentLanguage} />
+          {user?.role === 'clinic' && (
+            <ClinicPortal key={user.id} clinicId={user.id} currentLanguage={currentLanguage} />
           )}
 
           {/* ROOT ADMIN GOVERNANCE PORTAL */}
-          {currentRole === 'admin' && (
-            <AdminPortal currentLanguage={currentLanguage} />
+          {user?.role === 'admin' && (
+            <AdminPortal key={user.id} adminId={user.id} currentLanguage={currentLanguage} />
           )}
         </>
       )}

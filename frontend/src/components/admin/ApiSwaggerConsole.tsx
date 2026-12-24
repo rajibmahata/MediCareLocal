@@ -13,6 +13,7 @@ import {
   Braces,
   ListFilter
 } from 'lucide-react';
+import { APP_NAME } from '../../config';
 import { nativeFeedback } from '../../services/nativeFeedback';
 
 interface ValidationIssue {
@@ -54,7 +55,7 @@ const PRESETS: Preset[] = [
     endpoint: '/api/auth/otp/request',
     method: 'POST',
     description: 'Validates standard 10-digit Indian mobile number format',
-    payload: { phone: '9876543210' },
+    payload: { phone: '0000000001' },
   },
   {
     name: 'OTP Request (Invalid Mobile - Error Trigger)',
@@ -69,10 +70,10 @@ const PRESETS: Preset[] = [
     method: 'POST',
     description: 'Validates Indian State Medical Council credentials and consultation fee limits',
     payload: {
-      name: 'Dr. Anita Roy',
-      phone: '9876543211',
+      name: 'Dr. Asha Demo',
+      phone: '0000000201',
       specialty: 'Cardiology',
-      registrationNumber: 'WBMC-88741',
+      registrationNumber: 'DEMO-88741',
       stateMedicalCouncil: 'West Bengal Medical Council',
       experienceYears: 14,
       consultationFee: 600,
@@ -88,10 +89,10 @@ const PRESETS: Preset[] = [
     method: 'POST',
     description: 'Rejects fees above regulatory platform cap (₹25,000)',
     payload: {
-      name: 'Dr. Anita Roy',
-      phone: '9876543211',
+      name: 'Dr. Asha Demo',
+      phone: '0000000201',
       specialty: 'Cardiology',
-      registrationNumber: 'WBMC-88741',
+      registrationNumber: 'DEMO-88741',
       stateMedicalCouncil: 'West Bengal Medical Council',
       experienceYears: 14,
       consultationFee: 999999,
@@ -108,11 +109,8 @@ const PRESETS: Preset[] = [
     payload: {
       slotId: 's101',
       holdToken: 'hold_99a8b7c6d5',
-      patientName: 'Rajesh Mukherjee',
-      patientPhone: '9876543210',
-      patientAge: 34,
-      patientGender: 'male',
-      symptoms: 'Persistent dry cough and mild fever for 3 days.',
+      patientName: 'Demo Patient One',
+      patientPhone: '0000000001',
       dpdpConsentAccepted: true,
     },
   },
@@ -124,21 +122,9 @@ const PRESETS: Preset[] = [
     payload: {
       slotId: 's101',
       holdToken: 'hold_99a8b7c6d5',
-      patientName: 'Rajesh Mukherjee',
-      patientPhone: '9876543210',
+      patientName: 'Demo Patient One',
+      patientPhone: '0000000001',
       dpdpConsentAccepted: false,
-    },
-  },
-  {
-    name: 'Clinical AI Triage Assessment (Valid)',
-    endpoint: '/api/triage/assess',
-    method: 'POST',
-    description: 'Validates emergency symptom prompt for automated triage & red-flag detection',
-    payload: {
-      symptoms: 'Sudden severe chest pain radiating to left arm with shortness of breath',
-      age: 55,
-      gender: 'male',
-      language: 'en',
     },
   },
   {
@@ -148,8 +134,8 @@ const PRESETS: Preset[] = [
     description: 'Enforces bounded rating constraint (1.0 to 5.0)',
     payload: {
       doctorId: 'doc-1',
-      patientName: 'Kunal Sen',
-      patientPhone: '9876543210',
+      patientName: 'Demo Patient One',
+      patientPhone: '0000000001',
       rating: 7.5,
       text: 'Good doctor',
     },
@@ -496,7 +482,7 @@ export const ApiSwaggerConsole: React.FC = () => {
               API Developer Integration Quick-Reference
             </div>
             <p>
-              MediCareLocal exposes full OpenAPI 3.0.3 documentation with interactive request testing at{' '}
+              {APP_NAME} exposes full OpenAPI 3.0.3 documentation with interactive request testing at{' '}
               <a href="/api/docs" target="_blank" rel="noopener noreferrer" className="font-mono text-sky-600 underline font-semibold">
                 /api/docs
               </a>{' '}

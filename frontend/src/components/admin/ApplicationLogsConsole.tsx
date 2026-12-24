@@ -173,7 +173,6 @@ export const ApplicationLogsConsole: React.FC = () => {
         return 'text-teal-600 bg-teal-50 border-teal-200';
       case 'DPDP_PRIVACY':
         return 'text-purple-600 bg-purple-50 border-purple-200';
-      case 'TRIAGE':
       case 'CLINICAL':
         return 'text-rose-600 bg-rose-50 border-rose-200';
       case 'SECURITY':
@@ -219,7 +218,7 @@ export const ApplicationLogsConsole: React.FC = () => {
             </div>
             <h2 className="text-xl font-bold tracking-tight">Full System &amp; Application Logs</h2>
             <p className="text-slate-400 text-xs mt-1">
-              End-to-end tracing across HTTP routes, clinical AI triage, DPDP audits, auth events, and client exceptions.
+              End-to-end tracing across HTTP routes, bookings, DPDP audits, auth events, and client exceptions.
             </p>
           </div>
 
@@ -411,7 +410,6 @@ export const ApplicationLogsConsole: React.FC = () => {
               <option value="AUTH">Authentication</option>
               <option value="BOOKING">Bookings</option>
               <option value="CLINICAL">Clinical</option>
-              <option value="TRIAGE">AI Triage</option>
               <option value="DPDP_PRIVACY">DPDP Privacy</option>
               <option value="SECURITY">Security</option>
               <option value="SYSTEM">System</option>

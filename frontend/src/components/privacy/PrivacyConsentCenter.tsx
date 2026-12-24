@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { 
   ArrowLeft, 
   Lock, 
@@ -10,40 +10,48 @@ import {
   FileText, 
   Check, 
   RotateCw,
-  Info
+  UserRound
 } from 'lucide-react';
 import { ConsentRecord, LanguageCode } from '../../types';
 import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
+import type { UserProfile } from '../../services/authService';
+import { APP_NAME, APP_SLUG } from '../../config';
+import { downloadJson } from '../shared/downloadJson';
 
 interface PrivacyConsentCenterProps {
+  user: UserProfile | null;
+  onSignIn: () => void;
   currentLanguage: LanguageCode;
   onBack: () => void;
 }
 
 export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
+  user,
+  onSignIn,
   currentLanguage,
   onBack,
 }) => {
   const t = TRANSLATIONS[currentLanguage];
   const [consents, setConsents] = useState<ConsentRecord[]>([]);
-  const [phoneForExport, setPhoneForExport] = useState<string>('9876543210');
   const [exportJson, setExportJson] = useState<string | null>(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
 
+  const loadConsents = useCallback(async () => {
+    if (!user) return;
+    const list = await dbService.getConsentsBySubject(user.id);
+    setConsents(list);
+  }, [user]);
+
   useEffect(() => {
     loadConsents();
-  }, []);
-
-  const loadConsents = async () => {
-    const list = await dbService.getConsentsBySubject('pat-default');
-    setConsents(list);
-  };
+  }, [loadConsents]);
 
   const handleWithdraw = async (consentId: string) => {
+    if (!user) return;
     nativeFeedback.tap();
-    await dbService.withdrawConsent(consentId, 'pat-default');
+    await dbService.withdrawConsent(consentId, user.id);
     nativeFeedback.warning();
     setActionSuccessMsg('Consent successfully withdrawn.');
     setTimeout(() => setActionSuccessMsg(null), 3000);
@@ -51,8 +59,9 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
   };
 
   const handleRegrant = async (purpose: ConsentRecord['purpose']) => {
+    if (!user) return;
     nativeFeedback.tap();
-    await dbService.grantConsent('pat-default', purpose);
+    await dbService.grantConsent(user.id, purpose);
     nativeFeedback.success();
     setActionSuccessMsg('Consent re-granted under DPDP 2025.');
     setTimeout(() => setActionSuccessMsg(null), 3000);
@@ -60,36 +69,29 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
   };
 
   const handleExportData = async () => {
+    if (!user) return;
     nativeFeedback.tap();
-    const data = await dbService.exportAllUserData(phoneForExport);
-    const jsonStr = JSON.stringify(data, null, 2);
-    setExportJson(jsonStr);
+    const data = await dbService.exportAllUserData(user.phone);
+    setExportJson(JSON.stringify(data, null, 2));
+    downloadJson(`${APP_SLUG}-my-data.json`, data);
     nativeFeedback.success();
-
-    // Trigger file download
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `CareLocal_DPDP_Export_${phoneForExport}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const handleEraseData = async () => {
+    if (!user) return;
     if (!confirm('Are you sure you want to request complete data erasure? Your past booking PII will be irreversibly anonymized.')) return;
 
     nativeFeedback.tap();
     await dbService.submitDataRequest({
-      subjectId: 'pat-default',
-      subjectName: 'Patient User',
-      subjectPhone: phoneForExport,
-      subjectEmail: 'patient@example.com',
+      subjectId: user.id,
+      subjectName: user.name,
+      subjectPhone: user.phone,
+      subjectEmail: user.email,
       type: 'erase',
       reason: 'User exercised DPDP Right to Erasure.',
     });
 
-    const eraseRes = await dbService.eraseUserData(phoneForExport);
+    const eraseRes = await dbService.eraseUserData(user.phone);
     nativeFeedback.warning();
     setActionSuccessMsg(`Right to Erasure processed. ${eraseRes.erasedRecordsCount} PII records anonymized.`);
     setTimeout(() => setActionSuccessMsg(null), 4000);
@@ -126,7 +128,7 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
         </div>
 
         <p className="text-xs text-slate-300 leading-relaxed bg-slate-900/60 p-3 rounded-xl border border-slate-800">
-          CareLocal is engineered with strict data minimization: we do not collect or store electronic medical records, prescriptions, or billing data. We capture only the minimal contact info required to hold appointment slots and display your live OPD queue token.
+          {APP_NAME}: {t.privacyPromise}
         </p>
       </div>
 
@@ -137,9 +139,23 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
         </div>
       )}
 
+      {!user && (
+        <div className="space-y-3 rounded-2xl border border-slate-300 bg-white p-4 text-center text-sm text-slate-800">
+          <UserRound className="mx-auto h-8 w-8 text-slate-500" aria-hidden="true" />
+          <p>{t.signInForPrivacy}</p>
+          <button
+            type="button"
+            onClick={onSignIn}
+            className="min-h-12 w-full rounded-xl bg-[#003d9b] font-bold text-white hover:bg-[#002f78] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003d9b]"
+          >
+            {t.signIn}
+          </button>
+        </div>
+      )}
+
       {/* Purpose-Specific Consents List */}
-      <div className="space-y-2.5">
-        <h3 className="text-xs font-bold text-slate-200 px-1">Your Granted Data Consents</h3>
+      {user && <div className="space-y-2.5">
+        <h3 className="text-xs font-bold text-slate-800 px-1">Your Granted Data Consents</h3>
 
         {consents.map((c) => {
           const isActive = !c.withdrawnAt;
@@ -191,21 +207,11 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
             </div>
           );
         })}
-      </div>
+      </div>}
 
       {/* User Data Rights (Portability & Erasure) */}
-      <div className="bg-slate-950 rounded-2xl border border-slate-800 p-4 space-y-3 shadow-xl">
+      {user && <div className="bg-slate-950 rounded-2xl border border-slate-800 p-4 space-y-3 shadow-xl">
         <h3 className="text-xs font-bold text-slate-200">Exercise DPDP Data Rights</h3>
-
-        <div className="space-y-2">
-          <label className="block text-[11px] text-slate-400">Enter Mobile Number to Verify Identity</label>
-          <input
-            type="text"
-            value={phoneForExport}
-            onChange={(e) => setPhoneForExport(e.target.value)}
-            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none"
-          />
-        </div>
 
         <div className="grid grid-cols-2 gap-2 pt-1">
           <button
@@ -231,7 +237,7 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
             <pre className="whitespace-pre-wrap">{exportJson}</pre>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 };

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
+import { APP_NAME } from '../../config';
 import { createBackendApp } from '../../server/app';
 import { dbService } from '../../services/db';
 import { authService } from '../../services/authService';
@@ -9,7 +10,7 @@ const app = createBackendApp();
 describe('Swagger & API Schema Validation Test Suite', () => {
   beforeEach(async () => {
     localStorage.clear();
-    authService.resetToDemoProfiles();
+    authService.reset();
     await dbService.resetToSeedData();
   });
 
@@ -21,7 +22,7 @@ describe('Swagger & API Schema Validation Test Suite', () => {
       expect(res.headers['content-type']).toContain('application/json');
       expect(res.body.openapi).toBe('3.0.3');
       expect(res.body.info).toBeDefined();
-      expect(res.body.info.title).toContain('MediCareLocal');
+      expect(res.body.info.title).toContain(APP_NAME);
       expect(res.body.info.version).toBe('1.0.0');
       expect(res.body.paths).toBeDefined();
       expect(Object.keys(res.body.paths).length).toBeGreaterThanOrEqual(15);
@@ -50,13 +51,13 @@ describe('Swagger & API Schema Validation Test Suite', () => {
         .send({
           endpoint: '/api/auth/otp/request',
           method: 'POST',
-          payload: { phone: '9876543210' },
+          payload: { phone: '0000000001' },
         });
 
       expect(res.status).toBe(200);
       expect(res.body.valid).toBe(true);
       expect(res.body.errors).toHaveLength(0);
-      expect(res.body.validatedData.phone).toBe('9876543210');
+      expect(res.body.validatedData.phone).toBe('0000000001');
     });
 
     it('should catch invalid Indian mobile numbers in OTP payload', async () => {
@@ -76,8 +77,8 @@ describe('Swagger & API Schema Validation Test Suite', () => {
 
     it('should validate complete doctor registration payload against Swagger schemas', async () => {
       const validDoctorPayload = {
-        name: 'Dr. S. K. Mukherjee',
-        phone: '9876543210',
+        name: 'Dr. Test Person',
+        phone: '0000000001',
         specialty: 'Orthopedics',
         registrationNumber: 'WBMC-49210',
         stateMedicalCouncil: 'West Bengal Medical Council',
@@ -105,7 +106,7 @@ describe('Swagger & API Schema Validation Test Suite', () => {
     it('should reject doctor registration with consultation fee exceeding legal platform maximum', async () => {
       const invalidFeePayload = {
         name: 'Dr. Excessive Fee',
-        phone: '9876543210',
+        phone: '0000000001',
         specialty: 'Surgery',
         registrationNumber: 'NMC-99210',
         stateMedicalCouncil: 'NMC',
@@ -133,11 +134,8 @@ describe('Swagger & API Schema Validation Test Suite', () => {
       const validBookingPayload = {
         slotId: 's101',
         holdToken: 'hold_sample_abc',
-        patientName: 'Kunal Ray',
-        patientPhone: '9876543210',
-        patientAge: 42,
-        patientGender: 'male',
-        symptoms: 'Fever and cold',
+        patientName: 'Test Person',
+        patientPhone: '0000000001',
         dpdpConsentAccepted: true,
       };
 
@@ -157,8 +155,8 @@ describe('Swagger & API Schema Validation Test Suite', () => {
       const nonConsentedPayload = {
         slotId: 's101',
         holdToken: 'hold_sample_abc',
-        patientName: 'Kunal Ray',
-        patientPhone: '9876543210',
+        patientName: 'Test Person',
+        patientPhone: '0000000001',
         dpdpConsentAccepted: false,
       };
 
@@ -202,28 +200,15 @@ describe('Swagger & API Schema Validation Test Suite', () => {
 
       const validRes = await request(app)
         .post('/api/auth/otp/request')
-        .send({ phone: '9876543210' });
+        .send({ phone: '0000000001' });
 
       expect(validRes.status).toBe(200);
       expect(validRes.body.success).toBe(true);
     });
 
-    it('POST /api/triage/assess - should enforce minimum symptom description length', async () => {
-      const shortRes = await request(app)
-        .post('/api/triage/assess')
-        .send({ symptoms: 'a' });
-
-      expect(shortRes.status).toBe(400);
-      expect(shortRes.body.success).toBe(false);
-
-      const validRes = await request(app)
-        .post('/api/triage/assess')
-        .send({ symptoms: 'Chest pain and blood pressure palpitation' });
-
-      expect(validRes.status).toBe(200);
-      expect(validRes.body.success).toBe(true);
-      expect(validRes.body.data.categoryName).toBe('Cardiologist');
-      expect(validRes.body.data.suggestedCategoryId).toBe('cat-cardio');
+    it('has no route that takes a description of a health problem', async () => {
+      const res = await request(app).post('/api/triage/assess').send({ symptoms: 'Chest pain' });
+      expect(res.status).toBe(404);
     });
 
     it('POST /api/reviews - should reject ratings outside 1.0 - 5.0 range', async () => {
@@ -231,8 +216,8 @@ describe('Swagger & API Schema Validation Test Suite', () => {
         .post('/api/reviews')
         .send({
           doctorId: 'doc-1',
-          patientName: 'Pooja Roy',
-          patientPhone: '9876543210',
+          patientName: 'Test Person',
+          patientPhone: '0000000001',
           rating: 6.5,
           text: 'Great doctor',
         });

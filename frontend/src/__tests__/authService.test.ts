@@ -1,154 +1,68 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { authService, DEMO_PRESET_PROFILES } from '../services/authService';
+import { describe, expect, it } from 'vitest';
+import { DEMO_CODE } from '../demo/demoCode';
+import { authService } from '../services/authService';
 
-describe('AuthService Multi-Entity Engine', () => {
-  beforeEach(() => {
+describe('patient sign-in', () => {
+  it('signs in with a phone number or email and the right code', () => {
+    expect(authService.loginCustomer('+91 00000 00001', DEMO_CODE).success).toBe(true);
+    expect(authService.getCurrentUser()?.id).toBe('pat-001');
+    authService.logout();
+    expect(authService.getCurrentUser()).toBeNull();
+    expect(authService.loginCustomer('patient1@example.com', DEMO_CODE).success).toBe(true);
+  });
+
+  it('refuses a wrong or empty code, an unknown number and a part of a number', () => {
+    expect(authService.loginCustomer('0000000001', '')).toEqual({ success: false, reason: 'wrong_details' });
+    expect(authService.loginCustomer('0000000001', '000000')).toEqual({ success: false, reason: 'wrong_details' });
+    expect(authService.loginCustomer('0000000099', DEMO_CODE)).toEqual({ success: false, reason: 'no_account' });
+    expect(authService.loginCustomer('1', DEMO_CODE)).toEqual({ success: false, reason: 'no_account' });
+    expect(authService.getCurrentUser()).toBeNull();
+  });
+
+  it('keeps only name, phone number and email for a new patient', () => {
+    const user = authService.registerCustomer({ name: ' Test Person ', phone: '0000000099', email: 'test@example.com' });
+    expect(user).toEqual({ id: 'pat-0000000099', name: 'Test Person', phone: '0000000099', email: 'test@example.com', role: 'patient' });
+    authService.logout();
+    expect(authService.loginCustomer('0000000099', DEMO_CODE).success).toBe(true);
+  });
+
+  it('writes nothing about the person to browser storage', () => {
     localStorage.clear();
+    sessionStorage.clear();
+    authService.loginCustomer('0000000001', DEMO_CODE);
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+  });
+});
+
+describe('staff sign-in', () => {
+  it('needs the registration number as well for a doctor', () => {
+    expect(authService.loginDoctor('0000000201', 'WRONG', DEMO_CODE).success).toBe(false);
+    expect(authService.loginDoctor('0000000201', 'DEMO-DOC-0001', DEMO_CODE).success).toBe(true);
+    expect(authService.getCurrentUser()).toMatchObject({ role: 'doctor', id: 'doc-001' });
   });
 
-  describe('Customer (Patient) Authentication & Onboarding', () => {
-    it('should login existing customer by registered phone or email', () => {
-      const res = authService.loginCustomer('9876543210');
-      expect(res.success).toBe(true);
-      expect(res.user?.role).toBe('patient');
-      expect(res.user?.name).toBe('Rahul Sharma');
-      expect(authService.getCurrentUser().id).toBe('pat-001');
-    });
-
-    it('should register a new customer with full demographic and medical profile', () => {
-      const newCustomer = authService.registerCustomer({
-        name: 'Sunita Mehra',
-        phone: '9845099887',
-        email: 'sunita.mehra@example.com',
-        age: 42,
-        gender: 'Female',
-        bloodGroup: 'B+',
-        allergies: 'Aspirin',
-        medicalHistory: 'Type 2 Diabetes',
-        address: '14th Cross, Malleshwaram',
-        pinCode: '560003',
-      });
-
-      expect(newCustomer.id).toContain('pat-');
-      expect(newCustomer.name).toBe('Sunita Mehra');
-      expect(newCustomer.bloodGroup).toBe('B+');
-      expect(newCustomer.allergies).toBe('Aspirin');
-      expect(authService.getCurrentUser().name).toBe('Sunita Mehra');
-
-      // Verify customer can login again
-      const loginRes = authService.loginCustomer('9845099887');
-      expect(loginRes.success).toBe(true);
-      expect(loginRes.user?.name).toBe('Sunita Mehra');
-    });
-
-    it('should allow customer to update their profile and add family dependents', () => {
-      authService.loginCustomer('9876543210');
-      const currentUser = authService.getCurrentUser();
-
-      const updated = authService.updateCurrentUser({
-        allergies: 'Penicillin, Shellfish',
-        dependents: [
-          ...(currentUser.dependents || []),
-          {
-            id: 'dep-test-1',
-            name: 'Ananya Sharma',
-            relation: 'Daughter',
-            age: 4,
-            gender: 'Female',
-            bloodGroup: 'O+',
-          },
-        ],
-      });
-
-      expect(updated.allergies).toBe('Penicillin, Shellfish');
-      expect(updated.dependents?.length).toBeGreaterThanOrEqual(3);
-    });
+  it('signs in a clinic and an admin only with the code', () => {
+    expect(authService.loginClinic('0000000101', '111111').success).toBe(false);
+    expect(authService.loginClinic('0000000101', DEMO_CODE).success).toBe(true);
+    expect(authService.loginAdmin('admin@example.com', '111111').success).toBe(false);
+    expect(authService.loginAdmin('admin@example.com', DEMO_CODE).success).toBe(true);
+    expect(authService.getCurrentUser()?.role).toBe('admin');
   });
 
-  describe('Doctor (Practitioner) Authentication & Onboarding', () => {
-    it('should login doctor with phone, email, or NMC registration number', () => {
-      const res = authService.loginDoctor('9820011223', 'KMC/2012/89402');
-      expect(res.success).toBe(true);
-      expect(res.user?.role).toBe('doctor');
-      expect(res.user?.name).toContain('Dr. Arisudan Sengupta');
-    });
-
-    it('should register a new doctor with clinical credentials and specialty', () => {
-      const newDoc = authService.registerDoctorUser({
-        name: 'Dr. Vivek Nair',
-        phone: '9845012340',
-        email: 'dr.vivek@orthocare.in',
-        regNumber: 'KMC/2018/77210',
-        qualification: 'MBBS, MS (Orthopaedics)',
-        specialization: 'Orthopaedic Surgeon',
-        experienceYears: 12,
-        consultationFee: 750,
-        languages: ['English', 'Hindi', 'Malayalam'],
-        associatedClinicId: 'cln-001',
-      });
-
-      expect(newDoc.role).toBe('doctor');
-      expect(newDoc.regNumber).toBe('KMC/2018/77210');
-      expect(newDoc.consultationFee).toBe(750);
-      expect(authService.getCurrentUser().id).toBe(newDoc.id);
-    });
+  it('does not let a patient in through a staff form', () => {
+    expect(authService.loginAdmin('patient1@example.com', DEMO_CODE).success).toBe(false);
+    expect(authService.loginClinic('0000000001', DEMO_CODE).success).toBe(false);
   });
+});
 
-  describe('Clinic (Establishment) Authentication & Onboarding', () => {
-    it('should login clinic front desk with landline or email', () => {
-      const res = authService.loginClinic('08025531001');
-      expect(res.success).toBe(true);
-      expect(res.user?.role).toBe('clinic');
-      expect(res.user?.clinicRegistrationNumber).toBe('CEA/KA/BLR/2024/0981');
-    });
-
-    it('should register a new clinic establishment with CEA license and facilities', () => {
-      const newClinic = authService.registerClinicUser({
-        name: 'MedPlus Multispecialty Clinic',
-        phone: '08026789000',
-        email: 'desk@medpluscare.in',
-        clinicRegistrationNumber: 'CEA/KA/BLR/2025/4412',
-        address: '22nd Main, JP Nagar 5th Phase',
-        pinCode: '560078',
-        facilities: ['Pharmacy', 'X-Ray', 'Sample Collection'],
-        chamberCount: 5,
-        openingHours: '08:00 AM - 10:00 PM',
-      });
-
-      expect(newClinic.role).toBe('clinic');
-      expect(newClinic.clinicRegistrationNumber).toBe('CEA/KA/BLR/2025/4412');
-      expect(newClinic.chamberCount).toBe(5);
-      expect(authService.getCurrentUser().name).toBe('MedPlus Multispecialty Clinic');
-    });
-  });
-
-  describe('Admin (Platform Governance) Authentication', () => {
-    it('should authenticate admin with valid TOTP MFA code 894021', () => {
-      const validRes = authService.loginAdmin('894021');
-      expect(validRes.success).toBe(true);
-      expect(validRes.user?.role).toBe('admin');
-      expect(validRes.user?.mfaVerified).toBe(true);
-    });
-
-    it('should reject invalid MFA codes for admin portal access', () => {
-      const invalidRes = authService.loginAdmin('111111');
-      expect(invalidRes.success).toBe(false);
-      expect(invalidRes.error).toContain('Invalid MFA TOTP Code');
-    });
-  });
-
-  describe('Persona Switching & Listener Subscription', () => {
-    it('should notify subscribers when switching personas or updating state', () => {
-      let notifiedUser = null;
-      const unsubscribe = authService.subscribe((user) => {
-        notifiedUser = user;
-      });
-
-      authService.switchProfile(DEMO_PRESET_PROFILES[3]); // Dr. Ananya Roy
-      expect(notifiedUser).toBeDefined();
-      expect((notifiedUser as any)?.name).toContain('Dr. Ananya Roy');
-
-      unsubscribe();
-    });
+describe('listeners', () => {
+  it('hear about every change until they unsubscribe', () => {
+    const seen: (string | null)[] = [];
+    const stop = authService.subscribe((user) => seen.push(user?.id ?? null));
+    authService.viewAsDemoPerson('doc-002');
+    authService.viewAsDemoPerson(null);
+    stop();
+    authService.viewAsDemoPerson('doc-001');
+    expect(seen).toEqual([null, 'doc-002', null]);
   });
 });

@@ -29,12 +29,12 @@ describe('Backend API: Doctors Directory & Search', () => {
   });
 
   it('GET /api/doctors - should search doctor name by query', async () => {
-    const res = await request(app).get('/api/doctors?search=Rajesh');
+    const res = await request(app).get('/api/doctors?search=Asha');
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.length).toBeGreaterThan(0);
-    expect(res.body.data[0].name).toContain('Rajesh');
+    expect(res.body.data[0].name).toContain('Asha');
   });
 
   it('GET /api/doctors/:id - should return single doctor profile along with slots and reviews', async () => {

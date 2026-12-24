@@ -16,7 +16,7 @@ import {
   RefreshCw 
 } from 'lucide-react';
 import { SyncQueueItem } from '../../types';
-import { dbService } from '../../services/db';
+import { DB_NAME, STORAGE_PREFIX, dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
 
 interface OfflineDiagnosticsModalProps {
@@ -59,7 +59,7 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
       dbService.getSlotsByDoctor('doc-001'),
       dbService.getBookings(),
       dbService.getReviewsByDoctor('doc-001', true),
-      dbService.getConsentsBySubject('pat-default'),
+      dbService.getConsentsBySubject('pat-001'),
       dbService.getAuditLogs(),
       dbService.getSyncQueue(),
     ]);
@@ -87,9 +87,11 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
   };
 
   const executeResetData = () => {
-    localStorage.clear();
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(STORAGE_PREFIX))
+      .forEach((key) => localStorage.removeItem(key));
     if (window.indexedDB) {
-      window.indexedDB.deleteDatabase('CareLocal_DB_v1');
+      window.indexedDB.deleteDatabase(DB_NAME);
     }
     window.location.reload();
   };

@@ -4,11 +4,9 @@ import {
   Building2, 
   CheckCircle2, 
   XCircle, 
-  FileText, 
   Clock, 
   Users, 
   Database, 
-  Lock, 
   Search, 
   AlertCircle,
   Download,
@@ -29,10 +27,12 @@ import { ApiSwaggerConsole } from './ApiSwaggerConsole';
 import { ApplicationLogsConsole } from './ApplicationLogsConsole';
 
 interface AdminPortalProps {
+  /** The signed-in admin, written in the audit log for every decision. */
+  adminId: string;
   currentLanguage: LanguageCode;
 }
 
-export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => {
+export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLanguage }) => {
   const t = TRANSLATIONS[currentLanguage];
   const [activeTab, setActiveTab] = useState<'approvals' | 'categories' | 'dpdp_requests' | 'audit_logs' | 'app_logs' | 'api_swagger'>('approvals');
   const [clinics, setClinics] = useState<Clinic[]>([]);
@@ -62,7 +62,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => 
 
   const handleApproveClinic = async (clinicId: string) => {
     nativeFeedback.tap();
-    await dbService.approveClinic(clinicId, 'RootAdmin_Govind');
+    await dbService.approveClinic(clinicId, adminId);
     nativeFeedback.success();
     setActionSuccessMsg('Clinic successfully approved and listed in public search!');
     setTimeout(() => setActionSuccessMsg(null), 3000);
@@ -70,10 +70,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => 
   };
 
   const handleRejectClinic = async (clinicId: string) => {
-    const reason = prompt('Please enter rejection reason:', 'Incomplete municipal establishment license');
+    const reason = prompt('Please enter rejection reason:');
     if (!reason) return;
     nativeFeedback.tap();
-    await dbService.rejectClinic(clinicId, reason, 'RootAdmin_Govind');
+    await dbService.rejectClinic(clinicId, reason, adminId);
     nativeFeedback.warning();
     loadAdminData();
   };
@@ -96,10 +96,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => 
             </div>
           </div>
 
-          <span className="bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1.5 rounded-xl border border-emerald-200 flex items-center space-x-1.5 w-fit">
-            <Lock className="w-3.5 h-3.5" />
-            <span>MFA Authenticated</span>
-          </span>
         </div>
 
         {/* Tab Controls */}
@@ -152,6 +148,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => 
             Audit ({auditLogs.length})
           </button>
 
+          {__DEMO__ && (
+            <>
           <button
             id="tab-btn-app-logs"
             onClick={() => { setActiveTab('app_logs'); nativeFeedback.tap(); }}
@@ -164,7 +162,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => 
             <Activity className="w-3.5 h-3.5 text-sky-600 shrink-0" />
             <span>App Logs</span>
           </button>
-
           <button
             id="tab-btn-api-swagger"
             onClick={() => { setActiveTab('api_swagger'); nativeFeedback.tap(); }}
@@ -177,6 +174,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => 
             <FileCode2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
             <span>API Docs</span>
           </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -221,15 +220,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => 
                   <span className="bg-amber-50 text-amber-800 text-[10px] font-bold px-3 py-1 rounded-full border border-amber-200 uppercase w-fit">
                     Pending Verification
                   </span>
-                </div>
-
-                <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-xs space-y-1.5">
-                  <span className="font-bold text-slate-700">Submitted Verification Documents:</span>
-                  <div className="flex items-center space-x-2 text-[11px] text-[#003d9b] bg-white p-2 rounded-xl border border-slate-200/80">
-                    <FileText className="w-4 h-4 text-[#003d9b] shrink-0" />
-                    <span className="font-semibold truncate">Municipal_Establishment_License_2026.pdf</span>
-                    <span className="text-slate-400 font-mono text-[10px] shrink-0">(Verified SHA-256)</span>
-                  </div>
                 </div>
 
                 <div className="flex items-center space-x-2 pt-1 border-t border-slate-100">
@@ -364,12 +354,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentLanguage }) => 
       )}
 
       {/* TAB 5: Application Logs Telemetry Console */}
-      {activeTab === 'app_logs' && (
+      {__DEMO__ && activeTab === 'app_logs' && (
         <ApplicationLogsConsole />
       )}
 
       {/* TAB 6: API Swagger Console & Schema Validation */}
-      {activeTab === 'api_swagger' && (
+      {__DEMO__ && activeTab === 'api_swagger' && (
         <ApiSwaggerConsole />
       )}
     </div>
