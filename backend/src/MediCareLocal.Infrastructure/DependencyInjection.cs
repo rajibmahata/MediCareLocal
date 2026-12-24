@@ -44,7 +44,7 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(MessagingOptions.Section))
             .PostConfigure<IServiceProvider>((options, provider) =>
             {
-                if (options.Provider.Length == 0 && provider.GetService<IHostEnvironment>()?.IsProduction() == false)
+                if (string.IsNullOrEmpty(options.Provider) && provider.GetService<IHostEnvironment>()?.IsProduction() == false)
                 {
                     options.Provider = MessagingOptions.Fake;
                 }

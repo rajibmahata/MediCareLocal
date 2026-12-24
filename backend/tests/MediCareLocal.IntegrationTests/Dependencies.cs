@@ -23,6 +23,8 @@ public class Dependencies : IAsyncLifetime
         ["Mongo:Database"] = "medicarelocal",
         ["Rabbit:Uri"] = _rabbit.GetConnectionString(),
         ["Messaging:Provider"] = "fake",
+        ["Jwt:SigningKey"] = "signing-key-that-only-the-tests-use",
+        ["Fields:EncryptionKey"] = "field-key-that-only-the-tests-use",
     };
 
     public async ValueTask InitializeAsync() => await Task.WhenAll(_mongo.StartAsync(), _rabbit.StartAsync());

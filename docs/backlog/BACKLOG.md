@@ -12,7 +12,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | INFRA-04 | Make CI pass on the real projects | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-02 | Done |
 | INFRA-05 | Errors, logs, audit and transactions | backend-engineer | INFRA-03 | QA-INFRA-03, QA-INFRA-04 | Done |
 | DATA-01 | Import PIN codes and starting categories | backend-engineer | INFRA-05 | QA-DATA-01 | To do |
-| AUTH-01 | Patient login with OTP | backend-engineer | INFRA-05 | QA-AUTH-01 | To do |
+| AUTH-01 | Patient login with OTP | backend-engineer | INFRA-05 | QA-AUTH-01 | Done |
 | AUTH-02 | Staff login with second factor and invitations | backend-engineer | INFRA-05 | QA-AUTH-02 | To do |
 | AUTH-03 | Refresh tokens and logout | backend-engineer | AUTH-01, AUTH-02 | QA-AUTH-03 | To do |
 | AUTH-04 | Policies and tenant isolation | backend-engineer | AUTH-02 | QA-AUTH-04 | To do |
@@ -117,10 +117,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### AUTH-01: Patient login with OTP
 
-- [ ] Limits from SECURITY_PRIVACY.md section 6 are enforced
-- [ ] First login needs name, email, adult confirmation and consent
-- [ ] The code is stored only as a hash
-- [ ] Outside production the code goes to the fake sender
+- [x] Limits from SECURITY_PRIVACY.md section 6 are enforced
+- [x] First login needs name, email, adult confirmation and consent
+- [x] The code is stored only as a hash
+- [x] Outside production the code goes to the fake sender
 
 ### AUTH-02: Staff login with second factor and invitations
 

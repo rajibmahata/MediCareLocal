@@ -3,6 +3,7 @@ using MediCareLocal.Api.Errors;
 using MediCareLocal.Api.RateLimiting;
 using MediCareLocal.Application.Results;
 using MediCareLocal.Application.Transactions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Logging;
@@ -11,6 +12,7 @@ namespace MediCareLocal.IntegrationTests;
 
 /// <summary>Stands in for real endpoints. It exists in the tests only.</summary>
 [ApiController]
+[AllowAnonymous]
 [Route("probe")]
 public sealed partial class ProbeController(ILogger<ProbeController> logger) : ControllerBase
 {

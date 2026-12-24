@@ -13,7 +13,7 @@
     { "id": "DATA-01", "phase": 1, "title": "Import PIN codes and starting categories", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["DATA_MODEL.md"], "qa": ["QA-DATA-01"], "status": "todo",
       "acceptance": ["Command imports the India Post file and can be run again safely", "PIN codes without a location are listed in a report", "Starter doctor categories exist in English, Hindi and Bengali"] },
 
-    { "id": "AUTH-01", "phase": 1, "title": "Patient login with OTP", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["SECURITY_PRIVACY.md", "ARCHITECTURE.md", "api/openapi.yaml"], "qa": ["QA-AUTH-01"], "status": "todo",
+    { "id": "AUTH-01", "phase": 1, "title": "Patient login with OTP", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["SECURITY_PRIVACY.md", "ARCHITECTURE.md", "api/openapi.yaml"], "qa": ["QA-AUTH-01"], "status": "done",
       "acceptance": ["Limits from SECURITY_PRIVACY.md section 6 are enforced", "First login needs name, email, adult confirmation and consent", "The code is stored only as a hash", "Outside production the code goes to the fake sender"] },
     { "id": "AUTH-02", "phase": 1, "title": "Staff login with second factor and invitations", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["SECURITY_PRIVACY.md", "ARCHITECTURE.md"], "qa": ["QA-AUTH-02"], "status": "todo",
       "acceptance": ["Email and password, TOTP for admin roles and clinic admin", "Invitation link works once and ends after 72 hours", "Password reset gives the same answer for unknown emails", "Seed command creates the first root admin"] },

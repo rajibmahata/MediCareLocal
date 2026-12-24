@@ -62,13 +62,19 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `userId`, `userType`, `tokenHash`, `familyId`, `expiresAt`, `usedAt`, `revokedAt`
 
 ### otpChallenges
-`phoneHash`, `codeHash`, `attempts`, `expiresAt`
+`phoneEncrypted` P, `codeHash`, `attempts`, `expiresAt`, `confirmedAt` (right code, but the profile was missing), `usedAt`. The phone is needed to create the patient, so it is encrypted and not only hashed.
+
+### otpSendLimits
+`_id` = hash of the phone, `sentAt[]`, `expiresAt`. Counts the codes sent to one phone in 15 minutes.
+
+### fakeMessages
+What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `locale`, `subject`, `text` P. A login code is in the `text`, so in production the login refuses to use the fake sender.
 
 ### verificationDocuments
 `doctorId`, `storageKey`, `contentType`, `sha256`, `uploadedAt`, `deleteAfter`. The file lives outside the web root, encrypted.
 
 ### consents
-`subjectType`, `subjectId`, `purpose`, `noticeVersion`, `locale`, `grantedAt`, `withdrawnAt`
+`subjectType` (PATIENT, STAFF), `subjectId`, `purpose`, `noticeVersion`, `locale`, `grantedAt`, `withdrawnAt`
 
 ### dataRequests
 `subjectType`, `subjectId`, `type` (EXPORT, ERASE, CORRECT), `status`, `dueAt`, `completedAt`
@@ -120,7 +126,9 @@ One document for each setting, with `updatedBy`.
 | reviews | `doctorId, visible, createdAt desc` | Public list |
 | patients | `phone` unique, where `status` is ACTIVE | Login |
 | staffUsers | `email` unique | Login |
-| otpChallenges | `expiresAt` TTL | These may be deleted |
+| otpChallenges | `expiresAt` TTL, 5 minutes later | These may be deleted |
+| otpSendLimits | `expiresAt` TTL | These may be deleted |
+| fakeMessages | `createdAt` TTL, 1 day | These may be deleted |
 | refreshTokens | `expiresAt` TTL | These may be deleted |
 | outbox | `status, nextAttemptAt` | Worker |
 | notifications | `eventId, recipientId, channel` unique | No double sending |

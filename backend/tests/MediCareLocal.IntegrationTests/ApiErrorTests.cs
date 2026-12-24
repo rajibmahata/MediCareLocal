@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace MediCareLocal.IntegrationTests;
 
@@ -69,6 +71,21 @@ public sealed class ApiErrorTests(SharedDependencies shared) : IAsyncLifetime
 
         var error = await ReadError(response, HttpStatusCode.UnprocessableEntity, "VALIDATION_FAILED");
         Assert.Equal(["name"], error.GetProperty("fields").EnumerateObject().Select(field => field.Name));
+    }
+
+    // By default Serilog has one logger for the whole process, and the first API that stops closes it.
+    // An API that was still starting then had no logs and no trace ids.
+    [Fact]
+    public async Task Logging_WhenAnotherApiInTheProcessStops_KeepsWorking()
+    {
+        await using (var other = new ApiFactory(shared.Settings))
+        {
+            other.CreateClient().Dispose();
+        }
+
+        var logger = _api.Services.GetRequiredService<ILoggerFactory>().CreateLogger("MadeLater");
+
+        Assert.True(logger.IsEnabled(LogLevel.Error));
     }
 
     internal static async Task<JsonElement> ReadError(HttpResponseMessage response, HttpStatusCode status, string code)

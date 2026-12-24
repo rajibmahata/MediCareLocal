@@ -1,8 +1,6 @@
 # Operations of openapi.yaml that the API does not have yet.
 # The contract check in the backend tests reads this file. Remove a line when its endpoint is built.
 
-POST /auth/otp
-POST /auth/otp/verify
 POST /auth/staff/login
 POST /auth/staff/totp
 POST /auth/invitations/accept
