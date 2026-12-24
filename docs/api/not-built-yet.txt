@@ -5,13 +5,7 @@ GET /search/clinics
 GET /search/areas
 GET /public/clinics/{slug}
 GET /public/doctors/{slug}
-GET /clinic/doctors
-POST /clinic/doctors
 PUT /clinic/doctors/{doctorId}/certificate
-GET /doctor
-PATCH /doctor
-GET /doctor/affiliations
-POST /doctor/affiliations/{affiliationId}/decision
 PUT /affiliations/{affiliationId}/templates
 GET /sessions
 POST /sessions

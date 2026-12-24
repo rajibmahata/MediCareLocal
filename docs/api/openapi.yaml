@@ -261,19 +261,24 @@ paths:
     get:
       tags: [doctors]
       operationId: listClinicDoctors
+      summary: Only the doctors with an ACTIVE link. A doctor who has not answered a request yet is not in it
       x-policy: clinicStaff
       responses:
         '200': { description: Doctors of the own clinic, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Doctor' } } } } }
     post:
       tags: [doctors]
       operationId: addDoctor
-      summary: Creates the doctor, or a link request when the registration already exists
+      summary: Creates the doctor and an ACTIVE link, or a link request when the registration already exists. Only an ACTIVE clinic can do it
       x-policy: clinicAdmin
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DoctorInput' } } } }
       responses:
         '201': { description: Created as PENDING, content: { application/json: { schema: { $ref: '#/components/schemas/Doctor' } } } }
-        '202': { description: Link request sent to the existing doctor }
-        '422': { $ref: '#/components/responses/Error' }
+        '202': { description: 'The registration exists already, so that doctor gets a link request. A doctor of this clinic who has never logged in gets a new invitation instead, to the email of this request' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'IN_USE when the doctor already works at this clinic or the email belongs to another account, INVALID_STATE_CHANGE when the clinic is not ACTIVE', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'REGISTRATION_NUMBER_REQUIRED when the number is missing or blank, otherwise VALIDATION_FAILED', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/Error' }
   /clinic/doctors/{doctorId}/certificate:
     put:
       tags: [doctors]
@@ -291,18 +296,25 @@ paths:
       operationId: getOwnDoctor
       x-policy: doctor
       responses:
-        '200': { description: Own profile, content: { application/json: { schema: { $ref: '#/components/schemas/Doctor' } } } }
+        '200': { description: Own profile, content: { application/json: { schema: { $ref: '#/components/schemas/OwnDoctor' } } } }
+        '404': { $ref: '#/components/responses/Error' }
     patch:
       tags: [doctors]
       operationId: updateOwnDoctor
+      summary: Changes the fields that are sent. A CLOSED doctor cannot be changed
       x-policy: doctor
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { contactNumber: { type: [string, 'null'] }, contactPublic: { type: boolean }, consultationFee: { type: integer, minimum: 0 }, bio: { type: string, maxLength: 1000 }, education: { type: array, items: { type: string } }, awards: { type: array, items: { type: string } }, links: { type: array, maxItems: 6, items: { $ref: '#/components/schemas/WebLink' } }, languages: { type: array, items: { type: string } }, experienceYears: { type: integer, minimum: 0 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DoctorPatch' } } } }
       responses:
-        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Doctor' } } } }
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/OwnDoctor' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /doctor/affiliations:
     get:
       tags: [doctors]
       operationId: listAffiliations
+      summary: The REQUESTED and ACTIVE links, the oldest first
       x-policy: doctor
       responses:
         '200': { description: Linked clinics and requests, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Affiliation' } } } } }
@@ -310,12 +322,15 @@ paths:
     post:
       tags: [doctors]
       operationId: decideAffiliation
+      summary: Accepts a request, refuses it, or ends an ACTIVE link. Links to other clinics stay as they are
       x-policy: doctor
       parameters: [{ $ref: '#/components/parameters/AffiliationId' }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [accept], properties: { accept: { type: boolean } } } } } }
       responses:
         '200': { description: Decided, content: { application/json: { schema: { $ref: '#/components/schemas/Affiliation' } } } }
+        '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when an ENDED link is accepted, or when a CLOSED doctor accepts', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # ---------- schedule ----------
   /affiliations/{affiliationId}/templates:
@@ -912,16 +927,32 @@ components:
       type: object
       required: [name, email, categoryId, qualification, experienceYears, registrationNumber, registrationCouncil]
       properties:
-        name: { type: string }
+        name: { type: string, minLength: 2, maxLength: 120 }
         email: { type: string, format: email }
         categoryId: { type: string }
-        qualification: { type: string }
-        specialisation: { type: string }
+        qualification: { type: string, minLength: 2, maxLength: 120 }
+        specialisation: { type: string, maxLength: 120 }
         experienceYears: { type: integer, minimum: 0, maximum: 70 }
-        registrationNumber: { type: string, minLength: 1, pattern: '\S' }
-        registrationCouncil: { type: string }
-        contactNumber: { type: string }
-    Doctor: { type: object, required: [id, name, verificationStatus, registrationNumber], properties: { id: { type: string }, name: { type: string }, slug: { type: string }, categoryId: { type: string }, qualification: { type: string }, specialisation: { type: string }, experienceYears: { type: integer }, registrationNumber: { type: string }, registrationCouncil: { type: string }, verificationStatus: { type: string, enum: [PENDING, VERIFIED, REJECTED, SUSPENDED] }, verificationReason: { type: [string, 'null'] }, hidesUsed: { type: integer } } }
+        registrationNumber: { type: string, minLength: 1, maxLength: 60, pattern: '\S', description: Has a letter or a digit }
+        registrationCouncil: { type: string, minLength: 1, maxLength: 120 }
+        contactNumber: { $ref: '#/components/schemas/Phone' }
+    DoctorPatch:
+      type: object
+      properties:
+        contactNumber: { type: string, description: As Phone. An empty text removes it }
+        contactPublic: { type: boolean }
+        consultationFee: { type: integer, minimum: 0, maximum: 100000, description: Rupees }
+        bio: { type: string, maxLength: 1000, description: An empty text removes it }
+        education: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 200 } }
+        awards: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 200 } }
+        links: { type: array, maxItems: 6, items: { $ref: '#/components/schemas/WebLink' } }
+        languages: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 } }
+        experienceYears: { type: integer, minimum: 0, maximum: 70 }
+    Doctor: { type: object, required: [id, name, verificationStatus, registrationNumber], properties: { id: { type: string }, name: { type: string }, slug: { type: string }, categoryId: { type: string }, qualification: { type: string }, specialisation: { type: [string, 'null'] }, experienceYears: { type: integer }, registrationNumber: { type: string }, registrationCouncil: { type: string }, verificationStatus: { type: string, enum: [PENDING, VERIFIED, REJECTED, SUSPENDED, CLOSED] }, verificationReason: { type: [string, 'null'] }, hidesUsed: { type: integer } } }
+    OwnDoctor:
+      allOf:
+        - { $ref: '#/components/schemas/Doctor' }
+        - { type: object, properties: { contactNumber: { type: [string, 'null'] }, contactPublic: { type: boolean }, consultationFee: { type: [integer, 'null'], description: Rupees }, bio: { type: [string, 'null'] }, education: { type: array, items: { type: string } }, awards: { type: array, items: { type: string } }, links: { type: array, items: { $ref: '#/components/schemas/WebLink' } }, languages: { type: array, items: { type: string } } } }
     WebLink: { type: object, required: [label, url], properties: { label: { type: string, maxLength: 40 }, url: { type: string, format: uri, pattern: '^https://' } } }
     Affiliation: { type: object, required: [id, clinicId, clinicName, status], properties: { id: { type: string }, clinicId: { type: string }, clinicName: { type: string }, status: { type: string, enum: [REQUESTED, ACTIVE, ENDED] } } }
     Category: { type: object, required: [id, name, description, parentId, active, sortOrder], properties: { id: { type: string }, name: { $ref: '#/components/schemas/LocalText' }, description: { $ref: '#/components/schemas/LocalText' }, parentId: { type: [string, 'null'] }, active: { type: boolean }, sortOrder: { type: integer } } }

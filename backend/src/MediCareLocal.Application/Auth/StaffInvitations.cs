@@ -37,9 +37,38 @@ public sealed class StaffInvitations(IStaffUserRepository staff, IStaffLinkRepos
             return EmailInUse;
         }
 
-        var link = await AddLinkAsync(transaction, user, cancellationToken);
-        transaction.Publish(new OutboxEvent(InvitedEvent, (LinkId, link.Id)));
+        await SendLinkAsync(transaction, user, cancellationToken);
         return user.Id;
+    }
+
+    /// <summary>
+    /// Sends a new link to a person who has never logged in, and corrects the email when it was typed wrong.
+    /// The caller checks that the account was never used.
+    /// </summary>
+    /// <returns>IN_USE when the new email belongs to another account.</returns>
+    public async Task<Result> InviteAgainAsync(
+        ITransaction transaction, StaffUser user, string email, CancellationToken cancellationToken)
+    {
+        if (user.PasswordHash is not null)
+        {
+            throw new InvalidOperationException("This account is in use.");
+        }
+
+        email = StaffEmail.Normalize(email);
+        if (user.Email != email)
+        {
+            if (await staff.FindByEmailAsync(email, cancellationToken) is not null)
+            {
+                return EmailInUse;
+            }
+
+            user.CorrectEmail(email);
+            await staff.SaveAsync(user, cancellationToken);
+            transaction.Audit(new AuditEntry("STAFF_EMAIL_CORRECTED", "staffUser", user.Id, "email"));
+        }
+
+        await SendLinkAsync(transaction, user, cancellationToken);
+        return Result.Success();
     }
 
     internal async Task AddAsync(ITransaction transaction, StaffUser user, CancellationToken cancellationToken)
@@ -57,5 +86,11 @@ public sealed class StaffInvitations(IStaffUserRepository staff, IStaffLinkRepos
         await links.AddAsync(link, cancellationToken);
         transaction.Audit(new AuditEntry("STAFF_INVITED", "staffUser", user.Id));
         return link;
+    }
+
+    private async Task SendLinkAsync(ITransaction transaction, StaffUser user, CancellationToken cancellationToken)
+    {
+        var link = await AddLinkAsync(transaction, user, cancellationToken);
+        transaction.Publish(new OutboxEvent(InvitedEvent, (LinkId, link.Id)));
     }
 }

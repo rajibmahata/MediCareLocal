@@ -19,7 +19,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | CLINIC-01 | Clinic registration and profile | backend-engineer | AUTH-04, DATA-01 | QA-CLINIC-01, QA-CLINIC-03 | Done |
 | CLINIC-02 | Clinic approval, suspension and admin creation | backend-engineer | CLINIC-01 | QA-CLINIC-02 | To do |
 | DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | Done |
-| DOC-02 | Add doctor and link to clinics | backend-engineer | CLINIC-01, DOC-01 | QA-DOC-02, QA-DOC-04 | To do |
+| DOC-02 | Add doctor and link to clinics | backend-engineer | CLINIC-01, DOC-01 | QA-DOC-02, QA-DOC-04 | Done |
 | DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | To do |
 | SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | To do |
 | SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | To do |
@@ -169,11 +169,11 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### DOC-02: Add doctor and link to clinics
 
-- [ ] BR-1 in the domain, the validator and the unique index
-- [ ] An existing registration creates a link request, without showing private data to the clinic
-- [ ] Doctor accepts or refuses links
-- [ ] Doctor sees all linked clinics
-- [ ] A doctor can give and withdraw the consent staff_account, and the withdrawal ends the listing, instead of the 409 of StaffConsent
+- [x] BR-1 in the domain, the validator and the unique index
+- [x] An existing registration creates a link request, without showing private data to the clinic
+- [x] Doctor accepts or refuses links
+- [x] Doctor sees all linked clinics
+- [x] A doctor can give and withdraw the consent staff_account, and the withdrawal ends the listing, instead of the 409 of StaffConsent
 
 ### DOC-03: Certificate upload and verification
 
@@ -182,6 +182,8 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Verify or reject with reason
 - [ ] Deleted 30 days after the decision
 - [ ] Changing the registration number returns the doctor to PENDING
+- [ ] Verification is refused until the doctor has given the consent staff_account (D-20)
+- [ ] The admin sees other doctors with the same registration number, because a clinic can write the name of a council in another way
 
 ### SEARCH-01: Search by PIN, area or location
 
@@ -240,7 +242,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-07: Suspension flags future bookings
 
-- [ ] Suspending a clinic or doctor blocks open slots and flags bookings, and so does closing a clinic by withdrawing its consent
+- [ ] Suspending a clinic or doctor blocks open slots and flags bookings, and so does closing a clinic or doctor by withdrawing the consent, and ending the link between a doctor and a clinic
 - [ ] Patients are told
 
 ### BOOK-08: Token queue mode and walk-in tokens
@@ -370,6 +372,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Screens D1 to D5, with DoctorPortal.tsx split into parts
 - [ ] Affected patients shown before saving
 - [ ] Calendar file for the calendar of the doctor
+- [ ] After the first login the doctor is asked for the consent staff_account, and link requests of clinics can be accepted and refused
 
 ### UI-06: Connect the admin portal
 

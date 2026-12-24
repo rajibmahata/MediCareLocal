@@ -450,24 +450,22 @@ public sealed class ClinicTests : IAsyncLifetime
         }
     }
 
-    [Theory]
-    [InlineData(UserRole.FrontDesk, HttpStatusCode.Forbidden, "FORBIDDEN")]
-    [InlineData(UserRole.Doctor, HttpStatusCode.Conflict, "INVALID_STATE_CHANGE")]
-    public async Task StaffAccount_OfSomeoneWithoutAClinicOfTheirOwn_IsRefusedAndTheClinicStays(UserRole role, HttpStatusCode status, string code)
+    [Fact]
+    public async Task StaffAccount_OfTheFrontDesk_IsRefusedAndTheClinicStays()
     {
         var clinic = await RegisterClinic();
         var id = await OwnerId();
         await _database.GetCollection<BsonDocument>("staffUsers").UpdateOneAsync(
             new BsonDocument("_id", ObjectId.Parse(id)),
-            Builders<BsonDocument>.Update.Set("role", JsonNamingPolicy.SnakeCaseUpper.ConvertName(role.ToString())),
+            Builders<BsonDocument>.Update.Set("role", "FRONT_DESK"),
             cancellationToken: Cancel);
-        var token = Token(role, id, clinic);
+        var token = Token(UserRole.FrontDesk, id, clinic);
 
         using var withdrawal = await Consent(token, granted: false);
         using var grant = await Consent(token, granted: true);
 
-        await ApiErrorTests.ReadError(withdrawal, status, code);
-        await ApiErrorTests.ReadError(grant, status, code);
+        await ApiErrorTests.ReadError(withdrawal, HttpStatusCode.Forbidden, "FORBIDDEN");
+        await ApiErrorTests.ReadError(grant, HttpStatusCode.Forbidden, "FORBIDDEN");
         Assert.Equal("PENDING", Assert.Single(await All("clinics"))["status"].AsString);
     }
 

@@ -19,9 +19,7 @@ public sealed class InviteFrontDeskHandler(
     IUnitOfWork unitOfWork,
     IClinicRepository clinics,
     StaffInvitations invitations,
-    IOtpRepository sendLimits,
-    ISecrets secrets,
-    TimeProvider time)
+    InvitationLimit limit)
 {
     private static readonly InviteFrontDeskValidator Validator = new();
 
@@ -49,21 +47,13 @@ public sealed class InviteFrontDeskHandler(
             return ClinicErrors.NotActive;
         }
 
-        // The same limit as for a password reset, so that nobody can fill the mailbox of another person.
-        var limit = await sendLimits.GetSendLimitAsync(secrets.Hash(StaffSecrets.InvitedEmail, email), cancellationToken);
-        if (!limit.TrySend(time.GetUtcNow().UtcDateTime, out var wait))
+        if (await limit.CountAsync(email, cancellationToken) is { } tooMany)
         {
-            return new Error(ErrorCode.RateLimited, "Too many invitations for this email.") { RetryAfter = wait };
+            return tooMany;
         }
 
         var invited = await invitations.InviteAsync(
             transaction, email, UserRole.FrontDesk, StaffScope.OfClinic(clinic.Id), cancellationToken);
-        if (!invited.IsSuccess)
-        {
-            return invited.Error;
-        }
-
-        await sendLimits.SaveSendLimitAsync(limit, cancellationToken);
-        return Result.Success();
+        return invited.IsSuccess ? Result.Success() : invited.Error;
     }
 }

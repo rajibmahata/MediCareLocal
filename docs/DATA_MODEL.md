@@ -23,10 +23,10 @@ erDiagram
 `name`, `slug`, `email` P, `phone` P, `address { line1, line2, city, district, state }`, `pinCode`, `location` (GeoJSON Point, **longitude first**), `pinDistanceKm` (from the map pin to the centre of the PIN code, null when that is unknown), `serviceRadiusKm`, `openingHours[]` (`weekday` 1 to 7 from Monday, `opens`, `closes`), `languages[]`, `facilities[]`, `registrationNumber`, `status` (PENDING, ACTIVE, REJECTED, SUSPENDED, CLOSED), `statusReason`, `decidedBy`, `decidedAt`, `hfrId` (null)
 
 ### doctors
-`name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (upper case, no spaces, council and number), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]`, `languages[]`, `verificationStatus`, `verificationReason`, `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `hprId` (null)
+`name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (council and number in upper case, without spaces and signs. A sign between two digits of the number stays, as `-`), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]` (`label`, `url`), `languages[]`, `verificationStatus` (PENDING, VERIFIED, REJECTED, SUSPENDED, CLOSED), `verificationReason`, `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `hprId` (null)
 
 ### affiliations
-`clinicId`, `doctorId`, `status` (REQUESTED, ACTIVE, ENDED), `requestedBy`
+`clinicId`, `doctorId`, `status` (REQUESTED, ACTIVE, ENDED), `requestedBy` (staff user of the clinic). One document for each pair, so a clinic that asks again uses the old one
 
 ### categories
 `name` (by language), `description` (by language), `parentId`, `active`, `sortOrder`, `lockVersion`
@@ -119,9 +119,11 @@ One document for each setting, with `updatedBy`.
 | clinics | `status, pinCode` | PIN search |
 | clinics | `slug` unique | URLs |
 | doctors | `registrationKey` unique | BR-1, no duplicates |
+| doctors | `slug` unique | URLs |
 | doctors | `categoryId, verificationStatus, rankScore desc` | Filter and rank |
 | categories | `parentId` | Subcategories |
 | affiliations | `clinicId, doctorId` unique | One link |
+| affiliations | `doctorId, status` | Clinics of a doctor |
 | sessions | `doctorId, startAt` | Overlap check |
 | slots | `doctorId, startAt` unique, where `status` is OPEN, HELD or BOOKED | BR-4, safety net across clinics |
 | slots | `sessionId, startAt` | Calendar |
@@ -138,6 +140,7 @@ One document for each setting, with `updatedBy`.
 | consents | `subjectId, subjectType, purpose, noticeVersion, locale` unique, where `withdrawnAt` is null | No double consent |
 | staffUsers | `email` unique | Login |
 | staffUsers | `role` | First root admin |
+| staffUsers | `doctorId` | Login of a doctor |
 | staffLinks | `staffUserId` | End older links |
 | staffLinks | `expiresAt` TTL | These may be deleted |
 | otpChallenges | `expiresAt` TTL, 5 minutes later | These may be deleted |
@@ -153,6 +156,8 @@ One document for each setting, with `updatedBy`.
 | auditLogs | `entityType, entityId, at desc` | Viewer |
 | pinCodes | `pinCode, area, district` unique | Lookup, and no duplicates when the import runs again |
 | pinCodes | text on `area, district` | Search by area name |
+
+The collection `doctors` also has a validator that refuses a document without a registration number, council or key, because a unique index accepts one document without a value (BR-1).
 
 `bookings.slotActive` is a boolean kept in step with the status. It is true for CONFIRMED, WAITING, IN_PROGRESS and DONE, and false otherwise, so the index and the queries share one definition of an active booking.
 

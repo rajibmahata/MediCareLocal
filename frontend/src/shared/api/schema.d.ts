@@ -296,9 +296,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Only the doctors with an ACTIVE link. A doctor who has not answered a request yet is not in it */
         get: operations["listClinicDoctors"];
         put?: never;
-        /** Creates the doctor, or a link request when the registration already exists */
+        /** Creates the doctor and an ACTIVE link, or a link request when the registration already exists. Only an ACTIVE clinic can do it */
         post: operations["addDoctor"];
         delete?: never;
         options?: never;
@@ -335,6 +336,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** Changes the fields that are sent. A CLOSED doctor cannot be changed */
         patch: operations["updateOwnDoctor"];
         trace?: never;
     };
@@ -345,6 +347,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The REQUESTED and ACTIVE links, the oldest first */
         get: operations["listAffiliations"];
         put?: never;
         post?: never;
@@ -363,6 +366,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Accepts a request, refuses it, or ends an ACTIVE link. Links to other clinics stay as they are */
         post: operations["decideAffiliation"];
         delete?: never;
         options?: never;
@@ -1133,9 +1137,24 @@ export interface components {
             qualification: string;
             specialisation?: string;
             experienceYears: number;
+            /** @description Has a letter or a digit */
             registrationNumber: string;
             registrationCouncil: string;
+            contactNumber?: components["schemas"]["Phone"];
+        };
+        DoctorPatch: {
+            /** @description As Phone. An empty text removes it */
             contactNumber?: string;
+            contactPublic?: boolean;
+            /** @description Rupees */
+            consultationFee?: number;
+            /** @description An empty text removes it */
+            bio?: string;
+            education?: string[];
+            awards?: string[];
+            links?: components["schemas"]["WebLink"][];
+            languages?: string[];
+            experienceYears?: number;
         };
         Doctor: {
             id: string;
@@ -1143,14 +1162,25 @@ export interface components {
             slug?: string;
             categoryId?: string;
             qualification?: string;
-            specialisation?: string;
+            specialisation?: string | null;
             experienceYears?: number;
             registrationNumber: string;
             registrationCouncil?: string;
             /** @enum {string} */
-            verificationStatus: "PENDING" | "VERIFIED" | "REJECTED" | "SUSPENDED";
+            verificationStatus: "PENDING" | "VERIFIED" | "REJECTED" | "SUSPENDED" | "CLOSED";
             verificationReason?: string | null;
             hidesUsed?: number;
+        };
+        OwnDoctor: components["schemas"]["Doctor"] & {
+            contactNumber?: string | null;
+            contactPublic?: boolean;
+            /** @description Rupees */
+            consultationFee?: number | null;
+            bio?: string | null;
+            education?: string[];
+            awards?: string[];
+            links?: components["schemas"]["WebLink"][];
+            languages?: string[];
         };
         WebLink: {
             label: string;
@@ -1923,14 +1953,34 @@ export interface operations {
                     "application/json": components["schemas"]["Doctor"];
                 };
             };
-            /** @description Link request sent to the existing doctor */
+            /** @description The registration exists already, so that doctor gets a link request. A doctor of this clinic who has never logged in gets a new invitation instead, to the email of this request */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            422: components["responses"]["Error"];
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description IN_USE when the doctor already works at this clinic or the email belongs to another account, INVALID_STATE_CHANGE when the clinic is not ACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REGISTRATION_NUMBER_REQUIRED when the number is missing or blank, otherwise VALIDATION_FAILED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["Error"];
         };
     };
     uploadCertificate: {
@@ -1976,9 +2026,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Doctor"];
+                    "application/json": components["schemas"]["OwnDoctor"];
                 };
             };
+            404: components["responses"]["Error"];
         };
     };
     updateOwnDoctor: {
@@ -1990,17 +2041,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    contactNumber?: string | null;
-                    contactPublic?: boolean;
-                    consultationFee?: number;
-                    bio?: string;
-                    education?: string[];
-                    awards?: string[];
-                    links?: components["schemas"]["WebLink"][];
-                    languages?: string[];
-                    experienceYears?: number;
-                };
+                "application/json": components["schemas"]["DoctorPatch"];
             };
         };
         responses: {
@@ -2010,9 +2051,13 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Doctor"];
+                    "application/json": components["schemas"]["OwnDoctor"];
                 };
             };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     listAffiliations: {
@@ -2061,7 +2106,17 @@ export interface operations {
                     "application/json": components["schemas"]["Affiliation"];
                 };
             };
+            400: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when an ENDED link is accepted, or when a CLOSED doctor accepts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     setWeeklyPattern: {

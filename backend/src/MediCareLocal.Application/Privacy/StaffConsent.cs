@@ -1,40 +1,33 @@
 using MediCareLocal.Application.Auth;
 using MediCareLocal.Application.Clinics;
+using MediCareLocal.Application.Doctors;
 using MediCareLocal.Application.Results;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Domain;
 using MediCareLocal.Domain.Auth;
-using MediCareLocal.Domain.Clinics;
 using MediCareLocal.Domain.Privacy;
 
 namespace MediCareLocal.Application.Privacy;
 
 /// <summary>
-/// The consent <c>staff_account</c> of the owner of a clinic. A withdrawal closes the clinic in the same
-/// transaction, so its listing ends at once. Giving it again sends the clinic back to the admins.
+/// The consent <c>staff_account</c> of a doctor, or of the owner of a clinic. A withdrawal closes the doctor or
+/// the clinic in the same transaction, so the listing ends at once. Giving it again sends it back to the admins.
 /// </summary>
 public sealed class StaffConsent(
-    IConsentRepository consents, IStaffUserRepository staff, IClinicRepository clinics, TimeProvider time)
+    IConsentRepository consents, IStaffUserRepository staff, IClinicRepository clinics, IDoctorRepository doctors, TimeProvider time)
 {
-    // Doctors do not exist yet, so a withdrawal could not end the listing as the notice promises. DOC-02 opens it.
-    private static readonly Error DoctorsNotBuilt = new(ErrorCode.InvalidStateChange, "This consent cannot be changed yet.");
-
     internal async Task<Result<Consent>> SetAsync(
         ITransaction transaction, string staffUserId, SetConsent request, CancellationToken cancellationToken)
     {
         var user = await staff.FindAsync(staffUserId, cancellationToken);
-        if (user is { Role: UserRole.Doctor })
-        {
-            return DoctorsNotBuilt;
-        }
 
         // The front desk and the admins have no listing that this consent is for.
-        if (user is { Role: not UserRole.ClinicAdmin })
+        if (user is { Role: not (UserRole.ClinicAdmin or UserRole.Doctor) })
         {
             return SetConsentHandler.OtherRole;
         }
 
-        if (user is null || await clinics.FindOwnAsync(cancellationToken) is not { } clinic)
+        if (user is null || await FindListingAsync(user.Role, cancellationToken) is not { } listing)
         {
             return SetConsentHandler.NeverGiven;
         }
@@ -43,8 +36,8 @@ public sealed class StaffConsent(
             .Where(consent => consent.Purpose == request.Purpose)
             .ToList();
         return request.Granted
-            ? await GrantAsync(transaction, staffUserId, clinic, granted, request, cancellationToken)
-            : await WithdrawAsync(transaction, staffUserId, clinic, granted, request.Purpose, cancellationToken);
+            ? await GrantAsync(transaction, staffUserId, listing, granted, request, cancellationToken)
+            : await WithdrawAsync(transaction, staffUserId, listing, granted, request.Purpose, cancellationToken);
     }
 
     /// <summary>Records the consent of a person who has just joined.</summary>
@@ -58,10 +51,24 @@ public sealed class StaffConsent(
         return consent;
     }
 
+    private async Task<Listing?> FindListingAsync(UserRole role, CancellationToken cancellationToken)
+    {
+        if (role == UserRole.Doctor)
+        {
+            return await doctors.FindOwnAsync(cancellationToken) is { } doctor
+                ? new Listing("DOCTOR", "doctor", doctor.Id, "verificationStatus", doctor.Close, doctor.Reopen, cancel => doctors.SaveAsync(doctor, cancel))
+                : null;
+        }
+
+        return await clinics.FindOwnAsync(cancellationToken) is { } clinic
+            ? new Listing("CLINIC", "clinic", clinic.Id, "status", clinic.Close, clinic.Reopen, cancel => clinics.SaveAsync(clinic, cancel))
+            : null;
+    }
+
     private async Task<Result<Consent>> GrantAsync(
         ITransaction transaction,
         string staffUserId,
-        Clinic clinic,
+        Listing listing,
         List<Consent> granted,
         SetConsent request,
         CancellationToken cancellationToken)
@@ -73,20 +80,20 @@ public sealed class StaffConsent(
         }
 
         var added = await AddAsync(transaction, staffUserId, request.NoticeVersion, request.Locale!.Value, cancellationToken);
-        if (clinic.Reopen())
+        if (listing.Reopen())
         {
-            transaction.Audit(new AuditEntry("CLINIC_REOPENED", "clinic", clinic.Id, "status"));
+            transaction.Audit(listing.Changed("REOPENED"));
         }
 
-        // Every change of consent also writes the clinic. So a grant and a withdrawal at the same time collide, and one runs again.
-        await clinics.SaveAsync(clinic, cancellationToken);
+        // Every change of consent also writes the listing. So a grant and a withdrawal at the same time collide, and one runs again.
+        await listing.SaveAsync(cancellationToken);
         return added;
     }
 
     private async Task<Result<Consent>> WithdrawAsync(
         ITransaction transaction,
         string staffUserId,
-        Clinic clinic,
+        Listing listing,
         List<Consent> granted,
         string purpose,
         CancellationToken cancellationToken)
@@ -104,12 +111,19 @@ public sealed class StaffConsent(
             transaction.Audit(new AuditEntry("CONSENT_WITHDRAWN", "consent", consent.Id, "withdrawnAt"));
         }
 
-        if (clinic.Close())
+        if (listing.Close())
         {
-            transaction.Audit(new AuditEntry("CLINIC_CLOSED", "clinic", clinic.Id, "status"));
+            transaction.Audit(listing.Changed("CLOSED"));
         }
 
-        await clinics.SaveAsync(clinic, cancellationToken);
+        await listing.SaveAsync(cancellationToken);
         return granted.MaxBy(consent => consent.GrantedAt)!;
+    }
+
+    /// <summary>The clinic or the doctor that the public sees while there is a consent.</summary>
+    private sealed record Listing(
+        string Name, string EntityType, string Id, string StatusField, Func<bool> Close, Func<bool> Reopen, Func<CancellationToken, Task> SaveAsync)
+    {
+        public AuditEntry Changed(string how) => new($"{Name}_{how}", EntityType, Id, StatusField);
     }
 }
