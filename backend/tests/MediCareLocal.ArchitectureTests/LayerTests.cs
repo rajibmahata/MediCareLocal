@@ -9,7 +9,7 @@ public sealed class LayerTests
 
     [Theory]
     [MemberData(nameof(Layers))]
-    public void Project_file_references_only_what_its_layer_allows(string layer)
+    public void ProjectFile_ReferencesOnlyWhatItsLayerAllows(string layer)
     {
         var project = XDocument.Load(Path.Combine(SourceFolder(), $"MediCareLocal.{layer}", $"MediCareLocal.{layer}.csproj"));
         var projects = project.Descendants("ProjectReference")
@@ -22,7 +22,7 @@ public sealed class LayerTests
     // Also catches a type that arrives through another package.
     [Theory]
     [MemberData(nameof(Layers))]
-    public void Compiled_code_uses_only_what_its_layer_allows(string layer)
+    public void CompiledCode_UsesOnlyWhatItsLayerAllows(string layer)
     {
         var references = Assembly.Load($"MediCareLocal.{layer}").GetReferencedAssemblies().Select(a => a.Name!);
 
@@ -30,7 +30,7 @@ public sealed class LayerTests
     }
 
     [Fact]
-    public void Every_project_has_a_layer_rule()
+    public void SourceFolder_EveryProjectHasALayerRule()
     {
         var projects = Directory.GetDirectories(SourceFolder())
             .Select(folder => Path.GetFileName(folder)["MediCareLocal.".Length..]);
@@ -48,8 +48,10 @@ public sealed class LayerTests
     [InlineData("Application", "Microsoft.AspNetCore.Http.Abstractions")]
     [InlineData("Infrastructure", "MediCareLocal.Api")]
     [InlineData("Api", "MediCareLocal.Worker")]
+    [InlineData("Api", "MongoDB.Driver")]
     [InlineData("Worker", "MediCareLocal.Api")]
-    public void The_rules_reject_a_wrong_direction(string layer, string reference)
+    [InlineData("Worker", "RabbitMQ.Client")]
+    public void Violations_WhenDirectionIsWrong_ReportsTheReference(string layer, string reference)
     {
         Assert.Equal([reference], LayerRules.Violations(layer, [reference]));
     }

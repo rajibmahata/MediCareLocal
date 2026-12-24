@@ -14,7 +14,7 @@ public sealed class WorkerHealthTests : IDisposable
     public void Dispose() => File.Delete(_readinessFile);
 
     [Fact]
-    public async Task Health_is_0_only_while_the_worker_is_ready()
+    public async Task Health_Is0OnlyWhileTheWorkerIsReady()
     {
         await using var dependencies = new Dependencies();
         await dependencies.InitializeAsync();
