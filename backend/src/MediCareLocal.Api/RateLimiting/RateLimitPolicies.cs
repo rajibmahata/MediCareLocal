@@ -1,0 +1,32 @@
+namespace MediCareLocal.Api.RateLimiting;
+
+/// <summary>The named limits. An endpoint picks one with <c>[EnableRateLimiting(RateLimitPolicies.Search)]</c>.</summary>
+public static class RateLimitPolicies
+{
+    public const string Search = "search";
+    public const string Otp = "otp";
+    public const string Login = "login";
+    public const string Hold = "hold";
+    public const string Support = "support";
+
+    /// <summary>
+    /// Requests from one address. Mobile networks in India put many people behind one address, so
+    /// these stop floods only. Limits for one phone or account belong to the use cases.
+    /// Change one with a setting, such as <c>RateLimits:search:Requests</c>.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, RateLimit> Defaults = new Dictionary<string, RateLimit>
+    {
+        [Search] = new() { Requests = 120, Window = TimeSpan.FromMinutes(1) },
+        [Otp] = new() { Requests = 30, Window = TimeSpan.FromMinutes(15) },
+        [Login] = new() { Requests = 30, Window = TimeSpan.FromMinutes(15) },
+        [Hold] = new() { Requests = 30, Window = TimeSpan.FromMinutes(1) },
+        [Support] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
+    };
+}
+
+internal sealed class RateLimit
+{
+    public int Requests { get; set; }
+
+    public TimeSpan Window { get; set; }
+}

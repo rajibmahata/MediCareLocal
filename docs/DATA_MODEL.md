@@ -86,10 +86,13 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `requesterType`, `requesterId`, `subject` P, `status`, `messages[]` P
 
 ### auditLogs
-`actorType`, `actorId`, `action`, `entityType`, `entityId`, `changedFields[]`, `traceId`, `at`. Field names only, never values.
+`actorType` (ANONYMOUS, PATIENT, STAFF, SYSTEM), `actorId`, `action`, `entityType`, `entityId`, `changedFields[]`, `traceId`, `at`. Field names only, never values.
 
 ### pinCodes
 `pinCode`, `area`, `district`, `state`, `location`
+
+### migrations, migrationLocks
+`migrations` has one document for each migration that has run, with its id as `_id`. `migrationLocks` (`owner`, `leaseUntil`) lets one process migrate while the others wait.
 
 ### settings
 One document for each setting, with `updatedBy`.
@@ -126,7 +129,7 @@ One document for each setting, with `updatedBy`.
 
 `bookings.slotActive` is a boolean kept in step with the status. It is true for CONFIRMED, WAITING, IN_PROGRESS and DONE, and false otherwise, so the index and the queries share one definition of an active booking.
 
-Indexes are created by a migration step in code at startup, with a version record. Never by hand.
+Indexes are created by a migration step in code at startup, with a version record. Never by hand. The API and the worker take work only after the migrations are done, and stop when one fails. To add one, write a class that implements `IMigration`.
 
 ## 4. Overlap check (BR-4)
 

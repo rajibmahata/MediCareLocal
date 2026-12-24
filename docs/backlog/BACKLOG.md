@@ -10,7 +10,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | INFRA-02 | Move the existing app to frontend/ | frontend-engineer | - | QA-INFRA-02, QA-MIG-01 | Done |
 | INFRA-03 | Run the full local stack | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-01 | Done |
 | INFRA-04 | Make CI pass on the real projects | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-02 | To do |
-| INFRA-05 | Errors, logs, audit and transactions | backend-engineer | INFRA-03 | QA-INFRA-03, QA-INFRA-04 | To do |
+| INFRA-05 | Errors, logs, audit and transactions | backend-engineer | INFRA-03 | QA-INFRA-03, QA-INFRA-04 | Done |
 | DATA-01 | Import PIN codes and starting categories | backend-engineer | INFRA-05 | QA-DATA-01 | To do |
 | AUTH-01 | Patient login with OTP | backend-engineer | INFRA-05 | QA-AUTH-01 | To do |
 | AUTH-02 | Staff login with second factor and invitations | backend-engineer | INFRA-05 | QA-AUTH-02 | To do |
@@ -103,11 +103,11 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### INFRA-05: Errors, logs, audit and transactions
 
-- [ ] One error shape with code, message and traceId
-- [ ] JSON logs with a filter that removes personal fields
-- [ ] Unit of work that saves changes, audit and outbox in one transaction
-- [ ] Index and data migrations run once at startup and are recorded
-- [ ] Rate limiting middleware with named policies
+- [x] One error shape with code, message and traceId
+- [x] JSON logs with a filter that removes personal fields
+- [x] Unit of work that saves changes, audit and outbox in one transaction
+- [x] Index and data migrations run once at startup and are recorded
+- [x] Rate limiting middleware with named policies
 
 ### DATA-01: Import PIN codes and starting categories
 

@@ -2,4 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../MediCareLocal.Domain/MediCareLocal.Domain.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
 </Project>

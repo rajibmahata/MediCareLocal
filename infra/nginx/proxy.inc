@@ -9,6 +9,8 @@ proxy_set_header X-Real-IP $remote_addr;
 # Replaces the header instead of adding to it, so a caller cannot fake an address.
 proxy_set_header X-Forwarded-For $remote_addr;
 proxy_set_header X-Forwarded-Proto $scheme;
+# The API makes its own trace ids. A caller must not choose the id that goes into the audit log.
+proxy_set_header traceparent "";
 
 location /api/ {
     set $api_upstream http://api:8080;

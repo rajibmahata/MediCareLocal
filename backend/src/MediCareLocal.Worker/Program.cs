@@ -1,4 +1,7 @@
+using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure;
+using MediCareLocal.Infrastructure.Logging;
+using MediCareLocal.Worker;
 using MediCareLocal.Worker.Health;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -10,6 +13,9 @@ if (args.Contains("--health"))
 {
     return readinessFile.IsValid() ? 0 : 1;
 }
+
+builder.Services.AddJsonLogging();
+builder.Services.AddScoped<ICaller, WorkerCaller>();
 
 // Registered before the health checks, so that it starts before them and stops after them.
 builder.Services.AddSingleton(readinessFile);

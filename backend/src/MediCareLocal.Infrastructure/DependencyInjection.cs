@@ -1,7 +1,11 @@
+using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure.Messaging;
 using MediCareLocal.Infrastructure.Mongo;
+using MediCareLocal.Infrastructure.Mongo.Migrations;
+using MediCareLocal.Infrastructure.Mongo.Transactions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MongoDB.Driver;
 
@@ -15,7 +19,8 @@ public static class DependencyInjection
     private static readonly TimeSpan HealthCheckTimeout = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    /// Adds MongoDB, RabbitMQ and their health checks. Missing or wrong settings stop the
+    /// Adds MongoDB with its transactions and migrations, RabbitMQ, and their health checks. The
+    /// process itself adds an <see cref="ICaller"/>, which says who does the work. Missing or wrong settings stop the
     /// process at startup, with a message that names the setting and never its value.
     /// </summary>
     public static IServiceCollection AddInfrastructure(
@@ -38,6 +43,18 @@ public static class DependencyInjection
             provider.GetRequiredService<IMongoClient>()
                 .GetDatabase(provider.GetRequiredService<IOptions<MongoOptions>>().Value.Database));
         services.AddSingleton<RabbitConnection>();
+        services.TryAddSingleton(TimeProvider.System);
+
+        MongoConventions.Register();
+        services.AddScoped<MongoSession>();
+        services.AddScoped<IUnitOfWork, MongoUnitOfWork>();
+        foreach (var migration in typeof(IMigration).Assembly.GetTypes()
+            .Where(type => type.IsClass && type.IsAssignableTo(typeof(IMigration))))
+        {
+            services.AddSingleton(typeof(IMigration), migration);
+        }
+
+        services.AddHostedService<MigrationRunner>();
 
         services.AddHealthChecks()
             .AddCheck<MongoHealthCheck>("mongodb", tags: [ReadyTag], timeout: HealthCheckTimeout)
