@@ -12,6 +12,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/MediCareLocal.Api/MediCareLocal.Api.csproj" />
     <ProjectReference Include="../../src/MediCareLocal.Worker/MediCareLocal.Worker.csproj" />
   </ItemGroup>
 </Project>

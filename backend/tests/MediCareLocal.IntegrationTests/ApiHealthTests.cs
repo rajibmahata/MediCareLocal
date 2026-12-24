@@ -27,6 +27,9 @@ public sealed class ApiHealthTests(SharedDependencies shared)
     [InlineData("Mongo:ConnectionString", null)]
     [InlineData("Mongo:ConnectionString", "mongo//user:top-secret@host")]
     [InlineData("Mongo:Database", null)]
+    [InlineData("Jwt:SigningKey", null)]
+    [InlineData("Jwt:SigningKey", "top-secret")]
+    [InlineData("Fields:EncryptionKey", "top-secret")]
     [InlineData("Rabbit:Uri", null)]
     [InlineData("Rabbit:Uri", "http://user:top-secret@host")]
     public async Task Startup_WhenASettingIsWrong_FailsAndNamesTheSettingOnly(string key, string? value)

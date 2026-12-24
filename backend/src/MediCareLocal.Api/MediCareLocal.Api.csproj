@@ -1,9 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Serilog.AspNetCore" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../MediCareLocal.Application/MediCareLocal.Application.csproj" />
     <ProjectReference Include="../MediCareLocal.Infrastructure/MediCareLocal.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MediCareLocal.IntegrationTests" />
+    <InternalsVisibleTo Include="MediCareLocal.UnitTests" />
   </ItemGroup>
 </Project>

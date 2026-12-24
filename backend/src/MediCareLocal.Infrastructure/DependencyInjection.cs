@@ -1,7 +1,16 @@
+using MediCareLocal.Application.Notifications;
+using MediCareLocal.Application.Search;
+using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure.Messaging;
 using MediCareLocal.Infrastructure.Mongo;
+using MediCareLocal.Infrastructure.Mongo.Migrations;
+using MediCareLocal.Infrastructure.Mongo.Transactions;
+using MediCareLocal.Infrastructure.Notifications;
+using MediCareLocal.Infrastructure.Search;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MongoDB.Driver;
 
@@ -15,7 +24,8 @@ public static class DependencyInjection
     private static readonly TimeSpan HealthCheckTimeout = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    /// Adds MongoDB, RabbitMQ and their health checks. Missing or wrong settings stop the
+    /// Adds MongoDB with its transactions and migrations, RabbitMQ, their health checks, and the senders of
+    /// messages. The process itself adds an <see cref="ICaller"/>, which says who does the work. Missing or wrong settings stop the
     /// process at startup, with a message that names the setting and never its value.
     /// </summary>
     public static IServiceCollection AddInfrastructure(
@@ -32,17 +42,65 @@ public static class DependencyInjection
             .Validate(o => o.HasValidUri(), "Rabbit:Uri is missing or is not an amqp address.")
             .ValidateOnStart();
 
+        services.AddOptions<MessagingOptions>()
+            .Bind(configuration.GetSection(MessagingOptions.Section))
+            .PostConfigure<IServiceProvider>((options, provider) =>
+            {
+                if (string.IsNullOrEmpty(options.Provider) && provider.GetService<IHostEnvironment>()?.IsProduction() == false)
+                {
+                    options.Provider = MessagingOptions.Fake;
+                }
+            })
+            .Validate(o => o.HasKnownProvider(), "Messaging:Provider is missing or unknown. The only one so far is fake.")
+            .ValidateOnStart();
+
         services.AddSingleton<IMongoClient>(provider =>
             new MongoClient(provider.GetRequiredService<IOptions<MongoOptions>>().Value.ConnectionString));
         services.AddSingleton(provider =>
             provider.GetRequiredService<IMongoClient>()
                 .GetDatabase(provider.GetRequiredService<IOptions<MongoOptions>>().Value.Database));
         services.AddSingleton<RabbitConnection>();
+        services.TryAddSingleton(TimeProvider.System);
+
+        MongoConventions.Register();
+        services.AddScoped<MongoSession>();
+        services.AddScoped<IUnitOfWork, MongoUnitOfWork>();
+        services.AddScoped<IPinCodeRepository, PinCodeRepository>();
+        services.AddSingleton<IPinCodeFile, PinCodeCsv>();
+        foreach (var migration in typeof(IMigration).Assembly.GetTypes()
+            .Where(type => type.IsClass && type.IsAssignableTo(typeof(IMigration))))
+        {
+            services.AddSingleton(typeof(IMigration), migration);
+        }
+
+        services.AddHostedService<MigrationRunner>();
+
+        foreach (var channel in Enum.GetValues<NotificationChannel>())
+        {
+            services.AddSingleton<INotificationSender>(provider =>
+                ActivatorUtilities.CreateInstance<FakeNotificationSender>(provider, channel));
+        }
 
         services.AddHealthChecks()
             .AddCheck<MongoHealthCheck>("mongodb", tags: [ReadyTag], timeout: HealthCheckTimeout)
             .AddCheck<RabbitHealthCheck>("rabbitmq", tags: [ReadyTag], timeout: HealthCheckTimeout);
 
+        return services;
+    }
+
+    /// <summary>
+    /// Adds the way from the outbox to the people: publisher, queue and consumer. Only the worker
+    /// has it. Call it after <see cref="AddInfrastructure"/>, so that the migrations run first.
+    /// </summary>
+    public static IServiceCollection AddNotificationDelivery(this IServiceCollection services)
+    {
+        services.AddOptions<NotificationQueueOptions>();
+        services.AddSingleton<NotificationQueues>();
+        services.AddSingleton<OutboxStore>();
+        services.AddSingleton<INotificationLog, MongoNotificationLog>();
+        services.AddScoped<DeliverEvent>();
+        services.AddHostedService<OutboxPublisher>();
+        services.AddHostedService<EventConsumer>();
         return services;
     }
 }

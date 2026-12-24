@@ -21,6 +21,7 @@ Things that only Rajib can do. Coding can start before these are finished, excep
 - [ ] Try ClinicWala as a patient and as a clinic.
 - [ ] Talk to 10 clinics and 10 patients. Ask how they manage the queue today and whether anyone would tap a screen.
 - [ ] Choose the launch area, 2 or 3 PIN codes (D-10).
+- [ ] Download the India Post PIN code directory and import it, see `DEPLOYMENT.md`. Then check the locations of the launch area.
 - [ ] Decide how the platform earns money (D-09).
 
 ## Before going live

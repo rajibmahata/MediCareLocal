@@ -1,6 +1,14 @@
+using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure;
+using MediCareLocal.Infrastructure.Logging;
+using MediCareLocal.Worker;
 using MediCareLocal.Worker.Health;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+
+if (args is [ImportPinCodesCommand.Name, ..])
+{
+    return await ImportPinCodesCommand.RunAsync(args);
+}
 
 var builder = Host.CreateApplicationBuilder(args);
 var readinessFile = ReadinessFile.FromConfiguration(builder.Configuration);
@@ -11,6 +19,9 @@ if (args.Contains("--health"))
     return readinessFile.IsValid() ? 0 : 1;
 }
 
+builder.Services.AddJsonLogging();
+builder.Services.AddScoped<ICaller, WorkerCaller>();
+
 // Registered before the health checks, so that it starts before them and stops after them.
 builder.Services.AddSingleton(readinessFile);
 builder.Services.AddSingleton<ReadinessReporter>();
@@ -19,6 +30,7 @@ builder.Services.AddSingleton<IHealthCheckPublisher>(provider => provider.GetReq
 
 // The first check opens the connections to MongoDB and RabbitMQ, and later checks keep trying.
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddNotificationDelivery();
 builder.Services.Configure<HealthCheckPublisherOptions>(options =>
 {
     options.Delay = TimeSpan.Zero;

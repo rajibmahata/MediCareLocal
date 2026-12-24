@@ -999,6 +999,8 @@ export interface components {
                 noticeVersion: string;
                 /** @default false */
                 whatsappConsent: boolean;
+                /** @description The language of the notice that was shown. English when it is missing */
+                locale?: components["schemas"]["Locale"];
             };
         };
         ClinicInput: {
@@ -1344,6 +1346,8 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["Error"];
         };
     };
