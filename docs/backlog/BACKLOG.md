@@ -221,6 +221,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Idempotency-Key is required
 - [ ] Transient transaction errors are retried
 - [ ] The hold owner is removed in the same transaction, so the patient can hold another slot
+- [ ] Refused when the doctor, clinic or link is no longer visible since the hold
 - [ ] My bookings list
 - [ ] A booking of a patient who is not ACTIVE is refused, and withdrawing the consent account_booking cancels future bookings in the same transaction
 
@@ -429,6 +430,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 - [ ] ZAP baseline on staging
 - [ ] Every line of SECURITY_PRIVACY section 7 has a passing test
+- [ ] The owner has decided on a limit for slots held from one address (section Abuse)
 
 ### LAUNCH-03: Human check and go live
 

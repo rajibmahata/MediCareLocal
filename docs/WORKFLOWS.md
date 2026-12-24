@@ -117,7 +117,7 @@ stateDiagram-v2
 - One device holds one slot at a time. When a patient is logged in, the patient does too, also on two devices. The next hold is possible after the release, or when the time is over.
 - An expired hold is free for everyone at once. The worker opens such slots every minute, but only to tidy up.
 - Only a slot of a visible doctor (section 2) that has not started can be held. Every other slot gets the same answer, `SLOT_UNAVAILABLE`.
-- The hold time is the setting `Booking__HoldMinutes`, from 2 to 15, until an admin can change it (ADMIN-01).
+- The hold time is the setting `HOLD_MINUTES` in `.env`, from 2 to 15, until an admin can change it (ADMIN-01).
 
 ## 5. Booking
 

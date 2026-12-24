@@ -98,14 +98,15 @@ internal sealed class SlotRepository(IMongoDatabase database, MongoSession sessi
             session.ForWrite(), owner => owner.HoldTokenHash == tokenHash && owner.SlotId == id, cancellationToken: cancellationToken);
     }
 
-    public Task ReleaseAsync(string slotId, string tokenHash, CancellationToken cancellationToken)
+    public async Task<bool> ReleaseAsync(string slotId, string tokenHash, CancellationToken cancellationToken)
     {
         var id = ObjectId.Parse(slotId);
-        return _slots.UpdateOneAsync(
+        var opened = await _slots.UpdateOneAsync(
             session.ForWrite(),
             slot => slot.Id == id && slot.Status == SlotStatus.Held && slot.HoldTokenHash == tokenHash,
             Open(time.GetUtcNow().UtcDateTime),
             cancellationToken: cancellationToken);
+        return opened.MatchedCount == 1;
     }
 
     public async Task<IReadOnlyList<string>> FreeExpiredAsync(DateTime now, int most, CancellationToken cancellationToken)

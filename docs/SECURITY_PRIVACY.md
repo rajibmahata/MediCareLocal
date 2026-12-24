@@ -92,7 +92,8 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 - Strict CORS list. Refresh cookie is HttpOnly, Secure, SameSite=Strict.
 
 **Abuse**
-- One active hold per device, and per patient when somebody is logged in. The device is a random value in the cookie `cm_device`, which ends with the hold and is stored as a hash. Somebody who deletes the cookie can hold again, so a script is stopped only by the rate limit: 30 requests in a minute from one address. At most 5 upcoming bookings for a patient, configurable.
+- One active hold per device, and per patient when somebody is logged in. The device is a random value in the cookie `cm_device`, which ends with the hold and is stored as a hash. Somebody who deletes the cookie can hold again, so a script is stopped only by the rate limit: 30 requests in a minute from one address. With a hold of 5 minutes, that is up to 150 slots held at once. A limit for each address and doctor is still open, because many phones in India share one address. Decide it before launch.
+- The audit log names the patient who held a slot, also when no booking follows. Treat such records like bookings. At most 5 upcoming bookings for a patient, configurable.
 - Rate limits on search, OTP, hold, login, support, invitations and changes of a schedule. The registration of a clinic counts as an invitation.
 - An admin can create at most 60 clinics in 15 minutes from one address, because each one sends an invitation.
 - At most 60 certificate uploads in 15 minutes from one address.

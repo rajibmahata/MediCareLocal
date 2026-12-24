@@ -23,8 +23,9 @@ public sealed class ReleaseHoldHandler(IUnitOfWork unitOfWork, ISlotRepository s
         }
 
         await slots.RemoveOwnersAsync(slotId, tokenHash, cancellationToken);
-        await slots.ReleaseAsync(slotId, tokenHash, cancellationToken);
-        transaction.Audit(new AuditEntry("HOLD_RELEASED", "slot", slotId, "status"));
+        transaction.Audit(await slots.ReleaseAsync(slotId, tokenHash, cancellationToken)
+            ? new AuditEntry("HOLD_RELEASED", "slot", slotId, "status")
+            : new AuditEntry("HOLD_OWNER_REMOVED", "slot", slotId));
         return Result.Success();
     }
 }

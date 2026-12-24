@@ -299,6 +299,8 @@ public sealed class HoldTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.NoContent, released.StatusCode);
         Assert.Equal("BOOKED", (await Slot(slotId))["status"].AsString);
+        Assert.DoesNotContain(await All("auditLogs"), entry => entry["action"] == "HOLD_RELEASED");
+        Assert.Empty(await All("holdOwners"));
     }
 
     [Fact]

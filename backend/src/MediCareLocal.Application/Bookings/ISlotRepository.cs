@@ -26,7 +26,8 @@ public interface ISlotRepository
     Task RemoveOwnersAsync(string slotId, string tokenHash, CancellationToken cancellationToken);
 
     /// <summary>Opens the slot when it is still held with this token.</summary>
-    Task ReleaseAsync(string slotId, string tokenHash, CancellationToken cancellationToken);
+    /// <returns>False when somebody else has it by now, or it is booked or blocked.</returns>
+    Task<bool> ReleaseAsync(string slotId, string tokenHash, CancellationToken cancellationToken);
 
     /// <summary>Opens slots with an expired hold.</summary>
     /// <param name="now">Holds that end after this stay.</param>
