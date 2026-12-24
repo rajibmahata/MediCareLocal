@@ -131,7 +131,9 @@ public sealed class PrivateJsonFormatterTests
 
     private static void AssertNothingPersonal(JsonElement line)
     {
-        var text = line.ToString();
+        // Without the time of the line. Its fractions of a second can hold any four digits, such as 9876.
+        var text = string.Join('\n', line.EnumerateObject().Where(field => field.Name != "@t").Select(field => $"{field.Name}: {field.Value}"));
+        Assert.True(line.TryGetProperty("@t", out var time) && time.TryGetDateTime(out _));
         Assert.All(
             ["Asha", "asha", "Rao", "98765", "43210", "9876", "secret-value"],
             personal => Assert.DoesNotContain(personal, text, StringComparison.Ordinal));
