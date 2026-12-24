@@ -36,8 +36,8 @@ internal sealed class NewPatientValidator : AbstractValidator<NewPatient>
             .Must(name => !name.Any(char.IsControl)).WithMessage("Letters only, on one line.");
         RuleFor(profile => profile.Email).MustBeEmail();
         RuleFor(profile => profile.AdultConfirmed).Equal(true).WithMessage("The account holder must be 18 or older.");
-        RuleFor(profile => profile.NoticeVersion).NotNull().Matches(@"\A[A-Za-z0-9._-]{1,40}\z").WithMessage("The version of the notice that was shown.");
-        RuleFor(profile => profile.Locale).IsInEnum();
+        RuleFor(profile => profile.NoticeVersion).Equal(ConsentNotices.CurrentVersion).WithMessage(ConsentNotices.WrongVersion);
+        RuleFor(profile => profile.Locale).Must(ConsentNotices.IsWrittenIn).WithMessage(ConsentNotices.WrongLocale);
     }
 }
 

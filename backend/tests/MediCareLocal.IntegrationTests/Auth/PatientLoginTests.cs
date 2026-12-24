@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using MediCareLocal.Application.Privacy;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -43,7 +44,7 @@ public sealed class PatientLoginTests : IAsyncLifetime
         name = " Asha Rao ",
         email = "asha@example.com",
         adultConfirmed = true,
-        noticeVersion = "2026-12",
+        noticeVersion = ConsentNotices.CurrentVersion,
         locale = "bn",
     };
 
@@ -89,8 +90,10 @@ public sealed class PatientLoginTests : IAsyncLifetime
         Assert.Equal("account_booking", consent["purpose"].AsString);
         Assert.Equal("PATIENT", consent["subjectType"].AsString);
         Assert.Equal(patient["_id"], consent["subjectId"]);
-        Assert.Equal("2026-12", consent["noticeVersion"].AsString);
+        Assert.Equal(ConsentNotices.CurrentVersion, consent["noticeVersion"].AsString);
         Assert.Equal("bn", consent["locale"].AsString);
+        Assert.True(consent["grantedAt"].IsValidDateTime);
+        Assert.True(consent["withdrawnAt"].IsBsonNull);
 
         var actions = (await LoginAudits()).Select(audit => audit["action"].AsString).Order(StringComparer.Ordinal);
         Assert.Equal(["CONSENT_GRANTED", "OTP_REQUESTED", "PATIENT_CREATED", "PATIENT_LOGGED_IN"], actions);
@@ -101,7 +104,7 @@ public sealed class PatientLoginTests : IAsyncLifetime
     {
         var (challenge, code) = await RequestCode();
         using var response = await Verify(
-            challenge, code, new { name = "Asha", email = "asha@example.com", adultConfirmed = true, noticeVersion = "1", whatsappConsent = true });
+            challenge, code, new { name = "Asha", email = "asha@example.com", adultConfirmed = true, noticeVersion = ConsentNotices.CurrentVersion, whatsappConsent = true });
         await ReadSession(response);
 
         var purposes = (await All("consents")).Select(consent => consent["purpose"].AsString).Order(StringComparer.Ordinal);
@@ -130,6 +133,8 @@ public sealed class PatientLoginTests : IAsyncLifetime
     [InlineData("email", "asha@example")]
     [InlineData("adultConfirmed", false)]
     [InlineData("noticeVersion", "")]
+    [InlineData("noticeVersion", "2020-01-01")]
+    [InlineData("locale", "ta")]
     public async Task FirstLogin_WithAProfileThatIsNotComplete_IsRefusedAndNamesTheField(string field, object? value)
     {
         var (challenge, code) = await RequestCode();
@@ -143,6 +148,11 @@ public sealed class PatientLoginTests : IAsyncLifetime
         Assert.Empty(await All("patients"));
         Assert.Empty(await All("consents"));
 
+        if (field == "locale")
+        {
+            return;
+        }
+
         profile.Remove(field);
         using var missing = await Verify(challenge, code, profile);
         await ApiErrorTests.ReadError(missing, HttpStatusCode.UnprocessableEntity, "VALIDATION_FAILED");
@@ -153,7 +163,7 @@ public sealed class PatientLoginTests : IAsyncLifetime
     {
         var first = await LogIn(Profile);
         var second = await LogIn(profile: null);
-        var third = await LogIn(new { name = "Someone Else", email = "other@example.com", adultConfirmed = true, noticeVersion = "1" });
+        var third = await LogIn(new { name = "Someone Else", email = "other@example.com", adultConfirmed = true, noticeVersion = ConsentNotices.CurrentVersion });
 
         Assert.Equal(first, second);
         Assert.Equal(first, third);

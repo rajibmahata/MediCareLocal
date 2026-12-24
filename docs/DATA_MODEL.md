@@ -42,7 +42,7 @@ Weekly pattern: `affiliationId`, `weekday`, `startTime`, `endTime`, `slotMinutes
 `sessionId`, `clinicId`, `doctorId`, `serviceDate`, `startAt`, `endAt`, `status` (OPEN, HELD, BOOKED, BLOCKED), `holdTokenHash`, `holdExpiresAt`, `bookingId`
 
 ### patients
-`name` P, `email` P, `phone` P (E.164), `phoneVerifiedAt`, `locale`, `adultConfirmedAt` (no blood group, allergy or record), `status` (ACTIVE, ERASED)
+`name` P, `email` P, `phone` P (E.164), `phoneVerifiedAt`, `locale`, `adultConfirmedAt` (no blood group, allergy or record), `status` (ACTIVE, CLOSED, ERASED). CLOSED: the consent for the account is withdrawn, and erasure follows
 
 ### bookings
 `patientId`, `clinicId`, `doctorId`, `sessionId`, `slotId`, `serviceDate`, `startAt`, `serialNumber`, `bookingFor` (SELF, FAMILY), `status`, `statusHistory[]`, `idempotencyKey`
@@ -77,10 +77,10 @@ What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `l
 `doctorId`, `storageKey`, `contentType`, `sha256`, `uploadedAt`, `deleteAfter`. The file lives outside the web root, encrypted.
 
 ### consents
-`subjectType` (PATIENT, STAFF), `subjectId`, `purpose`, `noticeVersion`, `locale`, `grantedAt`, `withdrawnAt`
+`subjectType` (PATIENT, STAFF), `subjectId`, `purpose`, `noticeVersion`, `locale`, `grantedAt`, `withdrawnAt`. A purpose is allowed while one of its records has no `withdrawnAt`.
 
 ### dataRequests
-`subjectType`, `subjectId`, `type` (EXPORT, ERASE, CORRECT), `status`, `dueAt`, `completedAt`
+`subjectType`, `subjectId`, `type` (EXPORT, ERASE, CORRECT), `status` (RECEIVED, VERIFIED, PROCESSING, COMPLETED, REFUSED), `dueAt`, `completedAt`
 
 ### outbox
 `eventId`, `type`, `payload` (ids only, no personal data), `status` (PENDING, SENT to the queue, FAILED when it is in the dead letter queue), `attempts`, `nextAttemptAt`, `leaseUntil`
@@ -131,6 +131,8 @@ One document for each setting, with `updatedBy`.
 | reviews | `bookingId` unique | BR-6 |
 | reviews | `doctorId, visible, createdAt desc` | Public list |
 | patients | `phone` unique, where `status` is ACTIVE | Login |
+| consents | `subjectId, subjectType, purpose, grantedAt desc` | Latest answer |
+| consents | `subjectId, subjectType, purpose, noticeVersion, locale` unique, where `withdrawnAt` is null | No double consent |
 | staffUsers | `email` unique | Login |
 | staffUsers | `role` | First root admin |
 | staffLinks | `staffUserId` | End older links |
@@ -167,6 +169,7 @@ Confirm these with a lawyer before launch.
 | OTP challenge | 10 minutes |
 | Bookings | 24 months, then made anonymous |
 | Patient with no activity | 24 months, with a warning 48 hours before erasure |
+| Consent records and data requests | Kept after erasure as proof, with ids only. The lawyer sets the period |
 | Notification records | 12 months |
 | Messages of the fake sender | 1 day |
 | Audit and access logs | At least 12 months |

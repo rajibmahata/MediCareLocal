@@ -74,7 +74,14 @@ internal sealed record TenantAttempt(string RecordId, HttpRequestMessage Request
 internal sealed record TenantCase(
     string Operation,
     StrangerGets Stranger,
-    Func<IMongoDatabase, TenantOwner, TenantOwner, Task<TenantAttempt>> Arrange);
+    Func<IMongoDatabase, TenantOwner, TenantOwner, Task<TenantAttempt>> Arrange)
+{
+    /// <summary>
+    /// Only for an endpoint where the other roles of the policy never succeed, with the reason in a comment.
+    /// Empty means every role.
+    /// </summary>
+    public IReadOnlyList<UserRole> OnlyRoles { get; init; } = [];
+}
 
 /// <summary>
 /// Calls an endpoint as every role of its policy, first from another clinic, doctor or patient, and then as the
@@ -88,7 +95,9 @@ internal static class TenantCheck
     {
         using var client = api.CreateClient();
         var database = api.Services.GetRequiredService<IMongoDatabase>();
-        foreach (var role in EndpointAccess.RolesOf(api, tenantCase.Operation))
+        var roles = EndpointAccess.RolesOf(api, tenantCase.Operation);
+        Assert.Empty(tenantCase.OnlyRoles.Except(roles));
+        foreach (var role in tenantCase.OnlyRoles.Count > 0 ? tenantCase.OnlyRoles : roles)
         {
             var about = $"{tenantCase.Operation} as {role}";
             await AsStranger(api, client, database, tenantCase, role, about);

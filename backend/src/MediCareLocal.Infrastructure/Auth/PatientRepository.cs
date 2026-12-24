@@ -21,6 +21,32 @@ internal sealed class PatientRepository(IMongoDatabase database, MongoSession se
         return ids.Count == 0 ? null : ids[0].ToString();
     }
 
+    public async Task<Patient?> FindAsync(string id, CancellationToken cancellationToken)
+    {
+        if (!ObjectId.TryParse(id, out var patientId))
+        {
+            return null;
+        }
+
+        var found = await _patients.Find(session.ForRead(), patient => patient.Id == patientId).SingleOrDefaultAsync(cancellationToken);
+        return found is null
+            ? null
+            : new Patient(
+                id, found.Name, found.Email, found.Phone, found.PhoneVerifiedAt, found.Locale, found.AdultConfirmedAt, found.Status);
+    }
+
+    public Task SaveAsync(Patient patient, CancellationToken cancellationToken)
+    {
+        var patientId = ObjectId.Parse(patient.Id);
+        return _patients.UpdateOneAsync(
+            session.ForWrite(),
+            document => document.Id == patientId,
+            Builders<PatientDocument>.Update
+                .Set(document => document.Status, patient.Status)
+                .Set(document => document.UpdatedAt, time.GetUtcNow().UtcDateTime),
+            cancellationToken: cancellationToken);
+    }
+
     public Task AddAsync(Patient patient, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow().UtcDateTime;
