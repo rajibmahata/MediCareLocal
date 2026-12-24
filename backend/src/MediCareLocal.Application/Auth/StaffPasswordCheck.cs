@@ -3,19 +3,19 @@ using MediCareLocal.Domain.Auth;
 
 namespace MediCareLocal.Application.Auth;
 
-/// <summary>The first half of every staff login: email, password and the lock.</summary>
+/// <summary>The first half of every staff login: email, password, the lock and the status.</summary>
 public sealed class StaffPasswordCheck(IStaffUserRepository staff, IPasswords passwords, TimeProvider time)
 {
     /// <summary>
     /// The person, or nothing when the email is unknown, the password is wrong or the account is
-    /// locked. A wrong password is counted, so the unit of work must succeed.
+    /// locked or suspended. A wrong password is counted, so the unit of work must succeed.
     /// </summary>
     public async Task<StaffUser?> FindAsync(
         ITransaction transaction, string email, string password, CancellationToken cancellationToken)
     {
         var user = await staff.FindByEmailAsync(StaffEmail.Normalize(email), cancellationToken);
         var isRight = passwords.Matches(password, user?.PasswordHash);
-        if (user is null || user.IsLocked(time.GetUtcNow().UtcDateTime))
+        if (user is null || user.IsSuspended || user.IsLocked(time.GetUtcNow().UtcDateTime))
         {
             return null;
         }

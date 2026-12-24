@@ -26,7 +26,7 @@ public sealed class StaffLoginController : ControllerBase
         StaffLoginRequest request, [FromServices] StaffLoginHandler handler, CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(new StaffLogin(request.Email, request.Password, request.TotpCode), cancellationToken);
-        return result.IsSuccess ? SessionResponse.From(result.Value) : new ErrorResult(result.Error);
+        return result.IsSuccess ? SessionCookie.Write(Response, result.Value) : new ErrorResult(result.Error);
     }
 
     [HttpPost("staff/totp", Name = "enrolTotp")]

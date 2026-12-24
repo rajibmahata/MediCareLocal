@@ -1,8 +1,6 @@
 # Operations of openapi.yaml that the API does not have yet.
 # The contract check in the backend tests reads this file. Remove a line when its endpoint is built.
 
-POST /auth/refresh
-POST /auth/logout
 GET /search/clinics
 GET /search/areas
 GET /public/clinics/{slug}

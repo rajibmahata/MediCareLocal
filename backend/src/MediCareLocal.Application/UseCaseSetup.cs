@@ -16,5 +16,9 @@ public static class UseCaseSetup
             .AddScoped<StaffLoginHandler>()
             .AddScoped<EnrolTotpHandler>()
             .AddScoped<AcceptInvitationHandler>()
-            .AddScoped<RequestPasswordResetHandler>();
+            .AddScoped<RequestPasswordResetHandler>()
+            .AddScoped<UserSessions>()
+            .AddScoped<StaffSuspension>()
+            .AddScoped<RefreshSessionHandler>()
+            .AddScoped<LogoutHandler>();
 }

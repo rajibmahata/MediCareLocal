@@ -17,7 +17,7 @@ public interface IStaffUserRepository
     Task AddAsync(StaffUser user, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Saves the login fields and the email. The write always happens, so that two logins of one
+    /// Saves the login fields, the status and the email. The write always happens, so that two logins of one
     /// person at the same moment collide and run one after the other.
     /// </summary>
     Task SaveAsync(StaffUser user, CancellationToken cancellationToken);

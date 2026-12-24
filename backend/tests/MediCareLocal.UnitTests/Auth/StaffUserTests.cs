@@ -29,5 +29,18 @@ public sealed class StaffUserTests
         Assert.Throws<InvalidOperationException>(() => admin.LogIn(totpStep: 5));
     }
 
+    [Fact]
+    public void LogIn_WhenSuspended_ThrowsUntilTheAccountIsRestored()
+    {
+        var user = Invite(UserRole.FrontDesk, StaffScope.OfClinic("c"));
+        user.SetPassword("hash");
+
+        user.Suspend();
+        Assert.Throws<InvalidOperationException>(() => user.LogIn(totpStep: null));
+
+        user.Restore();
+        user.LogIn(totpStep: null);
+    }
+
     private static StaffUser Invite(UserRole role, StaffScope scope) => StaffUser.Invite(Id, "staff@example.com", role, scope);
 }

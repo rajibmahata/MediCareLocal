@@ -46,7 +46,7 @@ public sealed class OtpController : ControllerBase
             ? new NewPatient(p.Name, p.Email, p.AdultConfirmed, p.NoticeVersion, p.WhatsappConsent, p.Locale)
             : null;
         var result = await handler.HandleAsync(new VerifyOtp(request.ChallengeId, request.Code, profile), cancellationToken);
-        return result.IsSuccess ? SessionResponse.From(result.Value) : new ErrorResult(result.Error);
+        return result.IsSuccess ? SessionCookie.Write(Response, result.Value) : new ErrorResult(result.Error);
     }
 }
 

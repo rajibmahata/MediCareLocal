@@ -29,6 +29,7 @@ public sealed class EnrolTotpHandler(
     IUnitOfWork unitOfWork,
     IStaffUserRepository staff,
     StaffPasswordCheck passwordCheck,
+    UserSessions sessions,
     ISecrets secrets,
     IAppInfo app,
     TimeProvider time)
@@ -95,6 +96,9 @@ public sealed class EnrolTotpHandler(
 
         user.ConfirmTotp(now);
         await SaveAsync(transaction, user, "STAFF_TOTP_CONFIRMED", "totpConfirmedAt", cancellationToken);
+
+        // Somebody who only knew the password may still be logged in.
+        await sessions.EndAllAsync(transaction, UserType.Staff, user.Id, cancellationToken);
         return Outcome.Confirmed;
     }
 

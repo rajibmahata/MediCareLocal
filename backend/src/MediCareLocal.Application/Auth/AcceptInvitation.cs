@@ -18,11 +18,12 @@ internal sealed class AcceptInvitationValidator : AbstractValidator<AcceptInvita
     }
 }
 
-/// <summary>Sets a password with a link. After that, no older link of this person works.</summary>
+/// <summary>Sets a password with a link. After that, no older link and no older session of this person works.</summary>
 public sealed class AcceptInvitationHandler(
     IUnitOfWork unitOfWork,
     IStaffLinkRepository links,
     IStaffUserRepository staff,
+    UserSessions sessions,
     StaffLinkToken linkToken,
     IPasswords passwords,
     ILeakedPasswords leakedPasswords,
@@ -78,6 +79,9 @@ public sealed class AcceptInvitationHandler(
         transaction.Audit(new AuditEntry(
             link.Purpose == StaffLinkPurpose.Invitation ? "STAFF_INVITATION_ACCEPTED" : "STAFF_PASSWORD_RESET",
             "staffUser", user.Id, "passwordHash", "failedLogins", "lockedUntil"));
+
+        // A person who sets a new password because somebody knows the old one must get rid of that somebody.
+        await sessions.EndAllAsync(transaction, UserType.Staff, user.Id, cancellationToken);
         return Result.Success();
     }
 }

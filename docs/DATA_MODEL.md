@@ -56,13 +56,13 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `bookingId`, `patientId`, `doctorId`, `clinicId`, `rating` (1 to 5), `text` P, `authorDisplayName`, `visible`, `hiddenAt`, `hiddenBy`, `reply { text, by, at }`
 
 ### staffUsers
-`email` P, `passwordHash`, `role` (ROOT_ADMIN, ADMIN, CLINIC_ADMIN, FRONT_DESK, DOCTOR), `clinicId`, `doctorId`, `permissions[]`, `totpSecret` (encrypted), `totpConfirmedAt` (the second factor counts from here on), `totpLastStep` (no code works twice), `failedLogins`, `lockedUntil`. The email is in lower case. `passwordHash` is empty until the invitation is accepted.
+`email` P, `passwordHash`, `role` (ROOT_ADMIN, ADMIN, CLINIC_ADMIN, FRONT_DESK, DOCTOR), `clinicId`, `doctorId`, `permissions[]`, `totpSecret` (encrypted), `totpConfirmedAt` (the second factor counts from here on), `totpLastStep` (no code works twice), `failedLogins`, `lockedUntil`, `status` (ACTIVE, SUSPENDED). The email is in lower case. `passwordHash` is empty until the invitation is accepted.
 
 ### staffLinks
 `purpose` (INVITATION, PASSWORD_RESET), `staffUserId` (empty when a reset was asked for an unknown email), `expiresAt`, `usedAt`. The secret part of the link is not stored.
 
 ### refreshTokens
-`userId`, `userType`, `tokenHash`, `familyId`, `expiresAt`, `usedAt`, `revokedAt`
+`userId`, `userType` (PATIENT, STAFF), `tokenHash`, `familyId`, `expiresAt`, `usedAt`, `revokedAt` (the whole family has ended). A used token stays until it expires, so that a second use is seen.
 
 ### otpChallenges
 `phoneEncrypted` P, `codeHash`, `attempts`, `expiresAt`, `confirmedAt` (right code, but the profile was missing), `usedAt`. The phone is needed to create the patient, so it is encrypted and not only hashed.
@@ -140,6 +140,9 @@ One document for each setting, with `updatedBy`.
 | otpChallenges | `expiresAt` TTL, 5 minutes later | These may be deleted |
 | otpSendLimits | `expiresAt` TTL | These may be deleted |
 | fakeMessages | `createdAt` TTL, 1 day | These may be deleted |
+| refreshTokens | `tokenHash` unique | Refresh |
+| refreshTokens | `familyId` | End one session |
+| refreshTokens | `userId` | End all sessions |
 | refreshTokens | `expiresAt` TTL | These may be deleted |
 | outbox | `status, nextAttemptAt` | Worker |
 | notifications | `eventId, recipientId, channel` unique | No double sending |
