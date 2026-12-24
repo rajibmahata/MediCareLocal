@@ -12,7 +12,7 @@ public sealed class RateLimitTests(SharedDependencies shared) : IAsyncLifetime
         var settings = shared.Settings;
         settings["RateLimits:search:Requests"] = "2";
         settings["RateLimits:search:Window"] = "00:10:00";
-        _api = new ApiFactory(settings);
+        _api = new ApiFactory(settings) { WithTestControllers = true };
         _client = _api.CreateClient();
         return ValueTask.CompletedTask;
     }

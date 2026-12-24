@@ -9,7 +9,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | INFRA-01 | Create backend solution | backend-engineer | - | QA-INFRA-01 | Done |
 | INFRA-02 | Move the existing app to frontend/ | frontend-engineer | - | QA-INFRA-02, QA-MIG-01 | Done |
 | INFRA-03 | Run the full local stack | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-01 | Done |
-| INFRA-04 | Make CI pass on the real projects | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-02 | To do |
+| INFRA-04 | Make CI pass on the real projects | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-02 | Done |
 | INFRA-05 | Errors, logs, audit and transactions | backend-engineer | INFRA-03 | QA-INFRA-03, QA-INFRA-04 | Done |
 | DATA-01 | Import PIN codes and starting categories | backend-engineer | INFRA-05 | QA-DATA-01 | To do |
 | AUTH-01 | Patient login with OTP | backend-engineer | INFRA-05 | QA-AUTH-01 | To do |
@@ -97,9 +97,9 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### INFRA-04: Make CI pass on the real projects
 
-- [ ] Backend, frontend and setup jobs run and pass on a pull request
-- [ ] A broken format, layer rule or test makes CI fail, shown with a test branch
-- [ ] Contract check compares the running API with openapi.yaml
+- [x] Backend, frontend and setup jobs run and pass on a pull request
+- [x] A broken format, layer rule or test makes CI fail, shown with a test branch
+- [x] Contract check compares the running API with openapi.yaml
 
 ### INFRA-05: Errors, logs, audit and transactions
 

@@ -1,3 +1,4 @@
+using MediCareLocal.Api.Contract;
 using MediCareLocal.Api.Errors;
 using MediCareLocal.Api.Http;
 using MediCareLocal.Api.RateLimiting;
@@ -17,6 +18,7 @@ builder.Services.AddCallerAddress();
 builder.Services.AddErrors();
 builder.Services.AddRateLimits();
 builder.Services.AddControllers();
+builder.Services.AddApiDescription();
 
 var app = builder.Build();
 
@@ -38,5 +40,11 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 });
 
 app.MapControllers();
+
+// What the API really offers, for the contract check. Never public.
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
 
 await app.RunAsync();
