@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validation } from '../utils/validation';
+import { validation, withDoctorTitle } from '../utils/validation';
 import { validators } from '../services/validation';
 
 describe('Comprehensive Validation Utilities (utils/validation.ts & services/validation.ts)', () => {
@@ -71,6 +71,20 @@ describe('Comprehensive Validation Utilities (utils/validation.ts & services/val
       expect(validation.isValidName('Dr. Arisudan Sengupta').isValid).toBe(true);
       expect(validation.isValidName('Rahul Sharma').isValid).toBe(true);
       expect(validation.isValidName('Pooja Mary-Jane').isValid).toBe(true);
+    });
+
+    it('should accept names in Hindi and Bengali letters', () => {
+      expect(validation.name('सुनीता शर्मा').isValid).toBe(true);
+      expect(validation.name('মৌসুমী বন্দ্যোপাধ্যায়').isValid).toBe(true);
+      expect(validation.name('সুমন ১২৩').isValid).toBe(false);
+    });
+
+    it('should not write a second title before a doctor name', () => {
+      expect(withDoctorTitle('Asha Demo')).toBe('Dr. Asha Demo');
+      expect(withDoctorTitle('dr asha demo')).toBe('dr asha demo');
+      expect(withDoctorTitle('ডাঃ আশা')).toBe('ডাঃ আশা');
+      expect(withDoctorTitle('डॉ. आशा')).toBe('डॉ. आशा');
+      expect(withDoctorTitle('Drishti Demo')).toBe('Dr. Drishti Demo');
     });
 
     it('should reject too short, empty, or special character filled names', () => {

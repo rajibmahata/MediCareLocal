@@ -2,23 +2,23 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Building2, Lock, LogOut, Stethoscope, User, X } from 'lucide-react';
 import type { PortalRole } from '../../types';
 import { authService, type UserProfile } from '../../services/authService';
-import type { TranslationDict } from '../../services/i18n';
 import { nativeFeedback } from '../../services/nativeFeedback';
-import { Avatar } from '../shared/Avatar';
+import { Avatar } from '../../shared/components/Avatar';
 import { AdminAuthView } from './AdminAuthView';
 import { ClinicAuthView } from './ClinicAuthView';
 import { CustomerAuthView } from './CustomerAuthView';
 import { DoctorAuthView } from './DoctorAuthView';
+import { useI18n } from '../../shared/i18n/useI18n';
 
 interface AuthModalProps {
-  t: TranslationDict;
   user: UserProfile | null;
   onClose: () => void;
 }
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003d9b]';
 
-export const AuthModal: React.FC<AuthModalProps> = ({ t, user, onClose }) => {
+export const AuthModal: React.FC<AuthModalProps> = ({ user, onClose }) => {
+  const { t } = useI18n();
   const [role, setRole] = useState<PortalRole>('patient');
   const [doctorMode, setDoctorMode] = useState<'login' | 'register' | 'account'>('login');
   const [clinicMode, setClinicMode] = useState<'login' | 'register' | 'account'>('login');
@@ -33,10 +33,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ t, user, onClose }) => {
   }, []);
 
   const roles: { id: PortalRole; label: string; Icon: typeof User }[] = [
-    { id: 'patient', label: t.patientPortal, Icon: User },
-    { id: 'doctor', label: t.doctorPortal, Icon: Stethoscope },
-    { id: 'clinic', label: t.clinicPortal, Icon: Building2 },
-    { id: 'admin', label: t.adminPortal, Icon: Lock },
+    { id: 'patient', label: t('auth.signIn.patient'), Icon: User },
+    { id: 'doctor', label: t('auth.signIn.doctor'), Icon: Stethoscope },
+    { id: 'clinic', label: t('auth.signIn.clinic'), Icon: Building2 },
+    { id: 'admin', label: t('auth.signIn.admin'), Icon: Lock },
   ];
 
   const signInForms = (
@@ -60,10 +60,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ t, user, onClose }) => {
           </button>
         ))}
       </div>
-      {role === 'patient' && <CustomerAuthView t={t} onSuccess={onClose} />}
-      {role === 'doctor' && <DoctorAuthView t={t} mode={doctorMode} onModeChange={setDoctorMode} onSuccess={onClose} />}
-      {role === 'clinic' && <ClinicAuthView t={t} mode={clinicMode} onModeChange={setClinicMode} onSuccess={onClose} />}
-      {role === 'admin' && <AdminAuthView t={t} onSuccess={onClose} />}
+      {role === 'patient' && <CustomerAuthView onSuccess={onClose} />}
+      {role === 'doctor' && <DoctorAuthView mode={doctorMode} onModeChange={setDoctorMode} onSuccess={onClose} />}
+      {role === 'clinic' && <ClinicAuthView mode={clinicMode} onModeChange={setClinicMode} onSuccess={onClose} />}
+      {role === 'admin' && <AdminAuthView onSuccess={onClose} />}
     </>
   );
 
@@ -81,11 +81,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ t, user, onClose }) => {
         className="my-auto w-full max-w-xl space-y-4 rounded-3xl bg-white p-5 text-slate-800 shadow-2xl outline-none sm:p-6"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 id="auth-title" className="text-lg font-extrabold text-[#0b1c30]">{user ? t.myAccount : t.signInTitle}</h2>
+          <h2 id="auth-title" className="text-lg font-extrabold text-[#0b1c30]">{user ? t('app.menu.myAccount') : t('auth.signIn.title')}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label={t.close}
+            aria-label={t('common.action.close')}
             className={`flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 ${focusRing}`}
           >
             <X className="h-5 w-5" aria-hidden="true" />
@@ -101,8 +101,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ t, user, onClose }) => {
                 <p className="break-words text-sm text-slate-600">{user.email}</p>
               </div>
             </div>
-            {user.role === 'doctor' && <DoctorAuthView t={t} mode="account" onModeChange={setDoctorMode} onSuccess={onClose} />}
-            {user.role === 'clinic' && <ClinicAuthView t={t} mode="account" onModeChange={setClinicMode} onSuccess={onClose} />}
+            {user.role === 'doctor' && <DoctorAuthView mode="account" onModeChange={setDoctorMode} onSuccess={onClose} />}
+            {user.role === 'clinic' && <ClinicAuthView mode="account" onModeChange={setClinicMode} onSuccess={onClose} />}
             <button
               type="button"
               onClick={() => {
@@ -112,13 +112,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ t, user, onClose }) => {
               className={`flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-400 text-sm font-bold text-slate-800 hover:bg-slate-100 ${focusRing}`}
             >
               <LogOut className="h-5 w-5" aria-hidden="true" />
-              {t.signOut}
+              {t('auth.signIn.signOut')}
             </button>
           </>
         ) : __DEMO__ ? (
           signInForms
         ) : (
-          <p className="rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm">{t.signInNotReady}</p>
+          <p className="rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm">{t('auth.signIn.notReady')}</p>
         )}
       </div>
     </div>

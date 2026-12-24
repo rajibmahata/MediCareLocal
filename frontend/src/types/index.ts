@@ -5,8 +5,6 @@
 
 export type PortalRole = 'patient' | 'doctor' | 'clinic' | 'admin';
 
-export type LanguageCode = 'en' | 'hi' | 'bn' | 'ta' | 'te' | 'mr';
-
 export type ClinicStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
 
 export type DoctorVerificationStatus = 'unverified' | 'documents_submitted' | 'verified';
@@ -111,7 +109,8 @@ export interface Slot {
   rescheduledToDate?: string;
   rescheduledToTime?: string;
   cancellationReason?: string;
-  alternateDateNote?: string;
+  /** Another day that the doctor suggests after cancelling this slot. */
+  alternateDate?: string;
   /** Set on the new slot when a doctor moved a session here. */
   movedFrom?: { date: string; time: string; reason: string };
   updatedAt?: number;

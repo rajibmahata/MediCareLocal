@@ -19,21 +19,24 @@ import {
   FileCode2,
   Activity
 } from 'lucide-react';
-import { Clinic, DoctorCategory, DataRequest, AuditLog, LanguageCode } from '../../types';
-import { TRANSLATIONS } from '../../services/i18n';
+import { Clinic, DoctorCategory, DataRequest, AuditLog } from '../../types';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { ApiSwaggerConsole } from './ApiSwaggerConsole';
 import { ApplicationLogsConsole } from './ApplicationLogsConsole';
+import { specialtyAbout, specialtyName } from '../../shared/i18n/specialty';
+import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
+import { TextField } from '../../shared/components/TextField';
+import { validation } from '../../utils/validation';
+import { useI18n } from '../../shared/i18n/useI18n';
 
 interface AdminPortalProps {
   /** The signed-in admin, written in the audit log for every decision. */
   adminId: string;
-  currentLanguage: LanguageCode;
 }
 
-export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLanguage }) => {
-  const t = TRANSLATIONS[currentLanguage];
+export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId }) => {
+  const { t, format } = useI18n();
   const [activeTab, setActiveTab] = useState<'approvals' | 'categories' | 'dpdp_requests' | 'audit_logs' | 'app_logs' | 'api_swagger'>('approvals');
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [categories, setCategories] = useState<DoctorCategory[]>([]);
@@ -60,20 +63,29 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
     setAuditLogs(logList);
   };
 
+  const [rejectingClinic, setRejectingClinic] = useState<Clinic | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectError, setRejectError] = useState<string | null>(null);
+
   const handleApproveClinic = async (clinicId: string) => {
     nativeFeedback.tap();
     await dbService.approveClinic(clinicId, adminId);
     nativeFeedback.success();
-    setActionSuccessMsg('Clinic successfully approved and listed in public search!');
+    setActionSuccessMsg(t('admin.approvals.approved'));
     setTimeout(() => setActionSuccessMsg(null), 3000);
     loadAdminData();
   };
 
-  const handleRejectClinic = async (clinicId: string) => {
-    const reason = prompt('Please enter rejection reason:');
-    if (!reason) return;
+  const handleRejectClinic = async () => {
+    if (!rejectingClinic) return;
+    const result = validation.reason(rejectReason);
+    if (!result.isValid) {
+      setRejectError(result.error);
+      return;
+    }
     nativeFeedback.tap();
-    await dbService.rejectClinic(clinicId, reason, adminId);
+    await dbService.rejectClinic(rejectingClinic.id, rejectReason.trim(), adminId);
+    setRejectingClinic(null);
     nativeFeedback.warning();
     loadAdminData();
   };
@@ -91,8 +103,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-extrabold text-[#0b1c30]">Root Admin Governance Console</h2>
-              <p className="text-xs text-slate-500">Platform verification, doctor registries &amp; statutory compliance</p>
+              <h2 className="text-base sm:text-lg font-extrabold text-[#0b1c30]">{t('admin.portal.title')}</h2>
+              <p className="text-xs text-slate-600">{t('admin.portal.about')}</p>
             </div>
           </div>
 
@@ -109,7 +121,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
                 : 'text-slate-600 hover:text-[#0b1c30]'
             }`}
           >
-            Approvals ({pendingClinics.length})
+            {t('admin.portal.tabApprovals', { count: format.number(pendingClinics.length) })}
           </button>
 
           <button
@@ -121,7 +133,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
                 : 'text-slate-600 hover:text-[#0b1c30]'
             }`}
           >
-            Specialties ({categories.length})
+            {t('admin.portal.tabSpecialties', { count: format.number(categories.length) })}
           </button>
 
           <button
@@ -133,7 +145,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
                 : 'text-slate-600 hover:text-[#0b1c30]'
             }`}
           >
-            DPDP Rights ({dataRequests.length})
+            {t('admin.portal.tabRequests', { count: format.number(dataRequests.length) })}
           </button>
 
           <button
@@ -145,7 +157,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
                 : 'text-slate-600 hover:text-[#0b1c30]'
             }`}
           >
-            Audit ({auditLogs.length})
+            {t('admin.portal.tabAudit', { count: format.number(auditLogs.length) })}
           </button>
 
           {__DEMO__ && (
@@ -159,8 +171,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
                 : 'text-slate-600 hover:text-[#0b1c30]'
             }`}
           >
-            <Activity className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-            <span>App Logs</span>
+            <Activity className="w-3.5 h-3.5 text-sky-700 shrink-0" />
+            <span>{t('admin.portal.tabLogs')}</span>
           </button>
           <button
             id="tab-btn-api-swagger"
@@ -171,8 +183,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
                 : 'text-slate-600 hover:text-[#0b1c30]'
             }`}
           >
-            <FileCode2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-            <span>API Docs</span>
+            <FileCode2 className="w-3.5 h-3.5 text-indigo-700 shrink-0" />
+            <span>{t('admin.portal.tabApi')}</span>
           </button>
             </>
           )}
@@ -181,7 +193,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
 
       {actionSuccessMsg && (
         <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl text-xs text-emerald-800 flex items-center space-x-2.5 animate-in fade-in-50">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0" />
           <span className="font-semibold">{actionSuccessMsg}</span>
         </div>
       )}
@@ -191,16 +203,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
         <div className="space-y-3.5">
           <div className="flex items-center justify-between px-1">
             <span className="text-xs font-bold text-slate-800">
-              Pending Clinic Verification Queue ({pendingClinics.length})
+              {t('admin.approvals.title', { count: format.number(pendingClinics.length) })}
             </span>
-            <span className="text-[11px] text-[#003d9b] font-semibold">Regulatory Review</span>
+            <span className="text-[11px] text-[#003d9b] font-semibold">{t('admin.approvals.badge')}</span>
           </div>
 
           {pendingClinics.length === 0 ? (
-            <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center text-xs text-slate-500 shadow-xs space-y-1">
-              <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
-              <p className="font-bold text-slate-700">All Clinic Verification Requests Cleared</p>
-              <p className="text-slate-400">No clinics currently awaiting approval.</p>
+            <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center text-xs text-slate-600 shadow-xs space-y-1">
+              <CheckCircle2 className="w-8 h-8 text-emerald-700 mx-auto" />
+              <p className="font-bold text-slate-700">{t('admin.approvals.empty')}</p>
+              <p className="text-slate-600">{t('admin.approvals.emptyAbout')}</p>
             </div>
           ) : (
             pendingClinics.map((c) => (
@@ -211,32 +223,36 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
                   <div>
                     <h3 className="text-base font-extrabold text-[#0b1c30]">{c.name}</h3>
-                    <p className="text-xs text-slate-600 mt-0.5">{c.address}, PIN {c.pinCode}</p>
+                    <p className="text-xs text-slate-600 mt-0.5">{t('common.label.addressPin', { address: c.address, pin: c.pinCode })}</p>
                     <p className="text-[11px] text-[#003d9b] font-mono font-bold mt-1">
-                      Registration # {c.registrationNumber}
+                      {t('common.label.registration', { number: c.registrationNumber })}
                     </p>
                   </div>
 
                   <span className="bg-amber-50 text-amber-800 text-[10px] font-bold px-3 py-1 rounded-full border border-amber-200 uppercase w-fit">
-                    Pending Verification
+                    {t('admin.approvals.pending')}
                   </span>
                 </div>
 
                 <div className="flex items-center space-x-2 pt-1 border-t border-slate-100">
                   <button
                     onClick={() => handleApproveClinic(c.id)}
-                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center space-x-1.5 shadow-sm transition-colors cursor-pointer"
+                    className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center space-x-1.5 shadow-sm transition-colors cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Approve &amp; Publish</span>
+                    <span>{t('admin.approvals.approve')}</span>
                   </button>
 
                   <button
-                    onClick={() => handleRejectClinic(c.id)}
+                    onClick={() => {
+                      setRejectReason('');
+                      setRejectError(null);
+                      setRejectingClinic(c);
+                    }}
                     className="bg-slate-100 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-700 hover:text-rose-700 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center justify-center space-x-1.5 transition-colors cursor-pointer"
                   >
                     <XCircle className="w-4 h-4" />
-                    <span>Reject</span>
+                    <span>{t('common.action.reject')}</span>
                   </button>
                 </div>
               </div>
@@ -245,9 +261,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
 
           {/* Approved Clinics Count */}
           <div className="bg-white p-4 rounded-2xl border border-[#c3c6d6]/60 text-xs text-slate-600 flex items-center justify-between shadow-xs">
-            <span className="font-medium">Approved &amp; Public Active Clinics</span>
+            <span className="font-medium">{t('admin.approvals.publicClinics')}</span>
             <span className="font-bold text-[#003d9b] bg-[#eff4ff] px-2.5 py-1 rounded-lg border border-[#d3e4fe]">
-              {approvedClinics.length} Verified
+              {format.number(approvedClinics.length)}
             </span>
           </div>
         </div>
@@ -257,8 +273,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
       {activeTab === 'categories' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-bold text-slate-800">Managed Medical Specialties ({categories.length})</span>
-            <span className="text-[11px] text-[#003d9b] font-semibold">Taxonomy</span>
+            <span className="text-xs font-bold text-slate-800">{t('admin.specialties.title', { count: format.number(categories.length) })}</span>
+            <span className="text-[11px] text-[#003d9b] font-semibold">{t('admin.specialties.badge')}</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -268,12 +284,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
                 className="bg-white border border-[#c3c6d6]/60 rounded-2xl p-4 space-y-2 shadow-xs hover:border-[#003d9b]/40 transition-all"
               >
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-extrabold text-[#0b1c30]">{cat.name}</h4>
+                  <h4 className="text-xs font-extrabold text-[#0b1c30]">{specialtyName(cat)}</h4>
                   <span className="text-[10px] text-[#003d9b] font-mono font-bold bg-[#eff4ff] px-2 py-0.5 rounded-md border border-[#d3e4fe]">
                     {cat.specialtyTag}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600 leading-relaxed">{cat.description}</p>
+                <p className="text-[11px] text-slate-600 leading-relaxed">{specialtyAbout(cat)}</p>
               </div>
             ))}
           </div>
@@ -286,18 +302,18 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
           <div className="bg-[#eff4ff]/60 p-4 rounded-2xl border border-[#d3e4fe] text-xs text-slate-700 space-y-1">
             <span className="font-extrabold text-[#003d9b] flex items-center space-x-1.5">
               <ShieldCheck className="w-4 h-4" />
-              <span>DPDP Act 2025 Data Subject Rights Queue</span>
+              <span>{t('admin.requests.title')}</span>
             </span>
             <p className="text-slate-600 text-[11px] leading-relaxed">
-              All data portability, summary export, and right to erasure requests must be resolved within the statutory 7-day SLA window.
+              {t('admin.requests.about')}
             </p>
           </div>
 
           {dataRequests.length === 0 ? (
-            <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center text-xs text-slate-500 shadow-xs space-y-1">
-              <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
-              <p className="font-bold text-slate-700">No Pending DPDP Requests</p>
-              <p className="text-slate-400">All data subject requests are up to date.</p>
+            <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center text-xs text-slate-600 shadow-xs space-y-1">
+              <CheckCircle2 className="w-8 h-8 text-emerald-700 mx-auto" />
+              <p className="font-bold text-slate-700">{t('admin.requests.empty')}</p>
+              <p className="text-slate-600">{t('admin.requests.emptyAbout')}</p>
             </div>
           ) : (
             dataRequests.map((req) => (
@@ -307,14 +323,14 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
               >
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-[#0b1c30] uppercase tracking-wide text-[11px]">
-                    {req.type === 'export' ? 'Data Portability (Export)' : 'Right to Erasure (Delete)'}
+                    {req.type === 'export' ? t('admin.requests.export') : t('admin.requests.erase')}
                   </span>
                   <span className="bg-amber-50 text-amber-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-amber-200">
-                    SLA: {req.slaDays} Days
+                    {t('admin.requests.days', { count: format.number(req.slaDays) })}
                   </span>
                 </div>
-                <p className="text-slate-700"><strong>Subject:</strong> {req.subjectName} ({req.subjectPhone})</p>
-                <p className="text-slate-500 text-[11px]">Requested: {new Date(req.requestedAt).toLocaleString()}</p>
+                <p className="text-slate-700"><strong>{t('admin.requests.person')}</strong> {req.subjectName} ({req.subjectPhone})</p>
+                <p className="text-slate-600 text-[11px]">{t('admin.requests.on', { date: format.dateTime(req.requestedAt) })}</p>
               </div>
             ))
           )}
@@ -325,8 +341,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
       {activeTab === 'audit_logs' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-bold text-slate-800">Immutable Platform Audit Trail</span>
-            <span className="text-[11px] text-[#003d9b] font-semibold">Security Logs</span>
+            <span className="text-xs font-bold text-slate-800">{t('admin.audit.title')}</span>
+            <span className="text-[11px] text-[#003d9b] font-semibold">{t('admin.audit.badge')}</span>
           </div>
 
           <div className="space-y-2 max-h-[550px] overflow-y-auto pr-1">
@@ -337,15 +353,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
               >
                 <div className="flex items-center justify-between text-slate-600">
                   <span className="text-[#003d9b] font-bold font-mono text-xs">{log.action}</span>
-                  <span className="text-slate-400 font-mono text-[10px]">
-                    {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                  <span className="text-slate-600 font-mono text-[10px]">
+                    {format.dateTime(log.timestamp)}
                   </span>
                 </div>
                 <p className="text-slate-800 font-medium">{log.details}</p>
-                <div className="flex flex-wrap items-center gap-x-2 text-[10px] text-slate-500 font-mono pt-0.5 border-t border-slate-100">
-                  <span>Actor: {log.actorId} ({log.actorType})</span>
+                <div className="flex flex-wrap items-center gap-x-2 text-[10px] text-slate-600 font-mono pt-0.5 border-t border-slate-100">
+                  <span>{t('admin.audit.actor', { id: log.actorId, type: log.actorType })}</span>
                   <span>&bull;</span>
-                  <span>Entity: {log.entityType} ({log.entityId})</span>
+                  <span>{t('admin.audit.entity', { type: log.entityType, id: log.entityId })}</span>
                 </div>
               </div>
             ))}
@@ -361,6 +377,18 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId, currentLangua
       {/* TAB 6: API Swagger Console & Schema Validation */}
       {__DEMO__ && activeTab === 'api_swagger' && (
         <ApiSwaggerConsole />
+      )}
+
+      {rejectingClinic && (
+        <ConfirmDialog
+          isDanger
+          title={t('admin.approvals.rejectTitle', { name: rejectingClinic.name })}
+          confirmLabel={t('common.action.reject')}
+          onConfirm={handleRejectClinic}
+          onCancel={() => setRejectingClinic(null)}
+        >
+          <TextField label={t('admin.approvals.rejectReason')} value={rejectReason} onChange={setRejectReason} error={rejectError} />
+        </ConfirmDialog>
       )}
     </div>
   );

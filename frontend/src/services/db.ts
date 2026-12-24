@@ -25,6 +25,7 @@ import {
 } from '../demo/seedData';
 import { DEFAULT_CATEGORIES } from './categories';
 import { removeLegacyData } from './legacyStorage';
+import { translate } from '../shared/i18n/store';
 import { safeStorage } from './safeStorage';
 
 /** What a new database starts with. Only the demo build has invented clinics, doctors and bookings. */
@@ -592,7 +593,7 @@ class OfflineDatabaseEngine {
 
     slot.status = 'cancelled';
     slot.cancellationReason = reason;
-    slot.alternateDateNote = alternateDate ? `Suggested Alternate Date: ${alternateDate}` : undefined;
+    slot.alternateDate = alternateDate;
     slot.updatedAt = Date.now();
     await this.putInStore('slots', slot);
 
@@ -822,15 +823,15 @@ class OfflineDatabaseEngine {
       const slot = await this.getByIdFromStore<Slot>('slots', slotId);
 
       if (!slot) {
-        return { success: false, error: 'Slot not found' };
+        return { success: false, error: translate('common.error.slotNotFound') };
       }
 
       if (slot.status === 'booked') {
-        return { success: false, error: 'This slot has already been booked by another patient.' };
+        return { success: false, error: translate('common.error.slotTaken') };
       }
 
       if (slot.status === 'held' && slot.holdExpiresAt && slot.holdExpiresAt > Date.now()) {
-        return { success: false, error: 'Slot is temporarily held by another user. Try again in 2 minutes.' };
+        return { success: false, error: translate('common.error.slotHeld') };
       }
 
       const holdToken = `HT-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
@@ -910,27 +911,27 @@ class OfflineDatabaseEngine {
   }): Promise<{ success: boolean; booking?: Booking; error?: string }> {
     await this.init();
     const slot = await this.getByIdFromStore<Slot>('slots', params.slotId);
-    if (!slot) return { success: false, error: 'Slot not found' };
+    if (!slot) return { success: false, error: translate('common.error.slotNotFound') };
 
     if (slot.status === 'booked') {
-      return { success: false, error: 'This slot has already been booked by another patient.' };
+      return { success: false, error: translate('common.error.slotTaken') };
     }
 
     if (slot.status === 'held') {
       if (!params.holdToken || (slot.holdToken && params.holdToken !== slot.holdToken)) {
-        return { success: false, error: 'Invalid or expired slot hold token. Please hold the slot again.' };
+        return { success: false, error: translate('common.error.holdExpired') };
       }
       if (slot.holdExpiresAt && slot.holdExpiresAt < Date.now()) {
-        return { success: false, error: 'Slot hold expired. Please re-hold your slot.' };
+        return { success: false, error: translate('common.error.holdExpired') };
       }
     } else if (params.holdToken && params.holdToken !== slot.holdToken) {
-      return { success: false, error: 'Invalid hold token for this slot.' };
+      return { success: false, error: translate('common.error.holdExpired') };
     }
 
     const doctor = await this.getDoctorById(slot.doctorId);
     const clinic = await this.getClinicById(slot.clinicId);
 
-    if (!doctor || !clinic) return { success: false, error: 'Doctor or Clinic record invalid' };
+    if (!doctor || !clinic) return { success: false, error: translate('common.error.recordMissing') };
 
     // Calculate queue token for today
     const existingDateBookings = await this.getBookingsByClinic(slot.clinicId, slot.date);
@@ -1091,10 +1092,10 @@ class OfflineDatabaseEngine {
   ): Promise<{ success: boolean; review?: Review; error?: string; currentHiddenCount?: number; maxAllowed?: number }> {
     await this.init();
     const review = await this.getByIdFromStore<Review>('reviews', reviewId);
-    if (!review) return { success: false, error: 'Review not found' };
+    if (!review) return { success: false, error: translate('common.error.reviewNotFound') };
 
     const doctor = await this.getDoctorById(doctorId);
-    if (!doctor) return { success: false, error: 'Doctor not found' };
+    if (!doctor) return { success: false, error: translate('common.error.recordMissing') };
 
     const isHiding = review.visible; // if currently visible, we want to hide
 
@@ -1106,7 +1107,7 @@ class OfflineDatabaseEngine {
       if (hiddenCount >= 10) {
         return {
           success: false,
-          error: 'Review hide limit reached (10/10 maximum). Per platform transparency rules, no further reviews can be hidden.',
+          error: translate('common.error.hideLimit'),
         };
       }
 

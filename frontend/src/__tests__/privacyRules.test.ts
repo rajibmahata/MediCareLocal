@@ -14,7 +14,7 @@ function filesIn(dir: string): string[] {
     const full = path.join(dir, name);
     if (name === '__tests__') return [];
     if (statSync(full).isDirectory()) return filesIn(full);
-    return /\.(ts|tsx|css|html|js|webmanifest)$/.test(name) ? [full] : [];
+    return /\.(ts|tsx|css|html|js|json|webmanifest)$/.test(name) ? [full] : [];
   });
 }
 
