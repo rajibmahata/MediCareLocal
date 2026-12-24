@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
   Building2, 
   Users, 
@@ -17,23 +17,24 @@ import {
   UserPlus,
   ArrowLeft
 } from 'lucide-react';
-import { Clinic, Doctor, Booking } from '../../types';
-import { dbService } from '../../services/db';
+import type { Booking } from '../../types';
+import type { ClinicDesk } from '../../features/clinic-portal/data';
+import { useAddWalkIn, useClinicDesk, useSetQueueStatus } from '../../features/clinic-portal/hooks';
+import { hasCode } from '../../shared/api/errors';
+import { errorText } from '../../shared/query/errorText';
+import { Loaded } from '../../shared/query/Loaded';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { AddDoctorModal } from './AddDoctorModal';
 import { specialtyName } from '../../shared/i18n/specialty';
 import { useI18n } from '../../shared/i18n/useI18n';
 
-interface ClinicPortalProps {
-  /** The signed-in clinic. A clinic sees only its own desk. */
-  clinicId: string;
-}
+/** The desk of the clinic that the signed-in person works for. */
+export const ClinicPortal: React.FC = () => <Loaded query={useClinicDesk()}>{(desk) => <Desk {...desk} />}</Loaded>;
 
-export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId }) => {
+const Desk: React.FC<ClinicDesk> = ({ clinic, doctors, bookings }) => {
   const { t, format } = useI18n();
-  const [clinic, setClinic] = useState<Clinic | null>(null);
-  const [doctors, setDoctors] = useState<Doctor[]>([]);
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const setQueueStatus = useSetQueueStatus();
+  const addWalkIn = useAddWalkIn();
 
   // In-flow subview management (No popup modals)
   const [activeSubView, setActiveSubView] = useState<'queue' | 'add_doctor'>('queue');
@@ -43,94 +44,55 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId }) => {
   // Walk-in form
   const [walkinName, setWalkinName] = useState<string>('');
   const [walkinPhone, setWalkinPhone] = useState<string>('');
-  const [walkinDocId, setWalkinDocId] = useState<string>('');
-  const [isSubmittingWalkin, setIsSubmittingWalkin] = useState<boolean>(false);
+  const [walkinDocId, setWalkinDocId] = useState<string>(doctors[0]?.id ?? '');
 
-  useEffect(() => {
-    loadClinicData(clinicId);
-  }, [clinicId]);
-
-  const loadClinicData = async (cid: string) => {
-    const [cData, dList, bList] = await Promise.all([
-      dbService.getClinicById(cid),
-      dbService.getDoctorsByClinic(cid),
-      dbService.getBookingsByClinic(cid),
-    ]);
-    setClinic(cData);
-    setDoctors(dList);
-    setBookings(bList);
-    if (dList.length > 0 && !walkinDocId) {
-      setWalkinDocId(dList[0].id);
-    }
+  const showQueueNotice = (text: string) => {
+    setQueueNotice(text);
+    setTimeout(() => setQueueNotice(null), 5000);
   };
 
-  const handleStatusTransition = async (bookingId: string, newStatus: Booking['status']) => {
+  const handleStatusTransition = (bookingId: string, status: Booking['status']) => {
     nativeFeedback.tap();
-    await dbService.updateBookingStatus(bookingId, newStatus, clinicId);
-    nativeFeedback.success();
-    loadClinicData(clinicId);
+    setQueueStatus.mutate({ bookingId, status }, { onSuccess: () => nativeFeedback.success() });
   };
 
-  const handleCallNextPatient = async () => {
-    const waitingList = bookings.filter((b) => b.status === 'waiting');
-    if (waitingList.length === 0) {
+  const handleCallNextPatient = () => {
+    const nextPatient = bookings.find((b) => b.status === 'waiting');
+    if (!nextPatient) {
       nativeFeedback.warning();
-      setQueueNotice(t('clinic.desk.nobodyWaiting'));
-      setTimeout(() => setQueueNotice(null), 3000);
+      showQueueNotice(t('clinic.desk.nobodyWaiting'));
       return;
     }
-
-    const nextPatient = waitingList[0];
-    nativeFeedback.success();
-    await dbService.updateBookingStatus(nextPatient.id, 'in_progress', clinicId);
-    loadClinicData(clinicId);
+    handleStatusTransition(nextPatient.id, 'in_progress');
   };
 
-  const handleCreateWalkin = async (e: React.FormEvent) => {
+  const handleCreateWalkin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!walkinName.trim() || !walkinPhone.trim() || !walkinDocId) return;
-
-    setIsSubmittingWalkin(true);
     nativeFeedback.tap();
-
-    const today = new Date().toISOString().split('T')[0];
-    const slots = await dbService.getSlotsByDoctor(walkinDocId, clinicId);
-    const freeSlot = slots.find((s) => s.status === 'open' && s.date >= today);
-    const hold = freeSlot ? await dbService.holdSlot(freeSlot.id) : null;
-    const result =
-      freeSlot && hold?.success
-        ? await dbService.confirmBooking({
-            slotId: freeSlot.id,
-            holdToken: hold.holdToken,
-            patientName: walkinName.trim(),
-            patientPhone: walkinPhone.trim(),
-          })
-        : null;
-
-    setIsSubmittingWalkin(false);
-    if (!result?.success) {
-      nativeFeedback.error();
-      setQueueNotice(result?.error ?? hold?.error ?? t('clinic.desk.noFreeTime'));
-      setTimeout(() => setQueueNotice(null), 5000);
-      return;
-    }
-    setIsWalkinExpanded(false);
-    setWalkinName('');
-    setWalkinPhone('');
-    nativeFeedback.success();
-    loadClinicData(clinicId);
+    addWalkIn.mutate(
+      { name: walkinName.trim(), phone: walkinPhone.trim(), doctorId: walkinDocId },
+      {
+        onSuccess: () => {
+          setIsWalkinExpanded(false);
+          setWalkinName('');
+          setWalkinPhone('');
+          nativeFeedback.success();
+        },
+        onError: (error) => {
+          nativeFeedback.error();
+          showQueueNotice(hasCode(error, 'SLOT_UNAVAILABLE') ? t('clinic.desk.noFreeTime') : errorText(t, error));
+        },
+      },
+    );
   };
 
-  if (activeSubView === 'add_doctor' && clinic) {
+  if (activeSubView === 'add_doctor') {
     return (
       <AddDoctorModal
-        clinicId={clinic.id}
         clinicName={clinic.name}
         onClose={() => setActiveSubView('queue')}
-        onSuccess={() => {
-          setActiveSubView('queue');
-          loadClinicData(clinic.id);
-        }}
+        onSuccess={() => setActiveSubView('queue')}
       />
     );
   }
@@ -147,7 +109,7 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId }) => {
           <div className="flex items-center space-x-2">
             <Building2 className="w-4 h-4 text-[#003d9b]" />
             <span className="text-xs font-bold text-slate-700">{t('clinic.desk.title')}</span>
-            <span className="text-xs font-bold text-[#003d9b]">{clinic?.name}</span>
+            <span className="text-xs font-bold text-[#003d9b]">{clinic.name}</span>
           </div>
 
           {/* Inline Navigation Buttons */}
@@ -243,10 +205,10 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId }) => {
                   </button>
                   <button
                     type="submit"
-                    disabled={isSubmittingWalkin}
+                    disabled={addWalkIn.isPending}
                     className="bg-[#003d9b] hover:bg-[#002d73] text-white font-bold px-4 py-1.5 rounded-xl text-xs flex items-center space-x-1.5 cursor-pointer shadow-xs"
                   >
-                    {isSubmittingWalkin ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Ticket className="w-3.5 h-3.5" />}
+                    {addWalkIn.isPending ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Ticket className="w-3.5 h-3.5" />}
                     <span>{t('clinic.desk.giveToken')}</span>
                   </button>
                 </div>

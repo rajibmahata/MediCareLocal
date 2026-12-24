@@ -2,21 +2,21 @@ import React, { useEffect, useState } from 'react';
 import { Bell, CheckCircle2, Download, Lock, LogIn, Search, Stethoscope, Ticket, User, Volume2, VolumeX, WifiOff, X } from 'lucide-react';
 import { APP_NAME } from '../../config';
 import { applyUpdate, onUpdateReady } from '../../pwa/registerServiceWorker';
-import type { UserProfile } from '../../services/authService';
-import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { notificationService } from '../../services/notificationService';
 import { AuthModal } from '../auth/AuthModal';
-import { DemoBar } from '../demo/DemoBar';
+import { DemoBar } from '../../demo/tools/DemoBar';
 import { NotificationDrawer } from '../notifications/NotificationDrawer';
 import { LanguageSwitch } from '../../shared/components/LanguageSwitch';
 import { focusRing } from '../../shared/components/styles';
 import { useI18n } from '../../shared/i18n/useI18n';
+import { NoticeHost } from '../../shared/notices/NoticeHost';
+import type { SessionUser } from '../../shared/session/types';
 
 export type PatientTab = 'home' | 'my_bookings' | 'account';
 
 interface NativeAppShellProps {
-  user: UserProfile | null;
+  user: SessionUser | null;
   /** The marked item of the patient menu, or null on a screen that is not in the menu. */
   patientTab: PatientTab | null;
   onPatientTab: (tab: PatientTab) => void;
@@ -41,7 +41,7 @@ export const NativeAppShell: React.FC<NativeAppShellProps> = ({
   children,
 }) => {
   const { t } = useI18n();
-  const isPatient = !user || user.role === 'patient';
+  const isPatient = !user || user.portal === 'patient';
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [updateReady, setUpdateReady] = useState(false);
   const [isSoundOn, setIsSoundOn] = useState(true);
@@ -56,10 +56,7 @@ export const NativeAppShell: React.FC<NativeAppShellProps> = ({
   );
 
   useEffect(() => {
-    const handleOnline = () => {
-      setIsOnline(true);
-      dbService.processSyncQueue();
-    };
+    const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -207,6 +204,7 @@ export const NativeAppShell: React.FC<NativeAppShellProps> = ({
 
         <NotificationDrawer isOpen={showNotifications} onClose={() => setShowNotifications(false)} />
         {isSignInOpen && <AuthModal user={user} onClose={() => onSignInOpenChange(false)} />}
+        <NoticeHost />
       </div>
     </div>
   );

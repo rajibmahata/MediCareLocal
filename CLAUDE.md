@@ -7,6 +7,7 @@ Hyperlocal clinic and doctor discovery and booking platform for India. A patient
 `frontend/` holds a **prototype**: good screens for all four portals, with data in the browser and an Express API without login checks. We keep the screens and replace the rest with .NET and MongoDB, task by task. Read `docs/EXISTING_APP.md` before touching it.
 
 - Run it today: `cd frontend && bun install --frozen-lockfile && bun run dev`, then http://localhost:3000. This is the demo build. Use bun, not npm: the lockfile is `bun.lock`.
+- With the real API: start the local stack, then `bun run dev:api` in `frontend/`. Screens without an endpoint say "Not ready yet".
 - `backend/` and `ai-service/` do not exist until their tasks create them.
 - Do not copy patterns from `frontend/src/services/db.ts` or `frontend/src/server/`. They are the part that goes away.
 

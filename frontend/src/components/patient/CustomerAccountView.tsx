@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
 import { Download, LogOut, UserRound } from 'lucide-react';
 import { APP_SLUG } from '../../config';
-import { authService, type UserProfile } from '../../services/authService';
-import { dbService } from '../../services/db';
+import type { Profile } from '../../features/account/data';
+import { useExportData, useProfile, useUpdateProfile } from '../../features/account/hooks';
+import { signOut } from '../../features/login/hooks';
 import { validation } from '../../utils/validation';
 import { Avatar } from '../../shared/components/Avatar';
 import { downloadJson } from '../shared/downloadJson';
 import { useI18n } from '../../shared/i18n/useI18n';
+import { Loaded } from '../../shared/query/Loaded';
+import type { SessionUser } from '../../shared/session/types';
 
 interface CustomerAccountViewProps {
-  user: UserProfile | null;
+  user: SessionUser | null;
   onSignIn: () => void;
 }
 
@@ -21,10 +24,7 @@ const plainButton = `flex min-h-12 w-full items-center justify-center gap-2 roun
 /** Name, phone number and email. Nothing else about a patient is kept. */
 export const CustomerAccountView: React.FC<CustomerAccountViewProps> = ({ user, onSignIn }) => {
   const { t } = useI18n();
-  const [isEditing, setIsEditing] = useState(false);
-  const [name, setName] = useState(user?.name ?? '');
-  const [email, setEmail] = useState(user?.email ?? '');
-  const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
+  const profile = useProfile();
 
   if (!user) {
     return (
@@ -37,27 +37,47 @@ export const CustomerAccountView: React.FC<CustomerAccountViewProps> = ({ user, 
     );
   }
 
+  return (
+    <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 text-sm">
+      <Loaded query={profile}>{(details) => <ProfileCard profile={details} />}</Loaded>
+      <button type="button" onClick={() => void signOut()} className={plainButton}>
+        <LogOut className="h-5 w-5" aria-hidden="true" />
+        {t('auth.signIn.signOut')}
+      </button>
+      <p className="text-slate-600">{t('privacy.center.promise')}</p>
+    </section>
+  );
+};
+
+const ProfileCard: React.FC<{ profile: Profile }> = ({ profile }) => {
+  const { t } = useI18n();
+  const updateProfile = useUpdateProfile();
+  const exportData = useExportData();
+  const [isEditing, setIsEditing] = useState(false);
+  const [name, setName] = useState(profile.name);
+  const [email, setEmail] = useState(profile.email);
+  const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const nameCheck = validation.name(name);
     const emailCheck = validation.email(email);
     setErrors({ name: nameCheck.error, email: emailCheck.error });
     if (!nameCheck.isValid || !emailCheck.isValid) return;
-    authService.updateCurrentUser({ name: name.trim(), email: email.trim() });
-    setIsEditing(false);
+    updateProfile.mutate({ name: name.trim(), email: email.trim() }, { onSuccess: () => setIsEditing(false) });
   };
 
   const handleCancel = () => {
-    setName(user.name);
-    setEmail(user.email);
+    setName(profile.name);
+    setEmail(profile.email);
     setErrors({});
     setIsEditing(false);
   };
 
   return (
-    <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 text-sm">
+    <>
       <div className="flex items-center gap-3">
-        <Avatar name={user.name} />
+        <Avatar name={profile.name} />
         <h2 className="text-lg font-bold">{t('app.menu.myAccount')}</h2>
       </div>
 
@@ -99,34 +119,28 @@ export const CustomerAccountView: React.FC<CustomerAccountViewProps> = ({ user, 
           <dl className="space-y-3">
             <div>
               <dt className="text-slate-600">{t('common.field.fullName')}</dt>
-              <dd className="font-bold">{user.name}</dd>
+              <dd className="font-bold">{profile.name}</dd>
             </div>
             <div>
               <dt className="text-slate-600">{t('common.field.mobile')}</dt>
-              <dd className="font-bold">{user.phone}</dd>
+              <dd className="font-bold">{profile.phone}</dd>
             </div>
             <div>
               <dt className="text-slate-600">{t('common.field.email')}</dt>
-              <dd className="break-words font-bold">{user.email || '-'}</dd>
+              <dd className="break-words font-bold">{profile.email || '-'}</dd>
             </div>
           </dl>
           <button type="button" onClick={() => setIsEditing(true)} className={plainButton}>{t('common.action.edit')}</button>
           <button
             type="button"
-            onClick={async () => downloadJson(`${APP_SLUG}-my-data.json`, await dbService.exportAllUserData(user.phone))}
+            onClick={() => exportData.mutate(undefined, { onSuccess: (data) => downloadJson(`${APP_SLUG}-my-data.json`, data) })}
             className={plainButton}
           >
             <Download className="h-5 w-5" aria-hidden="true" />
             {t('common.action.downloadData')}
           </button>
-          <button type="button" onClick={() => authService.logout()} className={plainButton}>
-            <LogOut className="h-5 w-5" aria-hidden="true" />
-            {t('auth.signIn.signOut')}
-          </button>
         </>
       )}
-
-      <p className="text-slate-600">{t('privacy.center.promise')}</p>
-    </section>
+    </>
   );
 };
