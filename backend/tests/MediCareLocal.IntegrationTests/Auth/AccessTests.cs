@@ -62,6 +62,36 @@ public sealed class AccessTests(SharedDependencies shared) : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("doctor", UserRole.Doctor)]
+    [InlineData("clinicAdmin", UserRole.ClinicAdmin)]
+    [InlineData("clinicStaff", UserRole.ClinicAdmin, UserRole.FrontDesk)]
+    [InlineData("doctorOrClinicAdmin", UserRole.Doctor, UserRole.ClinicAdmin)]
+    [InlineData("doctorOrClinicStaff", UserRole.Doctor, UserRole.ClinicAdmin, UserRole.FrontDesk)]
+    [InlineData("patientOrClinicStaff", UserRole.Patient, UserRole.ClinicAdmin, UserRole.FrontDesk)]
+    [InlineData("rootAdmin", UserRole.RootAdmin)]
+    [InlineData("admin.audit", UserRole.RootAdmin)]
+    public async Task StaffPolicy_LetsInItsRolesAndNoOther(string path, params UserRole[] allowed)
+    {
+        foreach (var role in Enum.GetValues<UserRole>())
+        {
+            using var response = await Get(path, Token(role));
+            Assert.Equal(allowed.Contains(role) ? HttpStatusCode.OK : HttpStatusCode.Forbidden, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task AdminPolicy_NeedsItsOwnPermissionAndTheAdminRole()
+    {
+        using var right = await Get("admin.audit", Token(UserRole.Admin, scope: StaffScope.OfAdmin(["admin.audit", "admin.support"])));
+        using var other = await Get("admin.audit", Token(UserRole.Admin, scope: StaffScope.OfAdmin(["admin.support"])));
+        using var notAdmin = await Get("admin.audit", Token(UserRole.ClinicAdmin, scope: StaffScope.OfAdmin(["admin.audit"])));
+
+        Assert.Equal(HttpStatusCode.OK, right.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, notAdmin.StatusCode);
+    }
+
+    [Theory]
     [InlineData(null, ActorType.Anonymous, null)]
     [InlineData(UserRole.Patient, ActorType.Patient, UserId)]
     [InlineData(UserRole.FrontDesk, ActorType.Staff, UserId)]
@@ -92,13 +122,13 @@ public sealed class AccessTests(SharedDependencies shared) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
     }
 
-    private string Token(UserRole role, string? key = null, TimeProvider? time = null)
+    private string Token(UserRole role, string? key = null, TimeProvider? time = null, StaffScope? scope = null)
     {
         var options = key is null
             ? _api.Services.GetRequiredService<IOptions<JwtOptions>>()
             : Options.Create(new JwtOptions { SigningKey = key });
         IAccessTokens tokens = new AccessTokens(options, time ?? TimeProvider.System);
-        return tokens.Issue(UserId, role).Token;
+        return tokens.Issue(UserId, role, scope).Token;
     }
 
     private async Task<HttpResponseMessage> Get(string path, string? token)

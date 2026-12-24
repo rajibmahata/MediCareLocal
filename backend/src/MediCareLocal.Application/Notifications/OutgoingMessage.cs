@@ -19,4 +19,7 @@ public sealed class OutgoingMessage
     public string? Subject { get; init; }
 
     public required string Text { get; init; }
+
+    /// <summary>The text lets a person in, such as the link of an invitation. The fake sender does not store it in production.</summary>
+    public bool HoldsSecret { get; init; }
 }

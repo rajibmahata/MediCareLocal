@@ -48,6 +48,14 @@ On Windows, leave out the `--user` part. On the server, add `-f compose.yaml -f 
 
 The PIN codes without a location are in `import/pincodes.csv.without-location.csv`. Fill in the ones of the launch area, delete the other lines, save it under another name, and import that file in the same way. The command can be run again at any time.
 
+### First root admin
+
+```bash
+docker compose exec worker dotnet MediCareLocal.Worker.dll create-root-admin you@example.com
+```
+
+It prints a link that sets the password and works once, for 72 hours. Keep it secret. Until the link is used, run the command again for a new link or to correct the email. After that it refuses. On the server, add `-f compose.yaml -f compose.prod.yaml` after `docker compose`.
+
 ## 3. Production server
 
 - 4 CPU, 8 GB memory, 100 GB disk, Ubuntu 24.04, **India region**.
@@ -64,7 +72,8 @@ The PIN codes without a location are in `import/pincodes.csv.without-location.cs
 6. Copy `compose.yaml`, `compose.prod.yaml` and `infra/` to the folder.
 7. `bash infra/scripts/tls.sh init`
 8. In GitHub, add the values below, then set `DEPLOY_ENABLED` to `true`.
-9. Scan the server from another network: `nmap -Pn -p- <server>`. Expect 22, 80 and 443 only.
+9. Create the root admin, see "First root admin" above.
+10. Scan the server from another network: `nmap -Pn -p- <server>`. Expect 22, 80 and 443 only.
 
 | GitHub setting | Type | Value |
 |---|---|---|

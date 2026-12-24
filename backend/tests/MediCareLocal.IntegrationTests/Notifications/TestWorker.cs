@@ -2,6 +2,7 @@ using MediCareLocal.Application.Notifications;
 using MediCareLocal.Application.Results;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure;
+using MediCareLocal.Infrastructure.Auth;
 using MediCareLocal.Infrastructure.Messaging;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,10 +29,11 @@ internal sealed class TestWorker : IAsyncDisposable
         _name = name;
         var settings = dependencies.Settings;
         settings["Mongo:Database"] = name;
-        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Development });
         builder.Configuration.AddInMemoryCollection(settings);
         builder.Logging.ClearProviders();
         builder.Services.AddInfrastructure(builder.Configuration)
+            .AddStaffAccounts(builder.Configuration, isProduction: false)
             .AddNotificationDelivery()
             .AddScoped<ICaller, TestDatabase.TestCaller>()
             .AddScoped<INotificationPlanner, TestBookingPlanner>()
@@ -52,6 +54,8 @@ internal sealed class TestWorker : IAsyncDisposable
 
         _host = builder.Build();
     }
+
+    public IServiceProvider Services => _host.Services;
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 

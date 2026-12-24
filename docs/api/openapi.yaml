@@ -53,42 +53,57 @@ paths:
     post:
       tags: [auth]
       operationId: staffLogin
+      summary: Log in with email and password. TOTP_REQUIRED asks for the code too, TOTP_SETUP_REQUIRED for /auth/staff/totp first. LOGIN_FAILED is also the answer for a locked account
       security: []
       x-policy: public
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string }, totpCode: { type: string, pattern: '^\d{6}$' } } } } } }
       responses:
         '200': { description: Logged in, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
   /auth/staff/totp:
     post:
       tags: [auth]
       operationId: enrolTotp
-      summary: Start or confirm second factor setup
-      x-policy: staff
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { code: { type: string } } } } } }
+      summary: Start (no code) or confirm (with a code) the second factor. It asks for the password, because a role that needs a second factor gets no token before this is done
+      security: []
+      x-policy: public
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string }, code: { type: string, pattern: '^\d{6}$' } } } } } }
       responses:
-        '200': { description: Setup data or confirmation, content: { application/json: { schema: { type: object, properties: { otpauthUri: { type: string }, confirmed: { type: boolean } } } } } }
+        '200': { description: Setup data or confirmation, content: { application/json: { schema: { type: object, required: [confirmed], properties: { otpauthUri: { type: [string, 'null'] }, confirmed: { type: boolean } } } } } }
         '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /auth/invitations/accept:
     post:
       tags: [auth]
       operationId: acceptInvitation
+      summary: Set the password with the link of an invitation (72 hours) or of a password reset (1 hour). A link works once
       security: []
       x-policy: public
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token, password], properties: { token: { type: string }, password: { type: string, minLength: 12 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token, password], properties: { token: { type: string }, password: { type: string, minLength: 12, maxLength: 200 } } } } } }
       responses:
         '204': { description: Password set }
         '400': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /auth/password-reset:
     post:
       tags: [auth]
       operationId: requestPasswordReset
+      summary: Send a link for a new password. The answer is the same for known and unknown emails
       security: []
       x-policy: public
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } } }
       responses:
         '202': { description: Same answer for every email }
+        '400': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /auth/refresh:
     post:
       tags: [auth]
@@ -742,6 +757,9 @@ components:
         - OTP_INVALID
         - LOGIN_FAILED
         - TOTP_REQUIRED
+        - TOTP_SETUP_REQUIRED
+        - LINK_INVALID
+        - PASSWORD_LEAKED
         - REGISTRATION_NUMBER_REQUIRED
         - REASON_REQUIRED
         - INVALID_STATE_CHANGE

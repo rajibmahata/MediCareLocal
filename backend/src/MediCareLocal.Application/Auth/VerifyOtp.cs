@@ -28,18 +28,13 @@ internal sealed class VerifyOtpValidator : AbstractValidator<VerifyOtp>
 
 internal sealed class NewPatientValidator : AbstractValidator<NewPatient>
 {
-    private const int LongestEmail = 254;
-
     public NewPatientValidator()
     {
         RuleFor(profile => profile.Name).Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("Needed.")
             .Must(name => name.Trim().Length is >= 2 and <= 80).WithMessage("2 to 80 characters.")
             .Must(name => !name.Any(char.IsControl)).WithMessage("Letters only, on one line.");
-        RuleFor(profile => profile.Email).Cascade(CascadeMode.Stop)
-            .NotEmpty().WithMessage("Needed.")
-            .MaximumLength(LongestEmail).WithMessage("Too long.")
-            .Matches(@"\A[^@\s\p{C}]+@[^@\s\p{C}.]+(?:\.[^@\s\p{C}.]+)+\z").WithMessage("An email address.");
+        RuleFor(profile => profile.Email).MustBeEmail();
         RuleFor(profile => profile.AdultConfirmed).Equal(true).WithMessage("The account holder must be 18 or older.");
         RuleFor(profile => profile.NoticeVersion).NotNull().Matches(@"\A[A-Za-z0-9._-]{1,40}\z").WithMessage("The version of the notice that was shown.");
         RuleFor(profile => profile.Locale).IsInEnum();

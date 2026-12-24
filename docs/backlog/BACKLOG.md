@@ -13,7 +13,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | INFRA-05 | Errors, logs, audit and transactions | backend-engineer | INFRA-03 | QA-INFRA-03, QA-INFRA-04 | Done |
 | DATA-01 | Import PIN codes and starting categories | backend-engineer | INFRA-05 | QA-DATA-01 | Done |
 | AUTH-01 | Patient login with OTP | backend-engineer | INFRA-05 | QA-AUTH-01 | Done |
-| AUTH-02 | Staff login with second factor and invitations | backend-engineer | INFRA-05 | QA-AUTH-02 | To do |
+| AUTH-02 | Staff login with second factor and invitations | backend-engineer | INFRA-05 | QA-AUTH-02 | Done |
 | AUTH-03 | Refresh tokens and logout | backend-engineer | AUTH-01, AUTH-02 | QA-AUTH-03 | To do |
 | AUTH-04 | Policies and tenant isolation | backend-engineer | AUTH-02 | QA-AUTH-04 | To do |
 | CLINIC-01 | Clinic registration and profile | backend-engineer | AUTH-04, DATA-01 | QA-CLINIC-01, QA-CLINIC-03 | To do |
@@ -124,10 +124,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### AUTH-02: Staff login with second factor and invitations
 
-- [ ] Email and password, TOTP for admin roles and clinic admin
-- [ ] Invitation link works once and ends after 72 hours
-- [ ] Password reset gives the same answer for unknown emails
-- [ ] Seed command creates the first root admin
+- [x] Email and password, TOTP for admin roles and clinic admin
+- [x] Invitation link works once and ends after 72 hours
+- [x] Password reset gives the same answer for unknown emails
+- [x] Seed command creates the first root admin
 
 ### AUTH-03: Refresh tokens and logout
 

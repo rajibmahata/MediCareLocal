@@ -56,7 +56,10 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `bookingId`, `patientId`, `doctorId`, `clinicId`, `rating` (1 to 5), `text` P, `authorDisplayName`, `visible`, `hiddenAt`, `hiddenBy`, `reply { text, by, at }`
 
 ### staffUsers
-`email` P, `passwordHash`, `role` (ROOT_ADMIN, ADMIN, CLINIC_ADMIN, FRONT_DESK, DOCTOR), `clinicId`, `doctorId`, `permissions[]`, `totpSecret` (encrypted), `failedLogins`, `lockedUntil`
+`email` P, `passwordHash`, `role` (ROOT_ADMIN, ADMIN, CLINIC_ADMIN, FRONT_DESK, DOCTOR), `clinicId`, `doctorId`, `permissions[]`, `totpSecret` (encrypted), `totpConfirmedAt` (the second factor counts from here on), `totpLastStep` (no code works twice), `failedLogins`, `lockedUntil`. The email is in lower case. `passwordHash` is empty until the invitation is accepted.
+
+### staffLinks
+`purpose` (INVITATION, PASSWORD_RESET), `staffUserId` (empty when a reset was asked for an unknown email), `expiresAt`, `usedAt`. The secret part of the link is not stored.
 
 ### refreshTokens
 `userId`, `userType`, `tokenHash`, `familyId`, `expiresAt`, `usedAt`, `revokedAt`
@@ -65,7 +68,7 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `phoneEncrypted` P, `codeHash`, `attempts`, `expiresAt`, `confirmedAt` (right code, but the profile was missing), `usedAt`. The phone is needed to create the patient, so it is encrypted and not only hashed.
 
 ### otpSendLimits
-`_id` = hash of the phone, `sentAt[]`, `expiresAt`. Counts the codes sent to one phone in 15 minutes.
+`_id` = hash of the phone, or of the staff email for a password reset, `sentAt[]`, `expiresAt`. Counts what was sent to one person in 15 minutes.
 
 ### fakeMessages
 What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `locale`, `subject`, `text` P. A login code is in the `text`, so in production the login refuses to use the fake sender.
@@ -129,6 +132,9 @@ One document for each setting, with `updatedBy`.
 | reviews | `doctorId, visible, createdAt desc` | Public list |
 | patients | `phone` unique, where `status` is ACTIVE | Login |
 | staffUsers | `email` unique | Login |
+| staffUsers | `role` | First root admin |
+| staffLinks | `staffUserId` | End older links |
+| staffLinks | `expiresAt` TTL | These may be deleted |
 | otpChallenges | `expiresAt` TTL, 5 minutes later | These may be deleted |
 | otpSendLimits | `expiresAt` TTL | These may be deleted |
 | fakeMessages | `createdAt` TTL, 1 day | These may be deleted |

@@ -63,7 +63,8 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 **Login**
 - OTP: 6 digits, 5 minutes, 5 tries, 3 sends per phone in 15 minutes, plus a limit for each IP address. The code is stored as a hash.
 - The answer is the same whether or not the phone is known.
-- Staff password: at least 12 characters, checked against known leaked passwords. Lock for 15 minutes after 5 failures.
+- Staff password: at least 12 characters, checked against known leaked passwords. Lock for 15 minutes after 5 failures, passwords and codes together. The check asks the public list Pwned Passwords and sends only the first 5 characters of a hash. When the list does not answer, the password is accepted and a warning is logged.
+- Invitation links work once, for 72 hours. Password reset links work once, for 1 hour, at most 3 for each email in 15 minutes. The answer is the same whether or not the email is known.
 - TOTP is required for admins and clinic admins. Secrets are encrypted.
 
 **Access**

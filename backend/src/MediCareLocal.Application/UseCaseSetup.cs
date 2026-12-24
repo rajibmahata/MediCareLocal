@@ -9,5 +9,10 @@ public static class UseCaseSetup
     public static IServiceCollection AddUseCases(this IServiceCollection services) =>
         services
             .AddScoped<RequestOtpHandler>()
-            .AddScoped<VerifyOtpHandler>();
+            .AddScoped<VerifyOtpHandler>()
+            .AddScoped<StaffPasswordCheck>()
+            .AddScoped<StaffLoginHandler>()
+            .AddScoped<EnrolTotpHandler>()
+            .AddScoped<AcceptInvitationHandler>()
+            .AddScoped<RequestPasswordResetHandler>();
 }
