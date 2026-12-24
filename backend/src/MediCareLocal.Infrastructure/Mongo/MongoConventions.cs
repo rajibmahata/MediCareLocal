@@ -14,34 +14,30 @@ internal static class MongoConventions
 {
     private static readonly Lazy<bool> Registration = new(() =>
     {
+        BsonSerializer.RegisterSerializationProvider(new EnumsAsUpperSnakeCase());
         ConventionRegistry.Register(
             "MediCareLocal",
             new ConventionPack
             {
                 new CamelCaseElementNameConvention(),
                 new IgnoreExtraElementsConvention(true),
-                new EnumAsUpperSnakeCase(),
             },
-            type => type.FullName!.StartsWith("MediCareLocal.", StringComparison.Ordinal));
+            IsOurs);
         return true;
     });
 
     public static void Register() => _ = Registration.Value;
 
-    private sealed class EnumAsUpperSnakeCase : ConventionBase, IMemberMapConvention
-    {
-        public void Apply(BsonMemberMap memberMap)
-        {
-            var type = Nullable.GetUnderlyingType(memberMap.MemberType) ?? memberMap.MemberType;
-            if (!type.IsEnum)
-            {
-                return;
-            }
+    private static bool IsOurs(Type type) =>
+        type.FullName?.StartsWith("MediCareLocal.", StringComparison.Ordinal) == true;
 
-            var serializer = (IBsonSerializer)Activator.CreateInstance(typeof(UpperSnakeCaseSerializer<>).MakeGenericType(type))!;
-            memberMap.SetSerializer(
-                type == memberMap.MemberType ? serializer : NullableSerializer.Create(serializer));
-        }
+    // Asked for every type, so it also covers an enum in a list.
+    private sealed class EnumsAsUpperSnakeCase : IBsonSerializationProvider
+    {
+        public IBsonSerializer? GetSerializer(Type type) =>
+            type.IsEnum && IsOurs(type)
+                ? (IBsonSerializer)Activator.CreateInstance(typeof(UpperSnakeCaseSerializer<>).MakeGenericType(type))!
+                : null;
     }
 
     private sealed class UpperSnakeCaseSerializer<T> : StructSerializerBase<T>

@@ -28,16 +28,28 @@ internal sealed partial class MigrationRunner(
         await using var migrationLock = await MigrationLock.TakeAsync(database, time, cancellationToken);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, migrationLock.Lost);
 
-        var records = database.GetCollection<BsonDocument>(Collection);
-        var done = (await records.Find(FilterDefinition<BsonDocument>.Empty).ToListAsync(stop.Token))
-            .Select(record => record["_id"].AsString).ToHashSet();
-        foreach (var migration in _migrations.Where(migration => !done.Contains(migration.Id)))
+        try
         {
-            await RunAsync(migration, records, stop.Token);
+            await RunMissingAsync(stop.Token);
+        }
+        catch (OperationCanceledException) when (migrationLock.Lost.IsCancellationRequested)
+        {
+            throw new InvalidOperationException("The migration lock was lost, so the migrations were stopped. Start again.");
         }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private async Task RunMissingAsync(CancellationToken cancellationToken)
+    {
+        var records = database.GetCollection<BsonDocument>(Collection);
+        var done = (await records.Find(FilterDefinition<BsonDocument>.Empty).ToListAsync(cancellationToken))
+            .Select(record => record["_id"].AsString).ToHashSet();
+        foreach (var migration in _migrations.Where(migration => !done.Contains(migration.Id)))
+        {
+            await RunAsync(migration, records, cancellationToken);
+        }
+    }
 
     private async Task RunAsync(IMigration migration, IMongoCollection<BsonDocument> records, CancellationToken cancellationToken)
     {

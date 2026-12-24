@@ -85,7 +85,7 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 - Rate limits on search, OTP, hold, login and support.
 
 **Logs**
-- Never log name, phone, email, OTP, token, or registration certificate. Log ids. A filter removes such fields, phone numbers, emails and tokens from every log line. It cannot recognise a name inside a sentence, so the rule still counts.
+- Never log name, phone, email, OTP, token, or registration certificate. Log ids. A filter removes such fields, phone numbers, emails and tokens from every log line of the API and the worker. Nginx logs whole addresses, so personal data never goes in a web address. The filter cannot recognise a name inside a sentence, so the rule still counts.
 - Keep access logs for at least 12 months.
 
 **Supply chain**

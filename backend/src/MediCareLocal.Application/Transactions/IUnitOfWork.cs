@@ -15,6 +15,7 @@ public interface IUnitOfWork
     /// <para>
     /// To save something and still refuse, such as a wrong code that counts as a try, return a
     /// success with that outcome as its value, and turn it into an error afterwards.
+    /// After a duplicate key error MongoDB has already ended the transaction, so return at once.
     /// </para>
     /// </summary>
     Task<TResult> RunAsync<TResult>(

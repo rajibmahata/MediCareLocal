@@ -8,7 +8,7 @@ public sealed class OutboxEvent
     public OutboxEvent(string type, params (string Name, string Id)[] ids)
     {
         Type = SafeText.Constant(type);
-        Ids = ids.ToDictionary(id => SafeText.Field(id.Name), id => SafeText.Id(id.Id));
+        Ids = ids.ToDictionary(id => SafeText.Field(id.Name), id => SafeText.ObjectId(id.Id));
     }
 
     public string Type { get; }

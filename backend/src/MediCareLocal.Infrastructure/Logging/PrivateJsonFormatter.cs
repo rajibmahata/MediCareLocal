@@ -43,7 +43,8 @@ internal sealed class PrivateJsonFormatter : ITextFormatter
         DictionaryValue dictionary => new DictionaryValue(
             dictionary.Elements
                 .Where(element => !PersonalData.IsPersonalField($"{element.Key.Value}"))
-                .Select(element => KeyValuePair.Create(CleanScalar(element.Key), Clean(element.Value)))),
+                .Select(element => KeyValuePair.Create(CleanScalar(element.Key), Clean(element.Value)))
+                .DistinctBy(element => element.Key.Value)),
         _ => new ScalarValue(PersonalData.Removed),
     };
 
@@ -57,6 +58,6 @@ internal sealed class PrivateJsonFormatter : ITextFormatter
 
     private sealed class CleanException(Exception original) : Exception
     {
-        public override string ToString() => PersonalData.RemoveFrom(original.ToString());
+        public override string ToString() => PersonalData.RemoveFrom(original);
     }
 }

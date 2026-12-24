@@ -77,6 +77,26 @@ public sealed class MigrationTests(SharedDependencies shared) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Start_WhenAnotherProcessTakesTheLock_StopsTheMigration()
+    {
+        var stolen = new Probe("2027-01", [])
+        {
+            Work = async cancel =>
+            {
+                await _database.Collection(MigrationLock.Collection).UpdateOneAsync(
+                    document => document["_id"] == MigrationLock.LockId, Builders<BsonDocument>.Update.Set("owner", "other"), cancellationToken: cancel);
+                await Task.Delay(TimeSpan.FromSeconds(30), cancel);
+            },
+        };
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Runner([stolen]).StartAsync(Cancel));
+
+        Assert.Contains("lock was lost", error.Message, StringComparison.Ordinal);
+        Assert.Empty(await RecordedIds());
+        Assert.Equal("other", Assert.Single(await _database.All(MigrationLock.Collection))["owner"].AsString);
+    }
+
+    [Fact]
     public async Task Start_WithTwoMigrationsOfOneId_IsRefused()
     {
         await Assert.ThrowsAsync<InvalidOperationException>(
@@ -99,12 +119,14 @@ public sealed class MigrationTests(SharedDependencies shared) : IAsyncLifetime
     {
         public string? Error { get; set; }
 
+        public Func<CancellationToken, Task> Work { get; init; } = cancel => Task.Delay(50, cancel);
+
         public string Id => id;
 
         public async Task RunAsync(IMongoDatabase database, CancellationToken cancellationToken)
         {
             ran.Add(id);
-            await Task.Delay(50, cancellationToken);
+            await Work(cancellationToken);
             if (Error is not null)
             {
                 throw new InvalidOperationException(Error);

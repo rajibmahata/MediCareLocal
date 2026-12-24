@@ -14,6 +14,9 @@ internal sealed class MigrationLock : IAsyncDisposable
 
     private static readonly TimeSpan Lease = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RenewEvery = TimeSpan.FromSeconds(10);
+
+    // A renewal that hangs must be given up before the lease ends.
+    private static readonly TimeSpan RenewWithin = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan AskAgainAfter = TimeSpan.FromMilliseconds(500);
 
     private readonly IMongoCollection<BsonDocument> _locks;
@@ -88,10 +91,12 @@ internal sealed class MigrationLock : IAsyncDisposable
             while (true)
             {
                 await Task.Delay(RenewEvery, _time, _released.Token);
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(_released.Token);
+                limit.CancelAfter(RenewWithin);
                 var renewed = await _locks.UpdateOneAsync(
                     document => document["_id"] == LockId && document["owner"] == _owner,
                     Builders<BsonDocument>.Update.Set("leaseUntil", Now + Lease),
-                    cancellationToken: _released.Token);
+                    cancellationToken: limit.Token);
                 if (renewed.MatchedCount == 0)
                 {
                     await _lost.CancelAsync();
@@ -103,7 +108,7 @@ internal sealed class MigrationLock : IAsyncDisposable
         {
             // The work is done.
         }
-        catch (Exception e) when (e is MongoException or TimeoutException)
+        catch (Exception e) when (e is MongoException or TimeoutException or OperationCanceledException)
         {
             await _lost.CancelAsync();
         }
