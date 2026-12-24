@@ -15,7 +15,7 @@ public sealed class ReadinessFileTests : IDisposable
     [Fact]
     public void IsValid_BeforeTheFirstReport_IsFalse()
     {
-        Assert.True(_file.IsValid());
+        Assert.False(_file.IsValid());
     }
 
     [Fact]
