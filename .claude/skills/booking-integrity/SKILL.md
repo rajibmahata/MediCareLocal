@@ -58,7 +58,7 @@ return await session.WithTransactionAsync((s, token) => ConfirmAsync(s, command,
 - Change the booking **where** its status is one that allows it, then free the slot **where** `bookingId` is this booking. Both in one transaction.
 - Reschedule needs a valid hold on the new slot first. If anything fails, the old booking stays as it was.
 - A cancelled booking keeps its serial number. Never use a number again.
-- Session change: refuse if any booking is WAITING or IN_PROGRESS. Every status change also updates `queueVersion` on the session document, so a parallel change conflicts and is tried again.
+- Session change: refuse if any booking is WAITING or IN_PROGRESS. Every status change also updates `queueVersion` on the session document (`IBookingRepository.SaveStatusAsync` does it), so a parallel change conflicts and is tried again.
 
 ## Overlapping sessions
 

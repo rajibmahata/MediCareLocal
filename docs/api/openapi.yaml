@@ -544,18 +544,21 @@ paths:
       x-policy: doctorOrClinicStaff
       parameters: [{ $ref: '#/components/parameters/SessionId' }]
       responses:
-        '200': { description: Queue, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/QueueItem' } } } } }
+        '200': { description: 'Sorted by time, then by serial number. Without CANCELLED and RESCHEDULED bookings', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/QueueItem' } } } } }
         '404': { $ref: '#/components/responses/Error' }
   /bookings/{bookingId}/status:
     post:
       tags: [bookings]
       operationId: changeBookingStatus
+      summary: Moves a booking along the arrows of WORKFLOWS section 5. With undo, status is the change to take back, up to 10 seconds after it
       x-policy: clinicStaff
       parameters: [{ $ref: '#/components/parameters/BookingId' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [WAITING, IN_PROGRESS, DONE, NO_SHOW] }, undo: { type: boolean, default: false } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [status], properties: { status: { type: string, enum: [WAITING, IN_PROGRESS, DONE, NO_SHOW] }, undo: { type: boolean, default: false } } } } } }
       responses:
         '200': { description: Changed, content: { application/json: { schema: { $ref: '#/components/schemas/QueueItem' } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '400': { description: 'The request cannot be read, or has a field that is not in the contract', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the status or the date does not allow it, or the time to undo is over', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # ---------- reviews ----------
   /bookings/{bookingId}/review:
@@ -1105,7 +1108,7 @@ components:
     Hold: { type: object, required: [slotId, holdToken, expiresAt, serverTime], properties: { slotId: { type: string }, holdToken: { type: string }, expiresAt: { type: string, format: date-time }, serverTime: { type: string, format: date-time } } }
     BookingStatus: { type: string, enum: [CONFIRMED, WAITING, IN_PROGRESS, DONE, NO_SHOW, CANCELLED, NEEDS_RESCHEDULE, RESCHEDULED] }
     Booking: { type: object, required: [id, serialNumber, status, startAt, doctorName, clinicName], properties: { id: { type: string }, serialNumber: { type: integer }, status: { $ref: '#/components/schemas/BookingStatus' }, startAt: { type: string, format: date-time }, serviceDate: { type: string, format: date }, doctorName: { type: string }, clinicName: { type: string }, clinicAddress: { $ref: '#/components/schemas/Address' }, bookingFor: { type: string, enum: [SELF, FAMILY] }, canReview: { type: boolean } } }
-    QueueItem: { type: object, required: [bookingId, serialNumber, status, startAt, patientName], properties: { bookingId: { type: string }, serialNumber: { type: integer }, status: { $ref: '#/components/schemas/BookingStatus' }, startAt: { type: string, format: date-time }, patientName: { type: string }, phoneLast4: { type: string } } }
+    QueueItem: { type: object, required: [bookingId, serialNumber, status, startAt, patientName], properties: { bookingId: { type: string }, serialNumber: { type: integer }, status: { $ref: '#/components/schemas/BookingStatus' }, startAt: { type: string, format: date-time }, patientName: { type: string, description: Empty when the account of the patient is closed }, phoneLast4: { type: string, description: Missing when the account of the patient is closed } } }
     Review: { type: object, required: [id, rating, author, createdAt, visible], properties: { id: { type: string }, rating: { type: integer }, text: { type: string }, author: { type: string }, createdAt: { type: string, format: date-time }, visible: { type: boolean }, reply: { type: [object, 'null'], properties: { text: { type: string }, at: { type: string, format: date-time } } } } }
     Patient: { type: object, required: [id, name, email, phone, locale], properties: { id: { type: string }, name: { type: string }, email: { type: string }, phone: { type: string }, locale: { $ref: '#/components/schemas/Locale' } } }
     ConsentPurpose: { type: string, enum: [account_booking, whatsapp_messages, public_review, staff_account] }
