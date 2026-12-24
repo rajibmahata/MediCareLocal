@@ -15,8 +15,11 @@ public static class RateLimitPolicies
     /// <summary>Invitations by an admin, who adds many clinics of a new area at once.</summary>
     public const string AdminInvitation = "adminInvitation";
 
-    /// <summary>Certificates, which are up to 5 MB each.</summary>
+    /// <summary>Certificates. Each upload needs about 17 MB of memory, so all of them at once must fit in the API.</summary>
     public const string Upload = "upload";
+
+    /// <summary>Corrections of a registration, whose answer says if a number is taken.</summary>
+    public const string Correction = "correction";
 
     /// <summary>
     /// Requests from one address. Mobile networks in India put many people behind one address, so
@@ -31,7 +34,8 @@ public static class RateLimitPolicies
         [Hold] = new() { Requests = 30, Window = TimeSpan.FromMinutes(1) },
         [Support] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
         [Invitation] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
-        [Upload] = new() { Requests = 60, Window = TimeSpan.FromMinutes(15) },
+        [Correction] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
+        [Upload] = new() { Requests = 20, Window = TimeSpan.FromMinutes(15) },
         [AdminInvitation] = new() { Requests = 60, Window = TimeSpan.FromMinutes(15) },
     };
 }

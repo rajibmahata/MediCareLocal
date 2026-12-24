@@ -54,10 +54,11 @@ internal sealed class CertificateRepository(IMongoDatabase database, MongoSessio
     public async Task<bool> SetDeleteAfterAsync(string doctorId, DateTime deleteAfter, CancellationToken cancellationToken)
     {
         var doctor = ObjectId.Parse(doctorId);
+        var now = Now;
         var result = await _certificates.UpdateOneAsync(
             session.ForWrite(),
-            stored => stored.DoctorId == doctor,
-            Builders<CertificateDocument>.Update.Set(stored => stored.DeleteAfter, deleteAfter).Set(stored => stored.UpdatedAt, Now),
+            stored => stored.DoctorId == doctor && (stored.DeleteAfter == null || stored.DeleteAfter > now),
+            Builders<CertificateDocument>.Update.Set(stored => stored.DeleteAfter, deleteAfter).Set(stored => stored.UpdatedAt, now),
             cancellationToken: cancellationToken);
         return result.MatchedCount > 0;
     }

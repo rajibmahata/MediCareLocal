@@ -291,7 +291,7 @@ paths:
         '204': { description: Stored }
         '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { description: 'INVALID_STATE_CHANGE when the doctor is VERIFIED, SUSPENDED or CLOSED', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'INVALID_STATE_CHANGE when the doctor is VERIFIED, SUSPENDED or CLOSED, or when the clinic is not ACTIVE', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: 'FILE_NOT_ACCEPTED when the content is not a JPEG, PNG or PDF, or is too large', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { $ref: '#/components/responses/Error' }
   /doctor:
@@ -327,6 +327,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { description: 'IN_USE when another doctor has this registration, INVALID_STATE_CHANGE when the doctor is SUSPENDED or CLOSED', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: 'REGISTRATION_NUMBER_REQUIRED when the number is missing or blank, otherwise VALIDATION_FAILED', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/Error' }
   /doctor/affiliations:
     get:
       tags: [doctors]

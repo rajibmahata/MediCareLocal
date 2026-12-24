@@ -16,7 +16,10 @@ public interface ICertificateRepository
     /// <returns>The old one, whose file has no use any more.</returns>
     Task<Certificate?> ReplaceAsync(Certificate certificate, CancellationToken cancellationToken);
 
-    /// <summary>Returns false when this doctor has no certificate.</summary>
+    /// <summary>
+    /// Returns false when this doctor has no certificate, or when its time is over already. So a later decision never
+    /// brings back a file that nobody may open any more.
+    /// </summary>
     Task<bool> SetDeleteAfterAsync(string doctorId, DateTime deleteAfter, CancellationToken cancellationToken);
 
     /// <summary>Removes some records that are due, and returns them.</summary>

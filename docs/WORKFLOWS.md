@@ -75,7 +75,7 @@ stateDiagram-v2
 
 About the certificate:
 
-- A clinic with an ACTIVE link uploads it while the doctor is PENDING or REJECTED. A new one replaces the old one, and answers a rejection.
+- An ACTIVE clinic with an ACTIVE link uploads it while the doctor is PENDING or REJECTED. A new one replaces the old one, and answers a rejection.
 - It is deleted 30 days after the doctor was verified or rejected, also when the doctor is PENDING again by then. The clinic then uploads it again.
 - When the doctor withdraws the consent, nobody can open it any more, and the worker deletes it within the hour.
 
