@@ -117,6 +117,8 @@ jobs:
         run: |
           cp .env.example .env
           docker compose up -d --build --wait --wait-timeout 300
+      - name: The stack works
+        run: bash infra/scripts/check-local.sh
       - working-directory: frontend
         run: bun install --frozen-lockfile && bunx playwright install --with-deps chromium && bun run e2e
       - if: failure()
