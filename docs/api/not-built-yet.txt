@@ -6,9 +6,6 @@ GET /search/areas
 GET /public/clinics/{slug}
 GET /public/doctors/{slug}
 PUT /clinic/doctors/{doctorId}/certificate
-PUT /affiliations/{affiliationId}/templates
-GET /sessions
-POST /sessions
 GET /sessions/{sessionId}/change-preview
 POST /sessions/{sessionId}/cancel
 GET /public/doctors/{slug}/slots

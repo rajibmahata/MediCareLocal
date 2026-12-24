@@ -21,8 +21,11 @@ public interface IDoctorRepository
     Task<Doctor?> ReadOwnAsync(CancellationToken cancellationToken);
 
     /// <summary>The doctors with an ACTIVE link to the clinic of the caller, by name.</summary>
-    Task<IReadOnlyList<Doctor>> ReadOfClinicAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<LinkedDoctor>> ReadOfClinicAsync(CancellationToken cancellationToken);
 
     /// <summary>Saves the profile and the status. A caller who is another doctor saves nothing.</summary>
     Task SaveAsync(Doctor doctor, CancellationToken cancellationToken);
 }
+
+/// <summary>A doctor of a clinic, with the link that a schedule needs.</summary>
+public sealed record LinkedDoctor(string AffiliationId, Doctor Doctor);

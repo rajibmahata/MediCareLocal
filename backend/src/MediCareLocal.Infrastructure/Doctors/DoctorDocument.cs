@@ -59,6 +59,9 @@ internal sealed class DoctorDocument
 
     public double RankScore { get; init; }
 
+    /// <summary>Goes up with every change of a schedule, so that two changes at the same time collide.</summary>
+    public int ScheduleVersion { get; init; }
+
     public required DateTime CreatedAt { get; init; }
 
     public required DateTime UpdatedAt { get; init; }

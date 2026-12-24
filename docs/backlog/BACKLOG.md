@@ -23,7 +23,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | To do |
 | SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | To do |
 | SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | To do |
-| BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | To do |
+| BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | Done |
 | BOOK-02 | Hold a slot | backend-engineer | BOOK-01, AUTH-01 | QA-BOOK-02 | To do |
 | BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | To do |
 | BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | To do |
@@ -201,10 +201,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-01: Weekly pattern, sessions and slots
 
-- [ ] Pattern for each clinic, days off, one-time sessions
-- [ ] Worker creates 30 days ahead and can run twice safely
-- [ ] Overlap across clinics is refused, also for parallel requests
-- [ ] The mode field exists, and only SLOT is accepted
+- [x] Pattern for each clinic, days off, one-time sessions
+- [x] Worker creates 30 days ahead and can run twice safely
+- [x] Overlap across clinics is refused, also for parallel requests
+- [x] The mode field exists, and only SLOT is accepted
 
 ### BOOK-02: Hold a slot
 
@@ -240,10 +240,13 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Preview gives the number of affected bookings
 - [ ] Change, slots, bookings and events in one transaction
 - [ ] Refused while a patient is waiting or in progress
+- [ ] A session that is cancelled here gets the cancelReason BY_HAND, so that the worker does not create it again
+- [ ] A new weekly pattern or a day off can cancel sessions with bookings and flags them, instead of the SESSION_IN_USE of BOOK-01
 
 ### BOOK-07: Suspension flags future bookings
 
 - [ ] Suspending a clinic or doctor blocks open slots and flags bookings, and so does closing a clinic or doctor by withdrawing the consent, and ending the link between a doctor and a clinic
+- [ ] It raises scheduleVersion of each doctor first, so that no session is created at the same moment
 - [ ] Patients are told
 
 ### BOOK-08: Token queue mode and walk-in tokens

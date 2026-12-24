@@ -2,6 +2,7 @@ using MediCareLocal.Application.Auth;
 using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Doctors;
 using MediCareLocal.Application.Privacy;
+using MediCareLocal.Application.Schedules;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediCareLocal.Application;
@@ -35,8 +36,19 @@ public static class UseCaseSetup
             .AddScoped<AddDoctorHandler>()
             .AddScoped<UpdateOwnDoctorHandler>()
             .AddScoped<DecideAffiliationHandler>()
+            .AddScoped<ScheduleChanges>()
+            .AddScoped<ListSessionsHandler>()
+            .AddScoped<SetWeeklyPatternHandler>()
+            .AddScoped<SetDayOffHandler>()
+            .AddScoped<CreateSessionHandler>()
             .AddScoped<UserSessions>()
             .AddScoped<StaffSuspension>()
             .AddScoped<RefreshSessionHandler>()
             .AddScoped<LogoutHandler>();
+
+    /// <summary>Adds the use cases that the worker starts by itself.</summary>
+    public static IServiceCollection AddWorkerUseCases(this IServiceCollection services) =>
+        services
+            .AddScoped<ScheduleChanges>()
+            .AddScoped<FillScheduleHandler>();
 }
