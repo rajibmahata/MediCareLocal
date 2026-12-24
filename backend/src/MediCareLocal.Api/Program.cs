@@ -1,9 +1,11 @@
+using MediCareLocal.Api.Contract;
 using MediCareLocal.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
+builder.Services.AddApiDescription();
 
 var app = builder.Build();
 
@@ -15,5 +17,11 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 });
 
 app.MapControllers();
+
+// What the API really offers, for the contract check. Never public.
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
 
 await app.RunAsync();

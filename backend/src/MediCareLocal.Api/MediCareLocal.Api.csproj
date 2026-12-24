@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../MediCareLocal.Application/MediCareLocal.Application.csproj" />
     <ProjectReference Include="../MediCareLocal.Infrastructure/MediCareLocal.Infrastructure.csproj" />
   </ItemGroup>
