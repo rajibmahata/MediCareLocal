@@ -12,27 +12,48 @@ internal static partial class PersonalData
 {
     public const string Removed = "[removed]";
 
-    // A field is personal when one of the words of its name is here: OtpCode, patient_email.
+    // Long texts cost time, and a caller can send them, for example as an address that does not exist.
+    private const int MaxText = 2 * 1024;
+    private const int MaxExceptionText = 16 * 1024;
+
+    // A field is personal when its name has one of these parts: patient_email, phonenumber, ApiKey.
+    private static readonly string[] Parts =
+        ["phone", "email", "whatsapp", "password", "secret", "token", "cookie", "authorization", "apikey", "signingkey", "encryptionkey", "credential"];
+
+    // These are too short to look for inside other words: OtpCode, but not hotplug.
     private static readonly HashSet<string> Words = new(StringComparer.OrdinalIgnoreCase)
     {
-        "phone", "phones", "mobile", "whatsapp", "email", "emails", "otp", "totp", "password", "passwords", "secret",
-        "token", "tokens", "jwt", "cookie", "cookies", "authorization", "certificate",
+        "mobile", "otp", "totp", "jwt", "certificate",
     };
 
     // Too common as a part of other names, such as StatusCode or HealthCheckName.
     private static readonly HashSet<string> WholeNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "name", "firstname", "lastname", "fullname", "displayname", "authordisplayname", "patientname", "doctorname",
-        "clinicname", "staffname", "username", "recipientname", "contactname", "contactnumber", "code", "text", "subject", "body",
+        "clinicname", "staffname", "username", "recipientname", "contactname", "ownername", "contactnumber", "code", "text", "subject", "body",
     };
 
-    public static bool IsPersonalField(string name) =>
-        WholeNames.Contains(name.Replace("_", "", StringComparison.Ordinal))
-        || WordPattern().Matches(name).Any(word => Words.Contains(word.Value));
+    public static bool IsPersonalField(string name)
+    {
+        var joined = name.Replace("_", "", StringComparison.Ordinal);
+        return WholeNames.Contains(joined)
+            || Parts.Any(part => joined.Contains(part, StringComparison.OrdinalIgnoreCase))
+            || WordPattern().Matches(name).Any(word => Words.Contains(word.Value));
+    }
+
+    /// <summary>The type, message and place of an exception, without personal data.</summary>
+    public static string RemoveFrom(Exception exception) => RemoveFrom(exception.ToString(), MaxExceptionText);
 
     /// <summary>Replaces personal data inside a text, such as the message of an exception.</summary>
-    public static string RemoveFrom(string text)
+    public static string RemoveFrom(string text) => RemoveFrom(text, MaxText);
+
+    private static string RemoveFrom(string text, int maxLength)
     {
+        if (text.Length > maxLength)
+        {
+            text = text[..maxLength] + " [cut]";
+        }
+
         text = DuplicateKeyPattern().Replace(text, "$1{ " + Removed + " }");
         text = RemoveFieldValues(text);
         text = LoginInAddressPattern().Replace(text, "://" + Removed + "@");
@@ -73,7 +94,7 @@ internal static partial class PersonalData
     private static partial Regex DuplicateKeyPattern();
 
     // name = value, name: value, "name":"value" and name=value, as in records, JSON and web addresses.
-    [GeneratedRegex("""(?<!\w)(?<name>[A-Za-z][A-Za-z0-9_]*)"?\s?[:=]\s?(?<value>"[^"\r\n]*"|[^",;&{}\[\]\r\n]+)""")]
+    [GeneratedRegex("""(?<!\w)(?<name>[A-Za-z][A-Za-z0-9_]*)\\?["']?\s?[:=]\s?(?<value>\\"[^"\r\n]*"|"(?:\\.|[^"\\\r\n])*"|[^",;&{}\[\]\r\n]+)""")]
     private static partial Regex FieldPattern();
 
     [GeneratedRegex(@"://[^/\s@]+@")]
@@ -82,10 +103,11 @@ internal static partial class PersonalData
     [GeneratedRegex(@"[A-Za-z0-9._%+-]{1,64}(?:@|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")]
     private static partial Regex EmailPattern();
 
-    // Indian mobile numbers, with or without the country code. Not part of an id or a longer number.
-    [GeneratedRegex(@"(?<![A-Za-z0-9.-])(?:\+|%2B)?(?:91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?![A-Za-z0-9-])")]
+    // Indian mobile numbers in any grouping, with or without the country code. Not part of an id,
+    // a decimal or a longer number.
+    [GeneratedRegex(@"(?<![A-Za-z0-9])(?<!\d\.)(?:\+|%2B|00)?(?:91[\s-]?|0)?[6-9](?:[\s-]?\d){9}(?![A-Za-z0-9])")]
     private static partial Regex PhonePattern();
 
-    [GeneratedRegex(@"\beyJ[\w-]+\.[\w-]+(?:\.[\w-]*)?|\bBearer\s+\S+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\beyJ[\w-]+\.[\w-]+(?:\.[\w-]*)?|\bBearer\s+\S+|\bBasic\s+[A-Za-z0-9+/=]{8,}", RegexOptions.IgnoreCase)]
     private static partial Regex TokenPattern();
 }

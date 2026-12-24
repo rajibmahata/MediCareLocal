@@ -11,6 +11,11 @@ public sealed class RecordTests
     [InlineData("9876543210")]
     [InlineData("asha@example.com")]
     [InlineData("Asha Rao")]
+    [InlineData("Asha")]
+    [InlineData("Asha.Rao")]
+    [InlineData("otp:9876543210")]
+    [InlineData("p9876543210")]
+    [InlineData("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln")]
     [InlineData("")]
     public void Ids_ThatLookLikePersonalData_AreRefusedAndNotRepeated(string value)
     {

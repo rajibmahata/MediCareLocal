@@ -82,6 +82,26 @@ public sealed class UnitOfWorkTests(SharedDependencies shared) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Run_WhenSavingFailsAfterTheAuditRecord_SavesNothing()
+    {
+        // The audit record is written before the event, so refusing the event fails the last step.
+        await _database.Mongo.CreateCollectionAsync(
+            "outbox",
+            new CreateCollectionOptions<BsonDocument> { Validator = new BsonDocument("type", "NEVER") },
+            Cancel);
+
+        await Assert.ThrowsAnyAsync<MongoException>(() => Run(async (transaction, session) =>
+        {
+            await AddVisit(session);
+            transaction.Audit(Audit);
+            transaction.Publish(new OutboxEvent("CLINIC_SUBMITTED"));
+            return Result.Success();
+        }));
+
+        await AssertNothingSaved();
+    }
+
+    [Fact]
     public async Task Run_WhenAWriteIsNotAudited_IsRefused()
     {
         await Assert.ThrowsAsync<InvalidOperationException>(() => Run(async (_, session) =>

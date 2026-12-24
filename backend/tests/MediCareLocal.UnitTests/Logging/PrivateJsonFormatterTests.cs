@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using MediCareLocal.Infrastructure.Logging;
 using Serilog;
@@ -28,6 +29,8 @@ public sealed class PrivateJsonFormatterTests
     [InlineData("OTPCode")]
     [InlineData("AccessToken")]
     [InlineData("Password")]
+    [InlineData("phonenumber")]
+    [InlineData("ApiKey")]
     public void Log_WithAPersonalField_LosesTheFieldAndItsValue(string field)
     {
         var line = Written(log => log.Information("Saved {" + field + "} of {PatientId}", "Asha", Id));
@@ -58,6 +61,14 @@ public sealed class PrivateJsonFormatterTests
     [InlineData("Mail asha.rao@example.com")]
     [InlineData("""{"id":"1","name":"Asha Rao"}""")]
     [InlineData("name=Asha Rao")]
+    [InlineData("""{"name":"Asha \"A\" Rao"}""")]
+    [InlineData("""{\"name\":\"Asha Rao\"}""")]
+    [InlineData("'name': 'Asha'")]
+    [InlineData("Call 987-654-3210")]
+    [InlineData("Call +91 9876 543210")]
+    [InlineData("Call 00919876543210")]
+    [InlineData("/p/phone-9876543210")]
+    [InlineData("api_key=secret-value")]
     [InlineData("Bearer secret-value")]
     [InlineData("eyJhbGciOi.eyJzdWIiOi.secret-value")]
     [InlineData("mongodb://app:secret-value@mongodb:27017")]
@@ -66,6 +77,29 @@ public sealed class PrivateJsonFormatterTests
         AssertNothingPersonal(Written(log => log.Information("Note {Note}", text)));
         AssertNothingPersonal(Written(log => log.Write(LogEventLevel.Information, text.Replace("{", "{{", StringComparison.Ordinal))));
         AssertNothingPersonal(Written(log => log.Error(new InvalidOperationException(text), "Failed")));
+    }
+
+    [Fact]
+    public void Log_WithPhonesAsKeys_KeepsTheLine()
+    {
+        AssertNothingPersonal(Written(log => log.Information(
+            "{@Map}", new Dictionary<string, int> { ["+919876543210"] = 1, ["+919876543211"] = 2 })));
+    }
+
+    [Theory]
+    [InlineData("a=")]
+    [InlineData("-eyJ")]
+    [InlineData("://a")]
+    [InlineData("9 ")]
+    public void Log_WithAVeryLongText_IsCutAndFast(string part)
+    {
+        var text = string.Concat(Enumerable.Repeat(part, 500_000));
+        var watch = Stopwatch.StartNew();
+
+        var line = Written(log => log.Error(new InvalidOperationException(text), "Note {Note}", text));
+
+        Assert.InRange(line.ToString().Length, 1, 100_000);
+        Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(5));
     }
 
     [Fact]
@@ -99,7 +133,7 @@ public sealed class PrivateJsonFormatterTests
     {
         var text = line.ToString();
         Assert.All(
-            ["Asha", "asha", "Rao", "98765", "43210", "secret-value"],
+            ["Asha", "asha", "Rao", "98765", "43210", "9876", "secret-value"],
             personal => Assert.DoesNotContain(personal, text, StringComparison.Ordinal));
     }
 
