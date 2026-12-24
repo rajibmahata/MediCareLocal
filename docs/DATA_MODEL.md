@@ -1,0 +1,154 @@
+# Data Model
+
+MongoDB 8.0, database `medicarelocal`. Ids are ObjectId. Every document has `createdAt`, `updatedAt` (UTC) and `schemaVersion`. **P** marks personal data.
+
+## 1. Relationships
+
+```mermaid
+erDiagram
+  CLINIC ||--o{ AFFILIATION : has
+  DOCTOR ||--o{ AFFILIATION : has
+  CATEGORY ||--o{ DOCTOR : groups
+  AFFILIATION ||--o{ SESSION : schedules
+  SESSION ||--o{ SLOT : creates
+  SLOT ||--o| BOOKING : holds
+  PATIENT ||--o{ BOOKING : makes
+  BOOKING ||--o| REVIEW : receives
+  DOCTOR ||--o{ REVIEW : about
+```
+
+## 2. Collections
+
+### clinics
+`name`, `slug`, `email` P, `phone` P, `address { line1, line2, city, district, state }`, `pinCode`, `location` (GeoJSON Point, **longitude first**), `serviceRadiusKm`, `openingHours[]`, `languages[]`, `facilities[]`, `registrationNumber`, `status`, `statusReason`, `decidedBy`, `decidedAt`, `hfrId` (null)
+
+### doctors
+`name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (upper case, no spaces, council and number), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]`, `languages[]`, `verificationStatus`, `verificationReason`, `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `hprId` (null)
+
+### affiliations
+`clinicId`, `doctorId`, `status` (REQUESTED, ACTIVE, ENDED), `requestedBy`
+
+### categories
+`name` (by language), `description` (by language), `parentId`, `active`, `sortOrder`
+
+### sessions
+A block of time when a doctor sits at a clinic on one date.
+`affiliationId`, `clinicId`, `doctorId`, `serviceDate` (YYYY-MM-DD), `startAt`, `endAt`, `mode` (SLOT, TOKEN), `slotMinutes`, `tokenLimit`, `status` (OPEN, CANCELLED), `templateId`
+
+### sessionTemplates
+Weekly pattern: `affiliationId`, `weekday`, `startTime`, `endTime`, `slotMinutes`, `validFrom`, `validTo`. The worker creates sessions and slots 30 days ahead.
+
+### slots
+`sessionId`, `clinicId`, `doctorId`, `serviceDate`, `startAt`, `endAt`, `status` (OPEN, HELD, BOOKED, BLOCKED), `holdTokenHash`, `holdExpiresAt`, `bookingId`
+
+### patients
+`name` P, `email` P, `phone` P (E.164), `phoneVerifiedAt`, `locale`, `adultConfirmedAt` (no blood group, allergy or record), `status` (ACTIVE, ERASED)
+
+### bookings
+`patientId`, `clinicId`, `doctorId`, `sessionId`, `slotId`, `serviceDate`, `startAt`, `serialNumber`, `bookingFor` (SELF, FAMILY), `status`, `statusHistory[]`, `idempotencyKey`
+
+There is **no field for a reason, symptom, note, age or gender**. The prototype has them. Do not carry them over.
+
+### counters
+`_id` = `serial:{doctorId}:{clinicId}:{serviceDate}`, `value`. Increased inside the booking transaction.
+
+### reviews
+`bookingId`, `patientId`, `doctorId`, `clinicId`, `rating` (1 to 5), `text` P, `authorDisplayName`, `visible`, `hiddenAt`, `hiddenBy`, `reply { text, by, at }`
+
+### staffUsers
+`email` P, `passwordHash`, `role` (ROOT_ADMIN, ADMIN, CLINIC_ADMIN, FRONT_DESK, DOCTOR), `clinicId`, `doctorId`, `permissions[]`, `totpSecret` (encrypted), `failedLogins`, `lockedUntil`
+
+### refreshTokens
+`userId`, `userType`, `tokenHash`, `familyId`, `expiresAt`, `usedAt`, `revokedAt`
+
+### otpChallenges
+`phoneHash`, `codeHash`, `attempts`, `expiresAt`
+
+### verificationDocuments
+`doctorId`, `storageKey`, `contentType`, `sha256`, `uploadedAt`, `deleteAfter`. The file lives outside the web root, encrypted.
+
+### consents
+`subjectType`, `subjectId`, `purpose`, `noticeVersion`, `locale`, `grantedAt`, `withdrawnAt`
+
+### dataRequests
+`subjectType`, `subjectId`, `type` (EXPORT, ERASE, CORRECT), `status`, `dueAt`, `completedAt`
+
+### outbox
+`eventId`, `type`, `payload` (ids only, no personal data), `status` (PENDING, SENT, FAILED), `attempts`, `nextAttemptAt`, `leaseUntil`
+
+### notifications
+`eventId`, `recipientType`, `recipientId`, `channel`, `templateId`, `templateVersion`, `locale`, `status`, `providerMessageId`, `attempts[]`
+
+### templates
+`key`, `channel`, `locale`, `version`, `subject`, `body`, `providerTemplateId`, `active`
+
+### supportTickets
+`requesterType`, `requesterId`, `subject` P, `status`, `messages[]` P
+
+### auditLogs
+`actorType`, `actorId`, `action`, `entityType`, `entityId`, `changedFields[]`, `traceId`, `at`. Field names only, never values.
+
+### pinCodes
+`pinCode`, `area`, `district`, `state`, `location`
+
+### settings
+One document for each setting, with `updatedBy`.
+
+## 3. Indexes
+
+| Collection | Index | Why |
+|---|---|---|
+| clinics | `location` 2dsphere | Nearby search |
+| clinics | `status, pinCode` | PIN search |
+| clinics | `slug` unique | URLs |
+| doctors | `registrationKey` unique | BR-1, no duplicates |
+| doctors | `categoryId, verificationStatus, rankScore desc` | Filter and rank |
+| affiliations | `clinicId, doctorId` unique | One link |
+| sessions | `doctorId, startAt` | Overlap check |
+| slots | `doctorId, startAt` unique, where `status` is OPEN, HELD or BOOKED | BR-4, safety net across clinics |
+| slots | `sessionId, startAt` | Calendar |
+| slots | `status, holdExpiresAt` | Sweeper. **Not a TTL index** |
+| bookings | `slotId` unique, where `slotActive` is true | BR-3, safety net |
+| bookings | `patientId, startAt desc` | My bookings |
+| bookings | `clinicId, serviceDate, serialNumber` | Queue |
+| bookings | `doctorId, clinicId, serviceDate, serialNumber` unique | Serial numbers |
+| bookings | `patientId, idempotencyKey` unique | Safe retry |
+| reviews | `bookingId` unique | BR-6 |
+| reviews | `doctorId, visible, createdAt desc` | Public list |
+| patients | `phone` unique, where `status` is ACTIVE | Login |
+| staffUsers | `email` unique | Login |
+| otpChallenges | `expiresAt` TTL | These may be deleted |
+| refreshTokens | `expiresAt` TTL | These may be deleted |
+| outbox | `status, nextAttemptAt` | Worker |
+| notifications | `eventId, recipientId, channel` unique | No double sending |
+| auditLogs | `entityType, entityId, at desc` | Viewer |
+| pinCodes | `pinCode`, and text on `area, district` | Lookup |
+
+`bookings.slotActive` is a boolean kept in step with the status. It is true for CONFIRMED, WAITING, IN_PROGRESS and DONE, and false otherwise, so the index and the queries share one definition of an active booking.
+
+Indexes are created by a migration step in code at startup, with a version record. Never by hand.
+
+## 4. Overlap check (BR-4)
+
+The unique index stops two slots with the same start. It does not stop 6:00 to 6:30 overlapping 6:15 to 6:45. So when a session is created, a transaction:
+1. updates the `scheduleVersion` field on the doctor document, which makes two parallel changes conflict,
+2. looks for an OPEN session of that doctor where `startAt < newEnd` and `endAt > newStart`,
+3. stops with `SCHEDULE_OVERLAP` if it finds one.
+
+## 5. Retention defaults
+
+Confirm these with a lawyer before launch.
+
+| Data | Kept for |
+|---|---|
+| Certificate image | 30 days after the decision |
+| OTP challenge | 10 minutes |
+| Bookings | 24 months, then made anonymous |
+| Patient with no activity | 24 months, with a warning 48 hours before erasure |
+| Notification records | 12 months |
+| Audit and access logs | At least 12 months |
+| Backups | 7 daily, 4 weekly |
+
+## 6. PIN code data
+
+Import the India Post directory with a script in DATA-01. It often has no coordinates or poor ones, so the import reports the PIN codes without a location. For the launch area, check the centres by hand.

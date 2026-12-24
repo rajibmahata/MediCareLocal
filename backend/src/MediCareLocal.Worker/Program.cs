@@ -1,0 +1,30 @@
+using MediCareLocal.Infrastructure;
+using MediCareLocal.Worker.Health;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+
+var builder = Host.CreateApplicationBuilder(args);
+var readinessFile = ReadinessFile.FromConfiguration(builder.Configuration);
+
+// Used by the container health check: is the worker that runs beside this process ready?
+if (args.Contains("--health"))
+{
+    return readinessFile.IsValid() ? 0 : 1;
+}
+
+// Registered before the health checks, so that it starts before them and stops after them.
+builder.Services.AddSingleton(readinessFile);
+builder.Services.AddSingleton<ReadinessReporter>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<ReadinessReporter>());
+builder.Services.AddSingleton<IHealthCheckPublisher>(provider => provider.GetRequiredService<ReadinessReporter>());
+
+// The first check opens the connections to MongoDB and RabbitMQ, and later checks keep trying.
+builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.Configure<HealthCheckPublisherOptions>(options =>
+{
+    options.Delay = TimeSpan.Zero;
+    options.Period = ReadinessFile.RenewEvery;
+    options.Predicate = check => check.Tags.Contains(DependencyInjection.ReadyTag);
+});
+
+await builder.Build().RunAsync();
+return 0;

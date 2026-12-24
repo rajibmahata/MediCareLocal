@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MediCareLocal.Application/MediCareLocal.Application.csproj" />
+    <ProjectReference Include="../MediCareLocal.Infrastructure/MediCareLocal.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

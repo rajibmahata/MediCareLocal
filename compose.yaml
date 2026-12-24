@@ -1,0 +1,165 @@
+# Shared services. No ports are published here on purpose.
+# Local:      docker compose up -d --build --wait     (adds compose.override.yaml by itself)
+# Production: docker compose -f compose.yaml -f compose.prod.yaml up -d   (see infra/scripts/deploy.sh)
+name: medicarelocal
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+x-backend-env: &backend-env
+  Mongo__ConnectionString: mongodb://${MONGO_APP_USER:?}:${MONGO_APP_PASSWORD:?}@mongodb:27017/medicarelocal?replicaSet=rs0&authSource=medicarelocal
+  Mongo__Database: medicarelocal
+  Rabbit__Uri: amqp://${RABBITMQ_USER:?}:${RABBITMQ_PASSWORD:?}@rabbitmq:5672
+  Fields__EncryptionKey: ${FIELD_ENCRYPTION_KEY:?}
+  App__PublicUrl: ${PUBLIC_URL:?}
+  App__ProductName: ${PRODUCT_NAME:-MediCareLocal}
+  Certificates__Path: /data/certificates
+
+services:
+  mongodb:
+    image: mongo:8.0
+    restart: unless-stopped
+    entrypoint: ["bash", "/opt/cm/start.sh"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?}
+      MONGO_INITDB_DATABASE: medicarelocal
+      MONGO_APP_USER: ${MONGO_APP_USER:?}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?}
+      MONGO_REPLICA_KEY: ${MONGO_REPLICA_KEY:?}
+    volumes:
+      - mongo-data:/data/db
+      - ./infra/mongo:/opt/cm:ro
+      - ./infra/mongo/init-user.js:/docker-entrypoint-initdb.d/init-user.js:ro
+    healthcheck:
+      test: ["CMD", "bash", "/opt/cm/healthcheck.sh"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 40s
+    logging: *logging
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    restart: unless-stopped
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 30s
+    logging: *logging
+
+  api:
+    image: ${IMAGE_PREFIX:-medicarelocal}/api:${IMAGE_TAG:-local}
+    build:
+      context: ./backend
+      dockerfile: ../infra/docker/backend.Dockerfile
+      target: api
+    restart: unless-stopped
+    depends_on:
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    environment:
+      <<: *backend-env
+      ASPNETCORE_ENVIRONMENT: Production
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?}
+    volumes:
+      - certificates:/data/certificates
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    logging: *logging
+
+  worker:
+    image: ${IMAGE_PREFIX:-medicarelocal}/worker:${IMAGE_TAG:-local}
+    build:
+      context: ./backend
+      dockerfile: ../infra/docker/backend.Dockerfile
+      target: worker
+    restart: unless-stopped
+    depends_on:
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    environment:
+      <<: *backend-env
+      DOTNET_ENVIRONMENT: Production
+      Messaging__Provider: ${MESSAGING_PROVIDER:-fake}
+      Messaging__ApiKey: ${MESSAGING_API_KEY:-}
+      Email__ApiKey: ${EMAIL_API_KEY:-}
+    volumes:
+      - certificates:/data/certificates
+    healthcheck:
+      test: ["CMD", "dotnet", "MediCareLocal.Worker.dll", "--health"]
+      interval: 30s
+      timeout: 10s
+      retries: 4
+      start_period: 30s
+    logging: *logging
+
+  frontend:
+    image: ${IMAGE_PREFIX:-medicarelocal}/frontend:${IMAGE_TAG:-local}
+    build:
+      context: ./frontend
+      dockerfile: ../infra/docker/frontend.Dockerfile
+      additional_contexts:
+        infra: ./infra
+    restart: unless-stopped
+    healthcheck:
+      # A file that only the app has. nginx brings an index.html of its own.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/manifest.webmanifest"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+    logging: *logging
+
+  edge:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+      frontend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "80"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 10s
+    logging: *logging
+
+  # Phase 3. Start with: docker compose --profile ai up -d
+  ai-service:
+    profiles: ["ai"]
+    image: ${IMAGE_PREFIX:-medicarelocal}/ai-service:${IMAGE_TAG:-local}
+    build:
+      context: ./ai-service
+      dockerfile: ../infra/docker/ai-service.Dockerfile
+    restart: unless-stopped
+    depends_on: [qdrant]
+    environment:
+      VECTOR_STORE_URL: http://qdrant:6333
+    logging: *logging
+
+  qdrant:
+    profiles: ["ai"]
+    image: ${QDRANT_IMAGE:-qdrant/qdrant:latest}
+    restart: unless-stopped
+    volumes:
+      - vector-data:/qdrant/storage
+    logging: *logging
+
+volumes:
+  mongo-data:
+  rabbitmq-data:
+  certificates:
+  vector-data:

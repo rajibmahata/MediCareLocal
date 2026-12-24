@@ -1,0 +1,32 @@
+# Production additions. Only the edge service publishes ports.
+# Never publish MongoDB or RabbitMQ: Docker ports go around the ufw firewall.
+services:
+  mongodb:
+    mem_limit: 3g
+  rabbitmq:
+    mem_limit: 768m
+  api:
+    mem_limit: 1g
+  worker:
+    mem_limit: 768m
+  edge:
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME:?}
+      NGINX_ENVSUBST_FILTER: ^DOMAIN_NAME$$
+    volumes:
+      - ./infra/nginx/prod.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./infra/nginx/proxy.inc:/etc/nginx/proxy.inc:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+
+  certbot:
+    profiles: ["tools"]
+    image: certbot/certbot:latest
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+
+volumes:
+  letsencrypt:
+  certbot-www:

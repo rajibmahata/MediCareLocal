@@ -1,0 +1,115 @@
+# Security and Privacy
+
+This is a technical plan, not legal advice. A lawyer who knows Indian data protection must review section 1 to 5 before real users are added.
+
+## 1. What the law asks and when
+
+| Date | What applies |
+|---|---|
+| 13 November 2025 | DPDP Rules notified, Data Protection Board provisions |
+| 13 November 2026 | Consent Manager registration opened. It adds no duty for this platform |
+| **13 May 2027** | Main duties: notice, consent, security, breach reporting, rights of people |
+
+CERT-In incident reporting rules apply already and are separate from DPDP. They ask for a report within 6 hours for listed incident types.
+
+Build everything below in Phase 1. Adding consent to a live product later is much harder.
+
+## 2. Data we hold
+
+| Data | About | Purpose | Public |
+|---|---|---|---|
+| Name, email, phone | Patient | Booking and messages | No |
+| Doctor, clinic, date and time of booking | Patient | Booking | No |
+| Review text | Patient | Public feedback | Yes, with first name and last initial |
+| Name, qualification, registration number | Doctor | Public listing | Yes |
+| Contact number | Doctor | Contact | Only if the doctor agrees |
+| Certificate image | Doctor | Verification | Never |
+| Clinic contact and location | Clinic | Public listing | Yes |
+
+**A booking can hint at health.** A visit to a cancer specialist says something about the patient. So bookings are treated as sensitive even though no medical field exists:
+- Messages on SMS and WhatsApp name the doctor and time but **not the specialty**.
+- Booking data never goes to analytics tools or to the AI service.
+- Admins open a single booking only with a recorded reason.
+
+## 3. Consent
+
+| Purpose key | When | Can be withdrawn |
+|---|---|---|
+| `account_booking` | First OTP login | Yes, closes the account |
+| `whatsapp_messages` | First booking, separate choice | Yes, falls back to SMS |
+| `public_review` | On submitting a review | Yes, removes text, keeps rating |
+| `staff_account` | Clinic or doctor joins | Yes, ends the listing |
+
+The notice is short, in the language of the user, and lists the data, the purpose, how to withdraw and how to complain. Boxes are never ticked in advance.
+
+## 4. Rights
+
+| Right | How | Target |
+|---|---|---|
+| See and export | Privacy page, OTP, JSON and PDF | 7 days |
+| Correct | Edit profile | At once |
+| Erase | Privacy page, OTP | 30 days |
+| Withdraw consent | One tap | At once |
+| Complain | Named grievance contact on the privacy page | First reply in 7 days |
+
+**What erasure does:** replaces name, email and phone, cancels future bookings, removes review text and name, keeps the rating number, ends all sessions, keeps the audit record, and records the id in an erasure list. The list is applied again after any restore from backup.
+
+## 5. Children
+
+The account holder confirms that they are 18 or older. A booking for a child is made by the adult and stores only `FAMILY`. No name or age of the child is stored.
+
+## 6. Security controls
+
+**Login**
+- OTP: 6 digits, 5 minutes, 5 tries, 3 sends per phone in 15 minutes, plus a limit for each IP address. The code is stored as a hash.
+- The answer is the same whether or not the phone is known.
+- Staff password: at least 12 characters, checked against known leaked passwords. Lock for 15 minutes after 5 failures.
+- TOTP is required for admins and clinic admins. Secrets are encrypted.
+
+**Access**
+- The default policy denies. Every endpoint names its policy.
+- Tenant filter in the repository layer. Every tenant endpoint has a test with a second clinic.
+
+**Data**
+- TLS 1.2 or newer. HSTS after the domain is stable.
+- Disk encryption on the server. Field encryption for TOTP secrets and certificate files.
+- Certificate upload: JPEG, PNG or PDF, 5 MB at most, checked by content, stored under a random name, opened only through an admin endpoint that writes an audit record.
+
+**Web**
+- Content Security Policy, no inline scripts, `frame-ancestors none`.
+- Review and support text is plain text and is always escaped.
+- Strict CORS list. Refresh cookie is HttpOnly, Secure, SameSite=Strict.
+
+**Abuse**
+- One active hold per phone or device. At most 5 upcoming bookings for a patient, configurable.
+- Rate limits on search, OTP, hold, login and support.
+
+**Logs**
+- Never log name, phone, email, OTP, token, or registration certificate. Log ids.
+- Keep access logs for at least 12 months.
+
+**Supply chain**
+- Locked versions, dependency audit in CI, images pinned.
+
+## 7. Threats checked
+
+| Threat | Control | Test |
+|---|---|---|
+| Clinic A reads bookings of clinic B | Tenant filter | QA-AUTH-04 |
+| Bot holds every slot | Hold limits | QA-BOOK-02 |
+| OTP guessing or SMS bombing | Tries and send limits | QA-AUTH-01 |
+| Fake doctor | Certificate check | QA-DOC-03 |
+| Stolen refresh token | Rotation and reuse detection | QA-AUTH-03 |
+| Script in a review | Escaping and CSP | QA-REV-01 |
+| Database open to the internet | No published port | QA-OPS-01 |
+| Insider reads certificates | Audit record on every view | QA-DOC-03 |
+
+## 8. Privacy check for every change
+
+Use `/privacy-check`. Any change that touches personal data answers these:
+1. Is this field needed? For what purpose?
+2. Is there consent for that purpose?
+3. Is it in export and erasure?
+4. Who can read it, and is that tested?
+5. Does it reach a log, a queue message, an error or an analytics tool?
+6. When is it deleted?

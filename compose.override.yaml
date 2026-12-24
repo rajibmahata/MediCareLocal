@@ -1,0 +1,20 @@
+# Local development only. Loaded automatically by "docker compose up".
+# Every port is bound to 127.0.0.1, so nothing is reachable from the network.
+services:
+  mongodb:
+    ports: ["127.0.0.1:27017:27017"]   # connect from the host with ?directConnection=true
+  rabbitmq:
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+  api:
+    ports: ["127.0.0.1:5080:8080"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+  worker:
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      Messaging__Provider: fake
+  edge:
+    ports: ["127.0.0.1:8080:80"]       # open http://localhost:8080
+    volumes:
+      - ./infra/nginx/dev.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/nginx/proxy.inc:/etc/nginx/proxy.inc:ro

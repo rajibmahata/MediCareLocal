@@ -1,0 +1,64 @@
+# Decision Log
+
+ACCEPTED means settled. PROPOSED means a working default that the owner has not confirmed yet. Use `/record-decision` to add or change one.
+
+| ID | Decision | Status |
+|---|---|---|
+| D-01 | Booking mode: time slots in Phase 1, token queue in Phase 2, chosen per doctor and clinic | PROPOSED |
+| D-02 | Hidden reviews count in the rating, and the profile shows the hidden count | PROPOSED |
+| D-03 | .NET 10 LTS, Node 24 LTS | ACCEPTED |
+| D-04 | MongoDB as a single node replica set, so transactions work | ACCEPTED |
+| D-05 | Slot holds use an expiry field and a sweeper, not a TTL index | ACCEPTED |
+| D-06 | Transactional outbox for notifications | ACCEPTED |
+| D-07 | RabbitMQ.Client directly, no messaging framework | ACCEPTED |
+| D-08 | Product name MediCareLocal as working name. Domain and trademark not cleared | PROPOSED |
+| D-09 | How the platform earns money | OPEN |
+| D-10 | Launch area | OPEN |
+| D-11 | Messaging provider for WhatsApp, SMS and email | OPEN |
+| D-12 | Account holder must be 18 or older and can book for family | PROPOSED |
+| D-13 | Keep the screens of the existing app, replace its Express server and browser database with .NET and MongoDB | ACCEPTED |
+| D-14 | Specialty helper: runs on the device only, suggests a specialty, stores and sends nothing | PROPOSED |
+| D-15 | Remove blood group, allergies, health records, symptoms, booking notes, age and gender | ACCEPTED |
+| D-16 | Keep bun as package manager for the frontend | ACCEPTED |
+| D-17 | No booking while offline | ACCEPTED |
+
+## D-01 Booking mode
+Many small clinics give walk-in tokens and do not use times. The `mode` field (`SLOT` or `TOKEN`) exists on every session from the first release, so adding tokens later needs no migration. Phase 1 builds `SLOT` only.
+**If the owner wants tokens first:** move BOOK-08 before BOOK-02 and make it Phase 1.
+
+## D-02 Hidden reviews
+If hidden reviews did not count, a doctor could remove the ten worst ratings. **To reverse:** change one filter in the rating calculation and test QA-REV-03.
+
+## D-03 Runtime versions
+.NET 8 and Node 20 both passed end of support in 2026. .NET 10 is supported until November 2028 and Node 24 until April 2028.
+
+## D-04 Replica set
+Confirming a booking writes the slot, the booking and the outbox event together. MongoDB transactions need a replica set, and a single node is enough.
+
+## D-05 Hold expiry
+A MongoDB TTL index **deletes the document**, which would delete the slot itself. Instead, a slot is free when it is OPEN, or HELD with `holdExpiresAt` in the past. A sweeper tidies old holds once a minute, but correctness never depends on it.
+
+## D-06 Outbox
+If the API saved a booking and then failed to publish the message, nobody would be told. The event is saved in the same transaction and a worker publishes it.
+
+## D-07 No messaging framework
+The needs are simple, and this avoids a licence decision. Check the licence of any new package before adding it.
+
+## D-08 Product name
+MediCareLocal comes from the existing app and the repository. **It has not been cleared.** "Medicare" is a very common name in health care, so an IP India search in classes 42 and 44 and a domain check are needed before money is spent on the brand. The name people see comes from configuration, so a change is cheap.
+
+## D-13 Keep the screens, replace the engine
+The prototype has good screens for all four portals. Its data lives in the browser of each person, so a booking on one phone never reaches the clinic, and its Express API has no login checks. The brief asked for .NET and MongoDB.
+**Confirmed by the owner on 24 December 2026.** The other way was to keep Express and TypeScript, and add MongoDB and real login.
+
+## D-14 Specialty helper
+The prototype lets a person type symptoms and suggests a specialty. The app must not store medical data, and a computer must not look like a doctor. The default keeps the useful part: matching words on the device, no server call, no confidence score, "This is not medical advice" and the number 112 for warning signs. **To reverse:** remove the helper and show specialties only.
+
+## D-15 No medical data
+This is the rule of the owner from the first brief. The prototype breaks it in the account, booking and doctor screens. MIG-01 removes it.
+
+## D-17 Offline booking
+The prototype can save a booking offline and send it later. Two people could then hold a confirmation for the same slot. Offline shows saved data only.
+
+## D-12 Children
+The DPDP Act needs verifiable consent from a parent for a child. The account belongs to an adult and the booking stores only a self or family flag. Confirm with a lawyer.
