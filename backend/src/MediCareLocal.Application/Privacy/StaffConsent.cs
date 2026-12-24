@@ -19,6 +19,7 @@ public sealed class StaffConsent(
     IStaffUserRepository staff,
     IClinicRepository clinics,
     IDoctorRepository doctors,
+    ICertificateRepository certificates,
     IOtpRepository sendLimits,
     ISecrets secrets,
     TimeProvider time)
@@ -139,6 +140,12 @@ public sealed class StaffConsent(
         if (listing.Close())
         {
             transaction.Audit(listing.Changed("CLOSED"));
+        }
+
+        // Without the consent there is no reason to keep the certificate. The worker deletes it at its next run.
+        if (listing.Clinic is null && await certificates.SetDeleteAfterAsync(listing.Id, time.GetUtcNow().UtcDateTime, cancellationToken))
+        {
+            transaction.Audit(new AuditEntry("CERTIFICATE_EXPIRED", "doctor", listing.Id, "deleteAfter"));
         }
 
         await listing.SaveAsync(cancellationToken);

@@ -20,7 +20,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | CLINIC-02 | Clinic approval, suspension and admin creation | backend-engineer | CLINIC-01 | QA-CLINIC-02 | Done |
 | DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | Done |
 | DOC-02 | Add doctor and link to clinics | backend-engineer | CLINIC-01, DOC-01 | QA-DOC-02, QA-DOC-04 | Done |
-| DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | To do |
+| DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | In progress |
 | SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | To do |
 | SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | To do |
 | BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | To do |
@@ -301,7 +301,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] A test fails when a new personal field is missing from export or erasure
 - [ ] Erasure list can be applied after a restore
 - [ ] Retention jobs of DATA_MODEL section 5
-- [ ] A period, set by the owner and the lawyer, after which closed clinics, registrations and invitations that nobody accepted are erased
+- [ ] A period, set by the owner and the lawyer, after which closed clinics, registrations and invitations that nobody accepted are erased, also the certificate of a doctor about whom no admin ever decided
 
 ### PRIV-03: Practise the breach runbook
 

@@ -23,7 +23,7 @@ erDiagram
 `name`, `slug`, `email` P, `phone` P, `address { line1, line2, city, district, state }`, `pinCode`, `location` (GeoJSON Point, **longitude first**), `pinDistanceKm` (from the map pin to the centre of the PIN code, null when that is unknown), `serviceRadiusKm`, `openingHours[]` (`weekday` 1 to 7 from Monday, `opens`, `closes`), `languages[]`, `facilities[]`, `registrationNumber`, `status` (PENDING, ACTIVE, REJECTED, SUSPENDED, CLOSED), `statusReason`, `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `hfrId` (null)
 
 ### doctors
-`name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (council and number in upper case, without spaces and signs. A sign between two digits of the number stays, as `-`), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]` (`label`, `url`), `languages[]`, `verificationStatus` (PENDING, VERIFIED, REJECTED, SUSPENDED, CLOSED), `verificationReason`, `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `hprId` (null)
+`name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (council and number in upper case, without spaces and signs. A sign between two digits of the number stays, as `-`), `registrationNumberKey` (the part of the key without the council), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]` (`label`, `url`), `languages[]`, `verificationStatus` (PENDING, VERIFIED, REJECTED, SUSPENDED, CLOSED), `verificationReason`, `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `hprId` (null)
 
 ### affiliations
 `clinicId`, `doctorId`, `status` (REQUESTED, ACTIVE, ENDED), `requestedBy` (staff user of the clinic). One document for each pair, so a clinic that asks again uses the old one
@@ -76,7 +76,7 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `locale`, `subject`, `text` P. A login code is in the `text`, so in production the login refuses to use the fake sender.
 
 ### verificationDocuments
-`doctorId`, `storageKey`, `contentType`, `sha256`, `uploadedAt`, `deleteAfter`. The file lives outside the web root, encrypted.
+`doctorId`, `storageKey`, `contentType`, `sha256`, `uploadedAt`, `deleteAfter` (empty until an admin decides). At most one for each doctor. The file lives outside the web root, encrypted, and its random name is the `storageKey`. A file without a record is left over from a crash, and the worker deletes it after an hour.
 
 ### consents
 `subjectType` (PATIENT, STAFF), `subjectId`, `purpose`, `noticeVersion`, `locale`, `grantedAt`, `withdrawnAt`. A purpose is allowed while one of its records has no `withdrawnAt`.
@@ -121,6 +121,10 @@ One document for each setting, with `updatedBy`.
 | doctors | `registrationKey` unique | BR-1, no duplicates |
 | doctors | `slug` unique | URLs |
 | doctors | `categoryId, verificationStatus, rankScore desc` | Filter and rank |
+| doctors | `registrationNumberKey` | Same number at another council |
+| verificationDocuments | `doctorId` unique | One certificate |
+| verificationDocuments | `deleteAfter` | Deletion. **Not a TTL index**, because the file must go too |
+| verificationDocuments | `storageKey` | Files without a record |
 | categories | `parentId` | Subcategories |
 | affiliations | `clinicId, doctorId` unique | One link |
 | affiliations | `doctorId, status` | Clinics of a doctor |
@@ -176,7 +180,7 @@ Confirm these with a lawyer before launch.
 
 | Data | Kept for |
 |---|---|
-| Certificate image | 30 days after the decision |
+| Certificate image | 30 days after the decision. The worker looks every hour. Without a decision there is no end yet, see PRIV-02 |
 | OTP challenge | 10 minutes |
 | Bookings | 24 months, then made anonymous |
 | Patient with no activity | 24 months, with a warning 48 hours before erasure |

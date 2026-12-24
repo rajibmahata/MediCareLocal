@@ -101,6 +101,15 @@ internal sealed class StaffUserRepository(IMongoDatabase database, MongoSession 
         return _staff.Find(user => user.Email == email && user.ClinicId == clinic && user.PasswordHash != null).AnyAsync(cancellationToken);
     }
 
+    public async Task<StaffContact?> ReadAcceptedDoctorAsync(string doctorId, CancellationToken cancellationToken)
+    {
+        var doctor = ObjectId.Parse(doctorId);
+        var login = await _staff.Find(user => user.DoctorId == doctor && user.PasswordHash != null)
+            .Project(user => new { user.Id, user.Email })
+            .FirstOrDefaultAsync(cancellationToken);
+        return login is null ? null : new StaffContact(login.Id.ToString(), login.Email);
+    }
+
     private async Task<StaffUser?> FindOneAsync(FilterDefinition<StaffUserDocument> filter, CancellationToken cancellationToken)
     {
         var stored = await _staff.Find(session.ForRead(), filter).FirstOrDefaultAsync(cancellationToken);

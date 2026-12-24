@@ -22,6 +22,8 @@ public enum ErrorCode
     ReasonRequired,
     InvalidStateChange,
     OwnerNotConfirmed,
+    DoctorNotConfirmed,
+    CertificateMissing,
     ScheduleOverlap,
     SessionInUse,
     SlotUnavailable,

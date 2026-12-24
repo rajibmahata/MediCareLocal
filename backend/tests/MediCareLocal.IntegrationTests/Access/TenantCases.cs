@@ -110,6 +110,29 @@ internal static class TenantCases
             return new TenantAttempt(doctor.Id.ToString(), new HttpRequestMessage(HttpMethod.Get, "/api/v1/clinic/doctors"), doctor.Name);
         }),
 
+        new("uploadCertificate", StrangerGets.NotFound, async (database, owner, caller) =>
+        {
+            await SaveClinic(database, owner, ClinicStatus.Active);
+            await SaveClinic(database, caller, ClinicStatus.Active);
+            var doctor = await SaveDoctor(database, EntityId.New(), VerificationStatus.Pending);
+            await SaveLink(database, owner.ClinicId, doctor.Id.ToString(), AffiliationStatus.Active);
+            var upload = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/clinic/doctors/{doctor.Id}/certificate")
+            {
+                Content = new MultipartFormDataContent { { new ByteArrayContent([0xFF, 0xD8, 0xFF, 0xE0]), "file", "scan.jpg" } },
+            };
+            return new TenantAttempt(doctor.Id.ToString(), upload);
+        }),
+
+        new("correctRegistration", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            var doctor = await SaveDoctor(database, owner.DoctorId);
+            var change = new HttpRequestMessage(HttpMethod.Put, "/api/v1/doctor/registration")
+            {
+                Content = JsonContent.Create(new { name = "Dr Sen", registrationNumber = EntityId.New(), registrationCouncil = "WBMC" }),
+            };
+            return new TenantAttempt(owner.DoctorId, change, doctor.Name);
+        }),
+
         new("getOwnDoctor", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
         {
             var doctor = await SaveDoctor(database, owner.DoctorId);
@@ -243,7 +266,8 @@ internal static class TenantCases
         return clinic;
     }
 
-    private static async Task<DoctorDocument> SaveDoctor(IMongoDatabase database, string doctorId)
+    private static async Task<DoctorDocument> SaveDoctor(
+        IMongoDatabase database, string doctorId, VerificationStatus status = VerificationStatus.Verified)
     {
         var doctors = database.GetCollection<DoctorDocument>(DoctorDocument.Collection);
         var id = ObjectId.Parse(doctorId);
@@ -268,7 +292,7 @@ internal static class TenantCases
             Awards = [],
             Links = [],
             Languages = [],
-            VerificationStatus = VerificationStatus.Verified,
+            VerificationStatus = status,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
         };

@@ -5,6 +5,7 @@ using MediCareLocal.Application.Privacy;
 using MediCareLocal.Application.Search;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure.Access;
+using MediCareLocal.Infrastructure.Certificates;
 using MediCareLocal.Infrastructure.Clinics;
 using MediCareLocal.Infrastructure.Doctors;
 using MediCareLocal.Infrastructure.Messaging;
@@ -79,6 +80,7 @@ public static class DependencyInjection
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IDoctorRepository, DoctorRepository>();
         services.AddScoped<IAffiliationRepository, AffiliationRepository>();
+        services.AddScoped<ICertificateRepository, CertificateRepository>();
         services.AddScoped<IConsentRepository, ConsentRepository>();
         services.AddScoped<IDataRequestRepository, DataRequestRepository>();
         services.AddSingleton<IConsentLookup, ConsentLookup>();
@@ -118,6 +120,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationPlanner, ClinicSubmittedPlanner>();
         services.AddScoped<INotificationPlanner, ClinicDecidedPlanner>();
         services.AddScoped<INotificationPlanner, AffiliationRequestedPlanner>();
+        services.AddScoped<INotificationPlanner, DoctorDecidedPlanner>();
         services.AddHostedService<OutboxPublisher>();
         services.AddHostedService<EventConsumer>();
         return services;

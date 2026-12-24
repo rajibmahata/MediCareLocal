@@ -283,13 +283,17 @@ paths:
     put:
       tags: [doctors]
       operationId: uploadCertificate
+      summary: Saves the certificate of a doctor who works at this clinic, and replaces an older one. JPEG, PNG or PDF, at most 5 MB. A REJECTED doctor becomes PENDING
       x-policy: clinicAdmin
       parameters: [{ $ref: '#/components/parameters/DoctorId' }]
       requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file], properties: { file: { type: string, contentMediaType: application/octet-stream } } } } } }
       responses:
         '204': { description: Stored }
+        '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the doctor is VERIFIED, SUSPENDED or CLOSED', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'FILE_NOT_ACCEPTED when the content is not a JPEG, PNG or PDF, or is too large', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/Error' }
   /doctor:
     get:
       tags: [doctors]
@@ -310,6 +314,19 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /doctor/registration:
+    put:
+      tags: [doctors]
+      operationId: correctRegistration
+      summary: Changes what an admin compares with the certificate. A VERIFIED or REJECTED doctor becomes PENDING
+      x-policy: doctor
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RegistrationInput' } } } }
+      responses:
+        '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/OwnDoctor' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'IN_USE when another doctor has this registration, INVALID_STATE_CHANGE when the doctor is SUSPENDED or CLOSED', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'REGISTRATION_NUMBER_REQUIRED when the number is missing or blank, otherwise VALIDATION_FAILED', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /doctor/affiliations:
     get:
       tags: [doctors]
@@ -631,22 +648,35 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { description: 'INVALID_STATE_CHANGE when the status does not allow it, OWNER_NOT_CONFIRMED when the owner has not opened the invitation or not accepted the privacy notice', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
+  /admin/doctors/{doctorId}:
+    get:
+      tags: [admin]
+      operationId: reviewDoctor
+      summary: What an admin needs for a decision, with other doctors who have the same registration number
+      x-policy: admin.approve
+      parameters: [{ $ref: '#/components/parameters/DoctorId' }]
+      responses:
+        '200': { description: Doctor, content: { application/json: { schema: { $ref: '#/components/schemas/DoctorReview' } } } }
+        '404': { $ref: '#/components/responses/Error' }
   /admin/doctors/{doctorId}/decision:
     post:
       tags: [admin]
       operationId: decideDoctor
+      summary: Verifies or rejects a PENDING doctor, suspends a VERIFIED one, or restores a SUSPENDED one
       x-policy: admin.approve
       parameters: [{ $ref: '#/components/parameters/DoctorId' }]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Decision' } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DoctorDecision' } } } }
       responses:
         '200': { description: Decided, content: { application/json: { schema: { $ref: '#/components/schemas/Doctor' } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the status does not allow it or the details changed after the admin read them, DOCTOR_NOT_CONFIRMED when the doctor has not opened the invitation or not accepted the privacy notice, CERTIFICATE_MISSING when there is no certificate', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
   /admin/doctors/{doctorId}/certificate:
     get:
       tags: [admin]
       operationId: viewCertificate
-      summary: Every view writes an audit record
+      summary: Every view writes an audit record. The type of the file is in DoctorReview
       x-policy: admin.approve
       parameters: [{ $ref: '#/components/parameters/DoctorId' }]
       responses:
@@ -840,6 +870,8 @@ components:
         - REASON_REQUIRED
         - INVALID_STATE_CHANGE
         - OWNER_NOT_CONFIRMED
+        - DOCTOR_NOT_CONFIRMED
+        - CERTIFICATE_MISSING
         - SCHEDULE_OVERLAP
         - SESSION_IN_USE
         - SLOT_UNAVAILABLE
@@ -955,6 +987,13 @@ components:
         registrationNumber: { type: string, minLength: 1, maxLength: 60, pattern: '\S', description: Has a letter or a digit }
         registrationCouncil: { type: string, minLength: 1, maxLength: 120 }
         contactNumber: { $ref: '#/components/schemas/Phone' }
+    RegistrationInput:
+      type: object
+      required: [name, registrationNumber, registrationCouncil]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        registrationNumber: { type: string, minLength: 1, maxLength: 60, pattern: '\S', description: Has a letter or a digit }
+        registrationCouncil: { type: string, minLength: 1, maxLength: 120 }
     DoctorPatch:
       type: object
       properties:
@@ -1004,6 +1043,16 @@ components:
     DataRequest: { type: object, required: [id, type, status, dueAt], properties: { id: { type: string }, type: { type: string, enum: [EXPORT, ERASE, CORRECT] }, status: { type: string, enum: [RECEIVED, VERIFIED, PROCESSING, COMPLETED, REFUSED] }, dueAt: { type: string, format: date-time }, downloadUrl: { type: [string, 'null'] } } }
     Ticket: { type: object, required: [id, subject, status], properties: { id: { type: string }, subject: { type: string }, status: { type: string, enum: [OPEN, ANSWERED, CLOSED] }, messages: { type: array, items: { type: object, properties: { from: { type: string }, text: { type: string }, at: { type: string, format: date-time } } } } } }
     Decision: { type: object, required: [action], properties: { action: { type: string, enum: [APPROVE, REJECT, SUSPEND, RESTORE] }, reason: { type: string, maxLength: 500, description: 'One line. Needed for REJECT and SUSPEND, and ignored otherwise' } } }
+    DoctorDecision: { type: object, required: [action], properties: { action: { type: string, enum: [APPROVE, REJECT, SUSPEND, RESTORE] }, reason: { type: string, maxLength: 500, description: 'One line. Needed for REJECT and SUSPEND, and ignored otherwise' }, reviewVersion: { type: string, description: 'From DoctorReview. Needed for APPROVE, so that nobody approves details that changed after they were read' } } }
+    DoctorReview:
+      type: object
+      required: [doctor, hasAccepted, certificate, sameNumber, reviewVersion]
+      properties:
+        doctor: { $ref: '#/components/schemas/Doctor' }
+        hasAccepted: { type: boolean, description: The doctor has opened the invitation and accepted the privacy notice }
+        certificate: { type: [object, 'null'], required: [contentType, uploadedAt], properties: { contentType: { type: string, enum: [image/jpeg, image/png, application/pdf] }, uploadedAt: { type: string, format: date-time }, deleteAfter: { type: [string, 'null'], format: date-time } } }
+        sameNumber: { type: array, description: 'At most 20 other doctors with this registration number at any council, because a council can be written in several ways', items: { $ref: '#/components/schemas/Doctor' } }
+        reviewVersion: { type: string }
     Settings: { type: object, properties: { holdMinutes: { type: integer, minimum: 2, maximum: 15 }, hideLimit: { type: integer, minimum: 0, maximum: 10 }, maxUpcomingBookings: { type: integer, minimum: 1, maximum: 20 }, locales: { type: array, items: { $ref: '#/components/schemas/Locale' } } } }
     Permissions: { type: array, items: { type: string, enum: [admin.approve, admin.settings, admin.audit, admin.support, admin.privacy] } }
     Admin: { type: object, required: [id, email, permissions, active], properties: { id: { type: string }, email: { type: string }, permissions: { $ref: '#/components/schemas/Permissions' }, active: { type: boolean } } }

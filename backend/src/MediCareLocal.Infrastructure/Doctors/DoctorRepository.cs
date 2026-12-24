@@ -12,6 +12,7 @@ internal sealed class DoctorRepository(IMongoDatabase database, MongoSession ses
 {
     // Far more than any clinic has.
     private const int MostDoctorsOfAClinic = 500;
+    private const int MostWithSameNumber = 20;
 
     private static readonly TenantFields<DoctorDocument> Owners = new() { Doctor = doctor => doctor.Id };
     private static readonly TenantFields<AffiliationDocument> LinkOwners = new() { Clinic = link => link.ClinicId };
@@ -58,6 +59,7 @@ internal sealed class DoctorRepository(IMongoDatabase database, MongoSession ses
                 RegistrationNumber = identity.Registration.Number,
                 RegistrationCouncil = identity.Registration.Council,
                 RegistrationKey = identity.Registration.Key,
+                RegistrationNumberKey = identity.Registration.NumberKey,
                 ContactNumber = profile.ContactNumber,
                 ContactPublic = profile.ContactPublic,
                 ConsultationFee = profile.ConsultationFee,
@@ -79,6 +81,31 @@ internal sealed class DoctorRepository(IMongoDatabase database, MongoSession ses
 
     public async Task<Doctor?> ReadOwnAsync(CancellationToken cancellationToken) =>
         ToDoctor(await _doctors.Find(Own).FirstOrDefaultAsync(cancellationToken));
+
+    public async Task<Doctor?> FindAsync(string id, CancellationToken cancellationToken) =>
+        ObjectId.TryParse(id, out var doctorId)
+            ? ToDoctor(await _doctors.Find(session.ForRead(), await ReachAsync(doctorId, cancellationToken)).FirstOrDefaultAsync(cancellationToken))
+            : null;
+
+    public async Task<Doctor?> ReadAsync(string id, CancellationToken cancellationToken)
+    {
+        RefuseTenants();
+        return ObjectId.TryParse(id, out var doctorId)
+            ? ToDoctor(await _doctors.Find(doctor => doctor.Id == doctorId).FirstOrDefaultAsync(cancellationToken))
+            : null;
+    }
+
+    public async Task<IReadOnlyList<Doctor>> ReadWithSameNumberAsync(Doctor doctor, CancellationToken cancellationToken)
+    {
+        RefuseTenants();
+        var (id, number) = (ObjectId.Parse(doctor.Id), doctor.Identity.Registration.NumberKey);
+        var found = await _doctors.Find(other => other.RegistrationNumberKey == number && other.Id != id)
+            .SortBy(other => other.Id)
+            .Project(WithoutPrivateFields)
+            .Limit(MostWithSameNumber)
+            .ToListAsync(cancellationToken);
+        return [.. found.Select(other => ToDoctor(other)!)];
+    }
 
     public async Task<IReadOnlyList<Doctor>> ReadOfClinicAsync(CancellationToken cancellationToken)
     {
@@ -105,14 +132,19 @@ internal sealed class DoctorRepository(IMongoDatabase database, MongoSession ses
             .Select(doctor => ToDoctor(doctor)!)];
     }
 
-    public Task SaveAsync(Doctor doctor, CancellationToken cancellationToken)
+    public async Task SaveAsync(Doctor doctor, CancellationToken cancellationToken)
     {
-        var profile = doctor.Profile;
-        var filter = Builders<DoctorDocument>.Filter;
-        return _doctors.UpdateOneAsync(
+        var (identity, profile, decision) = (doctor.Identity, doctor.Profile, doctor.LastDecision);
+        await _doctors.UpdateOneAsync(
             session.ForWrite(),
-            filter.And(filter.Eq(stored => stored.Id, ObjectId.Parse(doctor.Id)), tenant.Of(Owners)),
+            await ReachAsync(ObjectId.Parse(doctor.Id), cancellationToken),
             Builders<DoctorDocument>.Update
+                .Set(stored => stored.Name, identity.Name)
+                .Set(stored => stored.Slug, doctor.Slug)
+                .Set(stored => stored.RegistrationNumber, identity.Registration.Number)
+                .Set(stored => stored.RegistrationCouncil, identity.Registration.Council)
+                .Set(stored => stored.RegistrationKey, identity.Registration.Key)
+                .Set(stored => stored.RegistrationNumberKey, identity.Registration.NumberKey)
                 .Set(stored => stored.ExperienceYears, profile.ExperienceYears)
                 .Set(stored => stored.ContactNumber, profile.ContactNumber)
                 .Set(stored => stored.ContactPublic, profile.ContactPublic)
@@ -124,8 +156,36 @@ internal sealed class DoctorRepository(IMongoDatabase database, MongoSession ses
                 .Set(stored => stored.Languages, profile.Languages)
                 .Set(stored => stored.VerificationStatus, doctor.Status)
                 .Set(stored => stored.VerificationReason, doctor.StatusReason)
+                .Set(stored => stored.DecisionId, decision is null ? null : ObjectId.Parse(decision.Id))
+                .Set(stored => stored.Decision, decision?.Action)
+                .Set(stored => stored.DecidedBy, decision is null ? null : ObjectId.Parse(decision.By))
+                .Set(stored => stored.DecidedAt, decision?.At)
                 .Set(stored => stored.UpdatedAt, Now),
             cancellationToken: cancellationToken);
+    }
+
+    /// <summary>The doctor with this id, if the caller may reach them. A clinic may when there is an ACTIVE link.</summary>
+    private async Task<FilterDefinition<DoctorDocument>> ReachAsync(ObjectId id, CancellationToken cancellationToken)
+    {
+        var filter = Builders<DoctorDocument>.Filter;
+        var links = Builders<AffiliationDocument>.Filter;
+        var isLinked = tenant.HasOwner && await _links
+            .Find(session.ForRead(), links.And(
+                tenant.Of(LinkOwners),
+                links.Eq(link => link.DoctorId, id),
+                links.Eq(link => link.Status, AffiliationStatus.Active)))
+            .AnyAsync(cancellationToken);
+        return isLinked
+            ? filter.Eq(doctor => doctor.Id, id)
+            : filter.And(filter.Eq(doctor => doctor.Id, id), tenant.Of(Owners));
+    }
+
+    private void RefuseTenants()
+    {
+        if (tenant.HasOwner)
+        {
+            throw new InvalidOperationException("Only admins and the worker reach every doctor.");
+        }
     }
 
     private static Doctor? ToDoctor(DoctorDocument? stored) => stored is null
@@ -154,5 +214,8 @@ internal sealed class DoctorRepository(IMongoDatabase database, MongoSession ses
             },
             stored.VerificationStatus,
             stored.VerificationReason,
-            stored.HideActionsUsed);
+            stored.HideActionsUsed,
+            stored is { DecisionId: { } decisionId, Decision: { } action, DecidedBy: { } by, DecidedAt: { } at }
+                ? new DoctorDecision(decisionId.ToString(), action, by.ToString(), at)
+                : null);
 }

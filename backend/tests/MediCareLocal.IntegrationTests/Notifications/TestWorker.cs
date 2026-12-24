@@ -3,6 +3,7 @@ using MediCareLocal.Application.Results;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure;
 using MediCareLocal.Infrastructure.Auth;
+using MediCareLocal.Infrastructure.Certificates;
 using MediCareLocal.Infrastructure.Messaging;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,17 +25,20 @@ internal sealed class TestWorker : IAsyncDisposable
     private readonly IHost _host;
     private readonly string _name;
 
-    public TestWorker(Dependencies dependencies, string name, INotificationSender? sender = null, Type? planner = null)
+    public TestWorker(Dependencies dependencies, string name, INotificationSender? sender = null, Type? planner = null, string? certificates = null)
     {
         _name = name;
         var settings = dependencies.Settings;
         settings["Mongo:Database"] = name;
+        settings["Certificates:Path"] = certificates ?? Path.Combine(settings["Certificates:Path"]!, name);
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Development });
         builder.Configuration.AddInMemoryCollection(settings);
         builder.Logging.ClearProviders();
         builder.Services.AddInfrastructure(builder.Configuration)
             .AddStaffAccounts(builder.Configuration, isProduction: false)
+            .AddCertificates(builder.Configuration)
             .AddNotificationDelivery()
+            .AddCertificateCleaning()
             .AddScoped<ICaller, TestDatabase.TestCaller>()
             .AddScoped(typeof(INotificationPlanner), planner ?? typeof(TestBookingPlanner))
             .Configure<NotificationQueueOptions>(options =>
