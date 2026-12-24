@@ -1,5 +1,11 @@
 namespace MediCareLocal.Domain.Auth;
 
+public enum StaffStatus
+{
+    Active,
+    Suspended,
+}
+
 /// <summary>A person who logs in with email and password: doctors, clinic staff and admins.</summary>
 public sealed class StaffUser(
     string id,
@@ -11,7 +17,8 @@ public sealed class StaffUser(
     DateTime? totpConfirmedAt,
     long totpLastStep,
     int failedLogins,
-    DateTime? lockedUntil)
+    DateTime? lockedUntil,
+    StaffStatus status)
 {
     public const int MaxFailedLogins = 5;
     public static readonly TimeSpan LockedFor = TimeSpan.FromMinutes(15);
@@ -41,10 +48,18 @@ public sealed class StaffUser(
 
     public DateTime? LockedUntil { get; private set; } = lockedUntil;
 
+    public StaffStatus Status { get; private set; } = status;
+
+    /// <summary>No login and no new access token.</summary>
+    public bool IsSuspended => Status == StaffStatus.Suspended;
+
     /// <summary>These roles get no access without a second factor. For the others it is their choice.</summary>
     public bool NeedsTotp => Role is UserRole.ClinicAdmin or UserRole.Admin or UserRole.RootAdmin;
 
     public bool HasTotp => TotpConfirmedAt is not null;
+
+    /// <summary>Whether this account may have a session now. How the person proves who they are is another question.</summary>
+    public bool MayHaveSession => !IsSuspended && PasswordHash is not null && (HasTotp || !NeedsTotp);
 
     /// <summary>A person who can set a password with a link, and who cannot log in before that.</summary>
     public static StaffUser Invite(string id, string email, UserRole role, StaffScope scope)
@@ -59,7 +74,7 @@ public sealed class StaffUser(
         };
         return fits
             ? new StaffUser(
-                id, email, role, scope, passwordHash: null, totpSecret: null, totpConfirmedAt: null, totpLastStep: 0, failedLogins: 0, lockedUntil: null)
+                id, email, role, scope, passwordHash: null, totpSecret: null, totpConfirmedAt: null, totpLastStep: 0, failedLogins: 0, lockedUntil: null, StaffStatus.Active)
             : throw new ArgumentException($"This scope does not fit the role {role}.", nameof(scope));
     }
 
@@ -79,7 +94,7 @@ public sealed class StaffUser(
     /// <param name="totpStep">The time step of the code. Needed when there is a second factor.</param>
     public void LogIn(long? totpStep)
     {
-        if (PasswordHash is null || (HasTotp ? totpStep is null || totpStep <= TotpLastStep : NeedsTotp))
+        if (!MayHaveSession || (HasTotp && (totpStep is null || totpStep <= TotpLastStep)))
         {
             throw new InvalidOperationException("This login is not complete.");
         }
@@ -96,6 +111,10 @@ public sealed class StaffUser(
         FailedLogins = 0;
         LockedUntil = null;
     }
+
+    public void Suspend() => Status = StaffStatus.Suspended;
+
+    public void Restore() => Status = StaffStatus.Active;
 
     public void StartTotp(string encryptedSecret)
     {

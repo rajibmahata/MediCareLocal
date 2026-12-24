@@ -108,20 +108,23 @@ paths:
     post:
       tags: [auth]
       operationId: refreshSession
-      summary: Uses the HttpOnly refresh cookie
+      summary: Uses the HttpOnly refresh cookie that every login sets, and replaces it. A cookie works once. Using an old one again ends the whole session, so only one tab may refresh at a time
       security: [{ refreshCookie: [] }]
       x-policy: public
       responses:
-        '200': { description: New access token, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        '200': { description: New access token and a new cookie, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
         '401': { $ref: '#/components/responses/Error' }
   /auth/logout:
     post:
       tags: [auth]
       operationId: logout
+      summary: Ends the session of the refresh cookie and deletes the cookie. With everywhere=true it ends all sessions of the person. After a 401 the session goes on, so refresh first and try again. Access tokens that were given before work until they end, 15 minutes at most
       x-policy: authenticated
       parameters: [{ name: everywhere, in: query, schema: { type: boolean, default: false } }]
       responses:
         '204': { description: Logged out }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   # ---------- search ----------
   /search/clinics:

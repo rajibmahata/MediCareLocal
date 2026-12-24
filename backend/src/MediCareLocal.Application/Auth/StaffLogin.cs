@@ -1,7 +1,6 @@
 using FluentValidation;
 using MediCareLocal.Application.Results;
 using MediCareLocal.Application.Transactions;
-using MediCareLocal.Domain.Auth;
 
 namespace MediCareLocal.Application.Auth;
 
@@ -26,7 +25,7 @@ public sealed class StaffLoginHandler(
     IStaffUserRepository staff,
     StaffPasswordCheck passwordCheck,
     ISecrets secrets,
-    IAccessTokens tokens,
+    UserSessions sessions,
     TimeProvider time)
 {
     private static readonly StaffLoginValidator Validator = new();
@@ -46,7 +45,7 @@ public sealed class StaffLoginHandler(
         LoggedIn,
     }
 
-    public async Task<Result<AccessToken>> HandleAsync(StaffLogin request, CancellationToken cancellationToken)
+    public async Task<Result<UserSession>> HandleAsync(StaffLogin request, CancellationToken cancellationToken)
     {
         if (Validator.Validate(request) is { IsValid: false } invalid)
         {
@@ -56,17 +55,17 @@ public sealed class StaffLoginHandler(
         // A failed login must be counted, so the work succeeds with an outcome that is refused here.
         var checkedLogin = await unitOfWork.RunAsync(
             (transaction, cancel) => CheckAsync(transaction, request, cancel), cancellationToken);
-        var (outcome, user) = checkedLogin.Value;
+        var (outcome, session) = checkedLogin.Value;
         return outcome switch
         {
-            Outcome.LoggedIn => tokens.Issue(user!.Id, user.Role, user.Scope),
+            Outcome.LoggedIn => session!,
             Outcome.CodeNeeded => CodeNeeded,
             Outcome.SetupNeeded => SetupNeeded,
             _ => Refused,
         };
     }
 
-    private async Task<Result<(Outcome Outcome, StaffUser? User)>> CheckAsync(
+    private async Task<Result<(Outcome Outcome, UserSession? Session)>> CheckAsync(
         ITransaction transaction, StaffLogin request, CancellationToken cancellationToken)
     {
         if (await passwordCheck.FindAsync(transaction, request.Email, request.Password, cancellationToken) is not { } user)
@@ -98,6 +97,6 @@ public sealed class StaffLoginHandler(
         user.LogIn(step);
         await staff.SaveAsync(user, cancellationToken);
         transaction.Audit(new AuditEntry("STAFF_LOGGED_IN", "staffUser", user.Id));
-        return (Outcome.LoggedIn, user);
+        return (Outcome.LoggedIn, await sessions.StartForStaffAsync(user, cancellationToken));
     }
 }

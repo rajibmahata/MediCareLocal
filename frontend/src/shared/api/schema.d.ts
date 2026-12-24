@@ -115,7 +115,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Uses the HttpOnly refresh cookie */
+        /** Uses the HttpOnly refresh cookie that every login sets, and replaces it. A cookie works once. Using an old one again ends the whole session, so only one tab may refresh at a time */
         post: operations["refreshSession"];
         delete?: never;
         options?: never;
@@ -132,6 +132,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Ends the session of the refresh cookie and deletes the cookie. With everywhere=true it ends all sessions of the person. After a 401 the session goes on, so refresh first and try again. Access tokens that were given before work until they end, 15 minutes at most */
         post: operations["logout"];
         delete?: never;
         options?: never;
@@ -1561,7 +1562,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description New access token */
+            /** @description New access token and a new cookie */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1591,6 +1592,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     searchClinics: {

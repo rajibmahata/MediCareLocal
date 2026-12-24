@@ -40,6 +40,7 @@ internal sealed class StaffUserRepository(IMongoDatabase database, MongoSession 
                 TotpLastStep = user.TotpLastStep,
                 FailedLogins = user.FailedLogins,
                 LockedUntil = user.LockedUntil,
+                Status = user.Status,
                 CreatedAt = now,
                 UpdatedAt = now,
             },
@@ -58,6 +59,7 @@ internal sealed class StaffUserRepository(IMongoDatabase database, MongoSession 
                 .Set(stored => stored.TotpLastStep, user.TotpLastStep)
                 .Set(stored => stored.FailedLogins, user.FailedLogins)
                 .Set(stored => stored.LockedUntil, user.LockedUntil)
+                .Set(stored => stored.Status, user.Status)
                 .Set(stored => stored.UpdatedAt, Now),
             cancellationToken: cancellationToken);
 
@@ -76,7 +78,8 @@ internal sealed class StaffUserRepository(IMongoDatabase database, MongoSession 
                 stored.TotpConfirmedAt,
                 stored.TotpLastStep,
                 stored.FailedLogins,
-                stored.LockedUntil);
+                stored.LockedUntil,
+                stored.Status);
     }
 
     private static ObjectId? ToObjectId(string? id) => id is null ? null : ObjectId.Parse(id);
@@ -109,6 +112,9 @@ internal sealed class StaffUserDocument
     public int FailedLogins { get; init; }
 
     public DateTime? LockedUntil { get; init; }
+
+    /// <summary>Accounts from before this field are active.</summary>
+    public StaffStatus Status { get; init; }
 
     public required DateTime CreatedAt { get; init; }
 

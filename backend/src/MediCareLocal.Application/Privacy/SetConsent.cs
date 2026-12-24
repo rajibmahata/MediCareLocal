@@ -30,6 +30,7 @@ public sealed class SetConsentHandler(
     IPatientRepository patients,
     IDataRequestRepository dataRequests,
     StaffConsent staffConsent,
+    UserSessions sessions,
     ICaller caller,
     TimeProvider time)
 {
@@ -130,6 +131,7 @@ public sealed class SetConsentHandler(
     {
         patient.Close();
         transaction.Audit(new AuditEntry("PATIENT_CLOSED", "patient", patient.Id, "status"));
+        await sessions.EndAllAsync(transaction, UserType.Patient, patient.Id, cancellationToken);
 
         var erasure = DataRequest.EraseAfterWithdrawal(EntityId.New(), ConsentSubject.Patient, patient.Id, now);
         await dataRequests.AddAsync(erasure, cancellationToken);

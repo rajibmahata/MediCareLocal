@@ -23,5 +23,9 @@ public static class UseCaseSetup
             .AddScoped<RegisterClinicHandler>()
             .AddScoped<UpdateOwnClinicHandler>()
             .AddScoped<ResubmitClinicHandler>()
-            .AddScoped<InviteFrontDeskHandler>();
+            .AddScoped<InviteFrontDeskHandler>()
+            .AddScoped<UserSessions>()
+            .AddScoped<StaffSuspension>()
+            .AddScoped<RefreshSessionHandler>()
+            .AddScoped<LogoutHandler>();
 }

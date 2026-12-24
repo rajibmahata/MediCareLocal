@@ -45,11 +45,11 @@ The notice is short, in the language of the user, and lists the data, the purpos
 - **Notices** are in `backend/src/MediCareLocal.Application/Privacy/Notices/`, one file for each version, in English, Hindi and Bengali. The name of the file is a date and is the version. The latest one is shown. Never change or delete a version that people have seen, because the consent records point to it.
 - **A consent** is only accepted for the current notice, in a language that has one. A new consent is a new record, so the history stays.
 - **A withdrawal** never depends on the notice, and its effect starts in the same transaction:
-  - `account_booking`: the account is `CLOSED`, every other consent of the person ends, and an `ERASE` data request with a due date of 30 days is saved. The person cannot log in to it. A new login with the phone starts a new account.
+  - `account_booking`: the account is `CLOSED`, every other consent and every session of the person ends, and an `ERASE` data request with a due date of 30 days is saved. The person cannot log in to it. A new login with the phone starts a new account.
   - `whatsapp_messages`: every planner asks `PhoneChannel` before a message, so the next one is an SMS.
   - `public_review`: the withdrawal is recorded. REV-01 adds the removal of the text.
   - `staff_account`: the owner of a clinic gives it at the registration. A withdrawal makes the clinic `CLOSED`, so its listing ends. Giving it again makes the clinic `PENDING`, and an admin decides again. A doctor cannot change it (409) until DOC-02 can end a listing. A recorded withdrawal with a listing that stays public would be worse. The front desk and admins have no listing, so the purpose is not theirs (403).
-- **Still to build** with their tasks: cancelling future bookings at the withdrawal (BOOK-03), refusing a hold or booking of an account that is not `ACTIVE` (BOOK-02, BOOK-03), and ending its refresh tokens (AUTH-03).
+- **Still to build** with their tasks: cancelling future bookings at the withdrawal (BOOK-03), and refusing a hold or booking of an account that is not `ACTIVE` (BOOK-02, BOOK-03).
 
 ## 4. Rights
 

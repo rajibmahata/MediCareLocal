@@ -14,7 +14,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | DATA-01 | Import PIN codes and starting categories | backend-engineer | INFRA-05 | QA-DATA-01 | Done |
 | AUTH-01 | Patient login with OTP | backend-engineer | INFRA-05 | QA-AUTH-01 | Done |
 | AUTH-02 | Staff login with second factor and invitations | backend-engineer | INFRA-05 | QA-AUTH-02 | Done |
-| AUTH-03 | Refresh tokens and logout | backend-engineer | AUTH-01, AUTH-02 | QA-AUTH-03 | To do |
+| AUTH-03 | Refresh tokens and logout | backend-engineer | AUTH-01, AUTH-02 | QA-AUTH-03 | Done |
 | AUTH-04 | Policies and tenant isolation | backend-engineer | AUTH-02 | QA-AUTH-04 | Done |
 | CLINIC-01 | Clinic registration and profile | backend-engineer | AUTH-04, DATA-01 | QA-CLINIC-01, QA-CLINIC-03 | Done |
 | CLINIC-02 | Clinic approval, suspension and admin creation | backend-engineer | CLINIC-01 | QA-CLINIC-02 | To do |
@@ -131,10 +131,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### AUTH-03: Refresh tokens and logout
 
-- [ ] Rotation, reuse detection, HttpOnly cookie
-- [ ] Logout and logout everywhere
-- [ ] Suspending a user ends sessions within 15 minutes
-- [ ] Refresh tokens of a CLOSED patient are revoked at the withdrawal, and a refresh is refused
+- [x] Rotation, reuse detection, HttpOnly cookie
+- [x] Logout and logout everywhere
+- [x] Suspending a user ends sessions within 15 minutes
+- [x] Refresh tokens of a CLOSED patient are revoked at the withdrawal, and a refresh is refused
 
 ### AUTH-04: Policies and tenant isolation
 

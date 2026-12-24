@@ -48,7 +48,7 @@ public sealed class VerifyOtpHandler(
     IPatientRepository patients,
     IConsentRepository consents,
     ISecrets secrets,
-    IAccessTokens tokens,
+    UserSessions sessions,
     TimeProvider time)
 {
     private static readonly VerifyOtpValidator Validator = new();
@@ -65,7 +65,7 @@ public sealed class VerifyOtpHandler(
         LoggedIn,
     }
 
-    public async Task<Result<AccessToken>> HandleAsync(VerifyOtp request, CancellationToken cancellationToken)
+    public async Task<Result<UserSession>> HandleAsync(VerifyOtp request, CancellationToken cancellationToken)
     {
         if (Validator.Validate(request) is { IsValid: false } invalid)
         {
@@ -75,16 +75,16 @@ public sealed class VerifyOtpHandler(
         // A wrong code must be counted, so the work succeeds with an outcome that is refused here.
         var checkedCode = await unitOfWork.RunAsync(
             (transaction, cancel) => CheckAsync(transaction, request, cancel), cancellationToken);
-        var (outcome, patientId) = checkedCode.Value;
+        var (outcome, session) = checkedCode.Value;
         return outcome switch
         {
-            Outcome.LoggedIn => tokens.Issue(patientId!, UserRole.Patient),
+            Outcome.LoggedIn => session!,
             Outcome.ProfileRequired => ProfileRequired,
             _ => Refused,
         };
     }
 
-    private async Task<Result<(Outcome Outcome, string? PatientId)>> CheckAsync(
+    private async Task<Result<(Outcome Outcome, UserSession? Session)>> CheckAsync(
         ITransaction transaction, VerifyOtp request, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow().UtcDateTime;
@@ -115,9 +115,20 @@ public sealed class VerifyOtpHandler(
 
         challenge.Use(now);
         await otps.SaveAsync(challenge, cancellationToken);
-        patientId ??= await RegisterAsync(transaction, request.Profile!, phone, now, cancellationToken);
+        if (patientId is null)
+        {
+            patientId = await RegisterAsync(transaction, request.Profile!, phone, now, cancellationToken);
+        }
+        else
+        {
+            // Closing the account writes the patient too. So a login at the same time collides with it, and one runs again.
+            var patient = await patients.FindAsync(patientId, cancellationToken)
+                ?? throw new InvalidOperationException("The patient was found by phone and not by id.");
+            await patients.SaveAsync(patient, cancellationToken);
+        }
+
         transaction.Audit(new AuditEntry("PATIENT_LOGGED_IN", "patient", patientId));
-        return (Outcome.LoggedIn, patientId);
+        return (Outcome.LoggedIn, await sessions.StartForPatientAsync(patientId, cancellationToken));
     }
 
     private async Task<string> RegisterAsync(
