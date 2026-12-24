@@ -19,7 +19,7 @@
       "acceptance": ["Email and password, TOTP for admin roles and clinic admin", "Invitation link works once and ends after 72 hours", "Password reset gives the same answer for unknown emails", "Seed command creates the first root admin"] },
     { "id": "AUTH-03", "phase": 1, "title": "Refresh tokens and logout", "agent": "backend-engineer", "deps": ["AUTH-01", "AUTH-02"], "docs": ["ARCHITECTURE.md"], "qa": ["QA-AUTH-03"], "status": "todo",
       "acceptance": ["Rotation, reuse detection, HttpOnly cookie", "Logout and logout everywhere", "Suspending a user ends sessions within 15 minutes"] },
-    { "id": "AUTH-04", "phase": 1, "title": "Policies and tenant isolation", "agent": "backend-engineer", "deps": ["AUTH-02"], "docs": ["ARCHITECTURE.md", "SECURITY_PRIVACY.md"], "qa": ["QA-AUTH-04"], "status": "todo",
+    { "id": "AUTH-04", "phase": 1, "title": "Policies and tenant isolation", "agent": "backend-engineer", "deps": ["AUTH-02"], "docs": ["ARCHITECTURE.md", "SECURITY_PRIVACY.md"], "qa": ["QA-AUTH-04"], "status": "done",
       "acceptance": ["Default policy denies", "Tenant filter lives in the repository layer and reads the token", "A shared test helper checks every tenant endpoint with a second clinic", "A test fails when any endpoint has no policy"] },
 
     { "id": "CLINIC-01", "phase": 1, "title": "Clinic registration and profile", "agent": "backend-engineer", "deps": ["AUTH-04", "DATA-01"], "docs": ["WORKFLOWS.md", "DATA_MODEL.md"], "qa": ["QA-CLINIC-01", "QA-CLINIC-03"], "status": "todo",

@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using MediCareLocal.Application.Access;
 using MediCareLocal.Application.Auth;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Domain.Auth;
@@ -103,6 +105,26 @@ public sealed class AccessTests(SharedDependencies shared) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Caller_ReachesOnlyTheDataThatTheTokenNames()
+    {
+        const string OwnId = "65f0c0ffee65f0c0ffee65f2";
+        var clinic = StaffScope.OfClinic(OwnId);
+
+        Assert.Equal(("None", null), await Whose(null));
+        Assert.Equal(("Patient", UserId), await Whose(Token(UserRole.Patient)));
+        Assert.Equal(("Doctor", OwnId), await Whose(Token(UserRole.Doctor, scope: StaffScope.OfDoctor(OwnId))));
+        Assert.Equal(("Clinic", OwnId), await Whose(Token(UserRole.ClinicAdmin, scope: clinic)));
+        Assert.Equal(("Clinic", OwnId), await Whose(Token(UserRole.FrontDesk, scope: clinic)));
+        Assert.Equal(("Platform", null), await Whose(Token(UserRole.Admin)));
+        Assert.Equal(("Platform", null), await Whose(Token(UserRole.RootAdmin)));
+
+        // A token without the id, or with the id of another role, reaches nothing.
+        Assert.Equal(("None", null), await Whose(Token(UserRole.ClinicAdmin)));
+        Assert.Equal(("None", null), await Whose(Token(UserRole.Doctor, scope: clinic)));
+        Assert.Equal(("None", null), await Whose(Token(UserRole.Doctor, key: "another-key-that-is-long-enough-to-sign", scope: StaffScope.OfDoctor(OwnId))));
+    }
+
+    [Fact]
     public async Task Token_ThatEndedOrHasAnotherKeyOrWasChanged_IsRefused()
     {
         var good = Token(UserRole.Patient);
@@ -131,9 +153,16 @@ public sealed class AccessTests(SharedDependencies shared) : IAsyncLifetime
         return tokens.Issue(UserId, role, scope).Token;
     }
 
+    private async Task<(string? Type, string? Id)> Whose(string? token)
+    {
+        using var response = await Get("/tenant-probe/whose", token);
+        var tenant = await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
+        return (Enum.GetName((TenantType)tenant.GetProperty("type").GetInt32()), tenant.GetProperty("id").GetString());
+    }
+
     private async Task<HttpResponseMessage> Get(string path, string? token)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"/access/{path}", UriKind.Relative));
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(new Uri("http://localhost/access/"), path));
         request.Headers.Authorization = token is null ? null : new AuthenticationHeaderValue("Bearer", token);
         return await _client.SendAsync(request, Cancel);
     }

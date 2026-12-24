@@ -1,3 +1,4 @@
+using MediCareLocal.Application.Access;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure;
 using Microsoft.Extensions.Configuration;
@@ -42,6 +43,8 @@ internal sealed class TestDatabase : IAsyncDisposable
     public sealed class TestCaller : ICaller
     {
         public Actor Actor { get; } = new(ActorType.Staff, "65f0c0ffee65f0c0ffee65aa");
+
+        public Tenant Tenant => Tenant.Platform;
 
         public string TraceId => "0af7651916cd43dd8448eb211c80319c";
     }

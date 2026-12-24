@@ -93,6 +93,11 @@ The rules behind this are in the `booking-integrity` skill and in `WORKFLOWS.md`
 - The access token holds the id, the role, `clinicId`, `doctorId` and the permissions of an admin. A change counts at the next token, 15 minutes later at most.
 - Every endpoint names its policy. The default policy denies access.
 - Tenant filters are applied in the repository layer from the token. Another clinic gets 404, not 403, so that ids do not leak.
+- `ICaller.Tenant` says whose data the caller may reach: one patient, one doctor, one clinic, everything (admins and the worker), or nothing. A use case takes the ids for new records from it. A repository adds `TenantFilter.Of(...)` to the same query as the id. It names the owner fields of the collection, and an owner that is not named finds nothing.
+- Admins are not limited by the filter, so an endpoint for them depends on its policy alone.
+- Consents, data requests and support tickets belong to one login and not to a clinic or doctor. They are filtered on `ICaller.Actor`, for admins too.
+- A record that names no clinic, such as a certificate or a weekly pattern, is reached through the affiliation: find that with the filter first, then use its ids.
+- Every endpoint without an admin policy or `public` has a `TenantCase` in the integration tests, or the build fails. The test calls it as every role of its policy, first as a stranger with the same doctor or patient, and then as the owner. `TenantCases.Exempt` lists the exceptions with a reason.
 
 ## 7. Technology choices
 

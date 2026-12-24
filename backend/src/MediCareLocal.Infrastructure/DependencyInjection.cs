@@ -1,6 +1,7 @@
 using MediCareLocal.Application.Notifications;
 using MediCareLocal.Application.Search;
 using MediCareLocal.Application.Transactions;
+using MediCareLocal.Infrastructure.Access;
 using MediCareLocal.Infrastructure.Messaging;
 using MediCareLocal.Infrastructure.Mongo;
 using MediCareLocal.Infrastructure.Mongo.Migrations;
@@ -64,6 +65,7 @@ public static class DependencyInjection
 
         MongoConventions.Register();
         services.AddScoped<MongoSession>();
+        services.AddScoped<TenantFilter>();
         services.AddScoped<IUnitOfWork, MongoUnitOfWork>();
         services.AddScoped<IPinCodeRepository, PinCodeRepository>();
         services.AddSingleton<IPinCodeFile, PinCodeCsv>();

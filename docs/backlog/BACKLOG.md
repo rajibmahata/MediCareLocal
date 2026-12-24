@@ -15,7 +15,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | AUTH-01 | Patient login with OTP | backend-engineer | INFRA-05 | QA-AUTH-01 | Done |
 | AUTH-02 | Staff login with second factor and invitations | backend-engineer | INFRA-05 | QA-AUTH-02 | Done |
 | AUTH-03 | Refresh tokens and logout | backend-engineer | AUTH-01, AUTH-02 | QA-AUTH-03 | To do |
-| AUTH-04 | Policies and tenant isolation | backend-engineer | AUTH-02 | QA-AUTH-04 | To do |
+| AUTH-04 | Policies and tenant isolation | backend-engineer | AUTH-02 | QA-AUTH-04 | Done |
 | CLINIC-01 | Clinic registration and profile | backend-engineer | AUTH-04, DATA-01 | QA-CLINIC-01, QA-CLINIC-03 | To do |
 | CLINIC-02 | Clinic approval, suspension and admin creation | backend-engineer | CLINIC-01 | QA-CLINIC-02 | To do |
 | DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | To do |
@@ -137,10 +137,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### AUTH-04: Policies and tenant isolation
 
-- [ ] Default policy denies
-- [ ] Tenant filter lives in the repository layer and reads the token
-- [ ] A shared test helper checks every tenant endpoint with a second clinic
-- [ ] A test fails when any endpoint has no policy
+- [x] Default policy denies
+- [x] Tenant filter lives in the repository layer and reads the token
+- [x] A shared test helper checks every tenant endpoint with a second clinic
+- [x] A test fails when any endpoint has no policy
 
 ### CLINIC-01: Clinic registration and profile
 
