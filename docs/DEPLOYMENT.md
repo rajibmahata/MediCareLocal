@@ -34,6 +34,20 @@ Check the whole stack with `bash infra/scripts/check-local.sh`. It tests the add
 
 `docker compose down` keeps the data. `docker compose down -v` deletes it. MongoDB and RabbitMQ read their user names and passwords from `.env` only on the first start, so after changing those values, delete the data or change the users by hand.
 
+### PIN codes
+
+1. Download the "All India Pincode Directory" as CSV from data.gov.in. It needs the columns `pincode`, `officename`, `district`, `statename`, `latitude` and `longitude`.
+2. Save it as `import/pincodes.csv` in the repo root. Git ignores that folder.
+3. With the stack running:
+
+```bash
+docker compose run --rm --user "$(id -u):$(id -g)" -v ./import:/import worker import-pin-codes /import/pincodes.csv
+```
+
+On Windows, leave out the `--user` part. On the server, add `-f compose.yaml -f compose.prod.yaml` after `docker compose`.
+
+The PIN codes without a location are in `import/pincodes.csv.without-location.csv`. Fill in the ones of the launch area, delete the other lines, save it under another name, and import that file in the same way. The command can be run again at any time.
+
 ## 3. Production server
 
 - 4 CPU, 8 GB memory, 100 GB disk, Ubuntu 24.04, **India region**.

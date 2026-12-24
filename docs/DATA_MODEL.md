@@ -92,7 +92,7 @@ Only with the fake sender: `channel`, `to` P, `template`, `locale`, `subject` P,
 `actorType` (ANONYMOUS, PATIENT, STAFF, SYSTEM), `actorId`, `action`, `entityType`, `entityId`, `changedFields[]`, `traceId`, `at`. Field names only, never values.
 
 ### pinCodes
-`pinCode`, `area`, `district`, `state`, `location`
+`pinCode`, `area`, `district`, `state`, `location` (GeoJSON Point, or null). One document for each area, so a PIN code can have many.
 
 ### migrations, migrationLocks
 `migrations` has one document for each migration that has run, with its id as `_id`. `migrationLocks` (`owner`, `leaseUntil`) lets one process migrate while the others wait.
@@ -129,7 +129,8 @@ One document for each setting, with `updatedBy`.
 | notifications | `eventId, recipientId, channel` unique | No double sending |
 | fakeMessages | `createdAt`, deletes after a day | Retention |
 | auditLogs | `entityType, entityId, at desc` | Viewer |
-| pinCodes | `pinCode`, and text on `area, district` | Lookup |
+| pinCodes | `pinCode, area, district` unique | Lookup, and no duplicates when the import runs again |
+| pinCodes | text on `area, district` | Search by area name |
 
 `bookings.slotActive` is a boolean kept in step with the status. It is true for CONFIRMED, WAITING, IN_PROGRESS and DONE, and false otherwise, so the index and the queries share one definition of an active booking.
 
@@ -159,4 +160,13 @@ Confirm these with a lawyer before launch.
 
 ## 6. PIN code data
 
-Import the India Post directory with a script in DATA-01. It often has no coordinates or poor ones, so the import reports the PIN codes without a location. For the launch area, check the centres by hand.
+The worker command `import-pin-codes <file>` imports the India Post directory. `DEPLOYMENT.md` says how to run it.
+
+- An area is a post office, without the kind of office: `Salt Lake S.O` is stored as `Salt Lake`.
+- A location that is missing, is not a decimal number or is outside India is stored as null. A location that is inside India but wrong is not noticed. For the launch area, check the centres by hand.
+- A PIN code is reported when none of its areas has a location. The report has the columns of the directory, so it can be filled in and imported.
+- Running it again writes only what is new or different. It never deletes an area, and a line without a location never removes a stored one. A location in the directory does replace a stored one, so import your corrections last.
+
+## 7. Starting categories
+
+The migration `2026-12-24-starter-categories` adds ten categories in English, Hindi and Bengali to a new database. It runs once, so later changes by an admin stay.

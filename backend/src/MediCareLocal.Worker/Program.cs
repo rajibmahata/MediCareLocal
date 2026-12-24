@@ -5,6 +5,11 @@ using MediCareLocal.Worker;
 using MediCareLocal.Worker.Health;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
+if (args is [ImportPinCodesCommand.Name, ..])
+{
+    return await ImportPinCodesCommand.RunAsync(args);
+}
+
 var builder = Host.CreateApplicationBuilder(args);
 var readinessFile = ReadinessFile.FromConfiguration(builder.Configuration);
 
