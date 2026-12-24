@@ -12,8 +12,11 @@ import {
   Zap
 } from 'lucide-react';
 import { dbService } from '../../services/db';
-import { TRANSLATIONS, SUPPORTED_LANGUAGES } from '../../services/i18n';
 import { nativeFeedback } from '../../services/nativeFeedback';
+import { findMessageProblems } from '../../shared/i18n/checkMessages';
+import { LANGUAGES, type MessageKey } from '../../shared/i18n/languages';
+import en from '../../shared/i18n/locales/en.json';
+import { useI18n } from '../../shared/i18n/useI18n';
 
 interface QaTestRunnerModalProps {
   isOpen: boolean;
@@ -22,8 +25,7 @@ interface QaTestRunnerModalProps {
 
 interface TestResult {
   id: string;
-  name: string;
-  epic: string;
+  name: MessageKey;
   status: 'idle' | 'running' | 'passed' | 'failed';
   durationMs?: number;
   assertionLog: string[];
@@ -33,42 +35,38 @@ export const QaTestRunnerModal: React.FC<QaTestRunnerModalProps> = ({
   isOpen,
   onClose,
 }) => {
+  const { t, format } = useI18n();
   const [isRunningAll, setIsRunningAll] = useState<boolean>(false);
   const [tests, setTests] = useState<TestResult[]>([
     {
       id: 'QA-BOOK-02',
-      name: 'Concurrency Hold Race (5-Min Atomic Lock)',
-      epic: 'EPIC 5: Booking & Scheduling',
+      name: 'demo.tests.book02',
       status: 'idle',
       assertionLog: ['Ready to execute 2 parallel holds on the same slot at timestamp T0.'],
     },
     {
       id: 'QA-REV-03',
-      name: 'Review Moderation 10-Hide Cap & 100% Rating Integrity',
-      epic: 'EPIC 7: Reviews & Ratings',
+      name: 'demo.tests.rev03',
       status: 'idle',
       assertionLog: ['Ready to test 10-hide quota enforcement and calculate rating across all reviews.'],
     },
     {
       id: 'QA-CLINIC-01',
-      name: 'Clinic Approval Visibility Governance',
-      epic: 'EPIC 2 & 9: Clinic & Admin Governance',
+      name: 'demo.tests.clinic01',
       status: 'idle',
       assertionLog: ['Ready to verify unapproved clinic filtering from patient discovery.'],
     },
     {
       id: 'QA-PRIV-03',
-      name: 'DPDP 2025 Right to Erasure & Portability Verification',
-      epic: 'EPIC 8: DPDP Compliance',
+      name: 'demo.tests.priv03',
       status: 'idle',
       assertionLog: ['Ready to test PII export payload and irreversible token anonymization.'],
     },
     {
       id: 'QA-I18N-02',
-      name: 'Full 6-Language Localization Dictionary Integrity',
-      epic: 'EPIC 10: Localization',
+      name: 'demo.tests.i18n02',
       status: 'idle',
-      assertionLog: ['Ready to check dictionary coverage across EN, HI, BN, TA, TE, MR.'],
+      assertionLog: ['Ready to compare the texts of every language with English.'],
     },
   ]);
 
@@ -213,33 +211,21 @@ export const QaTestRunnerModal: React.FC<QaTestRunnerModalProps> = ({
 
   const runTestI18n02 = async () => {
     const start = Date.now();
-    updateTestStatus('QA-I18N-02', 'running', ['Validating localization strings across all 6 Indian languages...']);
+    updateTestStatus('QA-I18N-02', 'running', ['Comparing the texts of every language with English...']);
 
     try {
-      const requiredKeys = Object.keys(TRANSLATIONS['en']) as (keyof typeof TRANSLATIONS['en'])[];
-      const missingReport: string[] = [];
-
-      for (const lang of SUPPORTED_LANGUAGES) {
-        const dict = TRANSLATIONS[lang.code];
-        if (!dict) {
-          missingReport.push(`Language ${lang.code} dictionary is missing`);
-          continue;
-        }
-        for (const key of requiredKeys) {
-          if (!dict[key]) {
-            missingReport.push(`Missing key "${key}" in ${lang.label} (${lang.code})`);
-          }
-        }
-      }
-
-      if (missingReport.length === 0) {
+      const [hi, bn] = await Promise.all([
+        import('../../shared/i18n/locales/hi.json'),
+        import('../../shared/i18n/locales/bn.json'),
+      ]);
+      const problems = findMessageProblems(en, { hi: hi.default, bn: bn.default });
+      if (problems.length === 0) {
         updateTestStatus('QA-I18N-02', 'passed', [
-          `Verified 6 Languages: ${SUPPORTED_LANGUAGES.map((l) => `${l.label} (${l.code})`).join(', ')}`,
-          `All ${requiredKeys.length} dictionary translation keys present with 100% parity.`,
-          'ASSERTION PASSED: Full multilingual PWA readiness confirmed.',
+          `Languages: ${LANGUAGES.map((l) => l.code).join(', ')}`,
+          `ASSERTION PASSED: all ${Object.keys(en).length} texts are there in every language.`,
         ], Date.now() - start);
       } else {
-        updateTestStatus('QA-I18N-02', 'failed', missingReport, Date.now() - start);
+        updateTestStatus('QA-I18N-02', 'failed', problems, Date.now() - start);
       }
     } catch (e: any) {
       updateTestStatus('QA-I18N-02', 'failed', [`Error: ${e.message}`], Date.now() - start);
@@ -253,7 +239,7 @@ export const QaTestRunnerModal: React.FC<QaTestRunnerModalProps> = ({
     durationMs?: number
   ) => {
     setTests((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, status, assertionLog: log, durationMs } : t))
+      prev.map((test) => (test.id === id ? { ...test, status, assertionLog: log, durationMs } : test))
     );
   };
 
@@ -267,8 +253,8 @@ export const QaTestRunnerModal: React.FC<QaTestRunnerModalProps> = ({
               <FlaskConical className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-extrabold text-white">Automated QA Scenario Test Runner</h3>
-              <p className="text-[11px] text-amber-400">Live Verification of Concurrency, Quotas &amp; DPDP SLA</p>
+              <h3 className="text-sm font-extrabold text-white">{t('demo.tests.title')}</h3>
+              <p className="text-[11px] text-amber-400">{t('demo.tests.about')}</p>
             </div>
           </div>
 
@@ -279,10 +265,12 @@ export const QaTestRunnerModal: React.FC<QaTestRunnerModalProps> = ({
               className="bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center space-x-1.5 shadow-lg shadow-amber-950 transition-transform active:scale-95"
             >
               {isRunningAll ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-              <span>{isRunningAll ? 'Executing Suite...' : 'Run All QA Suites'}</span>
+              <span>{isRunningAll ? t('demo.tests.running') : t('demo.tests.run')}</span>
             </button>
 
             <button
+              type="button"
+              aria-label={t('common.action.close')}
               onClick={onClose}
               className="p-1.5 rounded-full text-slate-400 hover:text-white bg-slate-800 transition-colors"
             >
@@ -323,16 +311,15 @@ export const QaTestRunnerModal: React.FC<QaTestRunnerModalProps> = ({
                         <span className="text-[10px] font-mono font-bold bg-slate-800 text-teal-300 px-1.5 py-0.5 rounded">
                           {test.id}
                         </span>
-                        <h4 className="text-xs font-bold text-white">{test.name}</h4>
+                        <h4 className="text-xs font-bold text-white">{t(test.name)}</h4>
                       </div>
-                      <p className="text-[10px] text-slate-400 font-medium">{test.epic}</p>
                     </div>
                   </div>
 
                   <div className="flex items-center space-x-2">
                     {test.durationMs !== undefined && (
                       <span className="text-[10px] font-mono text-slate-400">
-                        {test.durationMs}ms
+                        {format.number(test.durationMs, { style: 'unit', unit: 'millisecond' })}
                       </span>
                     )}
 
@@ -347,7 +334,7 @@ export const QaTestRunnerModal: React.FC<QaTestRunnerModalProps> = ({
                           : 'bg-slate-900 text-slate-400 border-slate-700'
                       }`}
                     >
-                      {test.status}
+                      {t(`common.status.${test.status}`)}
                     </span>
                   </div>
                 </div>
@@ -372,9 +359,9 @@ export const QaTestRunnerModal: React.FC<QaTestRunnerModalProps> = ({
         <div className="p-3 bg-slate-950 border-t border-slate-800 rounded-b-3xl flex items-center justify-between text-xs text-slate-400">
           <div className="flex items-center space-x-1">
             <ShieldCheck className="w-4 h-4 text-teal-400" />
-            <span>Deterministic Automated Verification Engine</span>
+            <span>{t('demo.tests.logLanguage')}</span>
           </div>
-          <span>All 5 Suites Ready</span>
+          <span>{t('demo.tests.count', { count: format.number(tests.length) })}</span>
         </div>
       </div>
     </div>

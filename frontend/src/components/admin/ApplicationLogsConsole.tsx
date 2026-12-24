@@ -25,8 +25,12 @@ import {
 } from 'lucide-react';
 import { AppLogEntry, AppLogLevel, AppLogCategory, AppLogStats } from '../../types';
 import { nativeFeedback } from '../../services/nativeFeedback';
+import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
+import { APP_SLUG } from '../../config';
+import { useI18n } from '../../shared/i18n/useI18n';
 
 export const ApplicationLogsConsole: React.FC = () => {
+  const { t, format } = useI18n();
   const [logs, setLogs] = useState<AppLogEntry[]>([]);
   const [stats, setStats] = useState<AppLogStats | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -102,19 +106,21 @@ export const ApplicationLogsConsole: React.FC = () => {
     setTimeout(() => setCopiedTraceId(null), 2000);
   };
 
+  const [isClearing, setIsClearing] = useState(false);
+
   const handleClearLogs = async () => {
-    if (!window.confirm('Are you sure you want to purge all active system logs?')) return;
+    setIsClearing(false);
     nativeFeedback.tap();
     try {
       const res = await fetch('/api/logs', { method: 'DELETE' });
       if (res.ok) {
         setLogs([]);
-        setActionNotice('System logs successfully cleared');
+        setActionNotice(t('admin.logs.cleared'));
         setTimeout(() => setActionNotice(null), 3000);
         fetchLogs(true);
       }
-    } catch (err: any) {
-      alert('Failed to clear logs: ' + err.message);
+    } catch {
+      setActionNotice(t('admin.logs.clearFailed'));
     }
   };
 
@@ -127,7 +133,7 @@ export const ApplicationLogsConsole: React.FC = () => {
         body: JSON.stringify({ type }),
       });
       if (res.ok) {
-        setActionNotice(`Simulated ${type.toUpperCase()} log dispatched`);
+        setActionNotice(t('admin.logs.sampleAdded', { type }));
         setTimeout(() => setActionNotice(null), 2500);
         fetchLogs(true);
       }
@@ -141,7 +147,7 @@ export const ApplicationLogsConsole: React.FC = () => {
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(logs, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute('download', `medicare_application_logs_${Date.now()}.json`);
+    downloadAnchor.setAttribute('download', `${APP_SLUG}-logs-${Date.now()}.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
@@ -168,17 +174,17 @@ export const ApplicationLogsConsole: React.FC = () => {
   const getCategoryColor = (cat: AppLogCategory) => {
     switch (cat) {
       case 'AUTH':
-        return 'text-indigo-600 bg-indigo-50 border-indigo-200';
+        return 'text-indigo-800 bg-indigo-50 border-indigo-200';
       case 'BOOKING':
-        return 'text-teal-600 bg-teal-50 border-teal-200';
+        return 'text-teal-800 bg-teal-50 border-teal-200';
       case 'DPDP_PRIVACY':
-        return 'text-purple-600 bg-purple-50 border-purple-200';
+        return 'text-purple-800 bg-purple-50 border-purple-200';
       case 'CLINICAL':
-        return 'text-rose-600 bg-rose-50 border-rose-200';
+        return 'text-rose-800 bg-rose-50 border-rose-200';
       case 'SECURITY':
-        return 'text-amber-600 bg-amber-50 border-amber-200';
+        return 'text-amber-800 bg-amber-50 border-amber-200';
       case 'HTTP':
-        return 'text-sky-600 bg-sky-50 border-sky-200';
+        return 'text-sky-800 bg-sky-50 border-sky-200';
       case 'SYSTEM':
       default:
         return 'text-slate-600 bg-slate-50 border-slate-200';
@@ -194,7 +200,7 @@ export const ApplicationLogsConsole: React.FC = () => {
             <div className="flex items-center gap-2 mb-1.5">
               <span className="bg-sky-500/20 text-sky-400 font-mono text-xs px-2.5 py-0.5 rounded-full border border-sky-500/30 flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5" />
-                Live Application Telemetry
+                {t('admin.logs.badge')}
               </span>
               <span
                 className={`font-mono text-xs px-2.5 py-0.5 rounded-full border flex items-center gap-1.5 transition ${
@@ -206,19 +212,19 @@ export const ApplicationLogsConsole: React.FC = () => {
                 {isLiveStreaming ? (
                   <>
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
-                    Live Polling ({streamInterval / 1000}s)
+                    {t('admin.logs.polling', { count: format.number(streamInterval / 1000) })}
                   </>
                 ) : (
                   <>
                     <WifiOff className="w-3 h-3 text-slate-400" />
-                    Stream Paused
+                    {t('admin.logs.paused')}
                   </>
                 )}
               </span>
             </div>
-            <h2 className="text-xl font-bold tracking-tight">Full System &amp; Application Logs</h2>
+            <h2 className="text-xl font-bold tracking-tight">{t('admin.logs.title')}</h2>
             <p className="text-slate-400 text-xs mt-1">
-              End-to-end tracing across HTTP routes, bookings, DPDP audits, auth events, and client exceptions.
+              {t('admin.logs.about')}
             </p>
           </div>
 
@@ -236,7 +242,7 @@ export const ApplicationLogsConsole: React.FC = () => {
               }`}
             >
               {isLiveStreaming ? <WifiOff className="w-3.5 h-3.5" /> : <Wifi className="w-3.5 h-3.5" />}
-              {isLiveStreaming ? 'Pause Stream' : 'Resume Live Stream'}
+              {isLiveStreaming ? t('admin.logs.pause') : t('admin.logs.resume')}
             </button>
 
             <button
@@ -244,30 +250,30 @@ export const ApplicationLogsConsole: React.FC = () => {
               onClick={() => fetchLogs()}
               disabled={isLoading}
               className="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl flex items-center gap-1.5 border border-slate-700 transition"
-              title="Manual refresh"
+              title={t('admin.logs.refresh')}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              Refresh
+              {t('admin.logs.refresh')}
             </button>
 
             <button
               id="btn-export-logs"
               onClick={handleExportJSON}
               className="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl flex items-center gap-1.5 border border-slate-700 transition"
-              title="Export as JSON"
+              title={t('admin.logs.export')}
             >
               <Download className="w-3.5 h-3.5" />
-              Export
+              {t('admin.logs.export')}
             </button>
 
             <button
               id="btn-clear-logs"
-              onClick={handleClearLogs}
+              onClick={() => setIsClearing(true)}
               className="px-3 py-1.5 text-xs bg-rose-950/60 hover:bg-rose-900 text-rose-300 rounded-xl flex items-center gap-1.5 border border-rose-800/60 transition"
-              title="Clear all logs"
+              title={t('admin.logs.clearAll')}
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Clear
+              {t('common.action.clear')}
             </button>
           </div>
         </div>
@@ -278,7 +284,7 @@ export const ApplicationLogsConsole: React.FC = () => {
             <div className="bg-slate-800/60 p-3 rounded-xl border border-slate-700/50">
               <div className="text-slate-400 text-[11px] font-medium flex items-center gap-1">
                 <Terminal className="w-3.5 h-3.5 text-sky-400" />
-                Total Log Entries
+                {t('admin.logs.total')}
               </div>
               <div className="text-white text-base font-bold mt-0.5">{stats.totalCount}</div>
             </div>
@@ -286,27 +292,27 @@ export const ApplicationLogsConsole: React.FC = () => {
             <div className="bg-slate-800/60 p-3 rounded-xl border border-slate-700/50">
               <div className="text-slate-400 text-[11px] font-medium flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5 text-emerald-400" />
-                Avg Latency (ms)
+                {t('admin.logs.latency')}
               </div>
               <div className="text-emerald-400 text-base font-bold mt-0.5">
-                {stats.avgDurationMs}ms <span className="text-[10px] text-slate-400 font-normal">(p95: {stats.p95DurationMs}ms)</span>
+                {t('admin.logs.ms', { count: format.number(stats.avgDurationMs) })} <span className="text-[10px] text-slate-400 font-normal">{t('admin.logs.p95', { count: format.number(stats.p95DurationMs) })}</span>
               </div>
             </div>
 
             <div className="bg-slate-800/60 p-3 rounded-xl border border-slate-700/50">
               <div className="text-slate-400 text-[11px] font-medium flex items-center gap-1">
                 <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
-                Error Rate
+                {t('admin.logs.errorRate')}
               </div>
               <div className={`text-base font-bold mt-0.5 ${stats.errorCount > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                {stats.errorRatePercent}% <span className="text-[10px] text-slate-400 font-normal">({stats.errorCount} err)</span>
+                {stats.errorRatePercent}% <span className="text-[10px] text-slate-400 font-normal">{t('admin.logs.errorCount', { count: format.number(stats.errorCount) })}</span>
               </div>
             </div>
 
             <div className="bg-slate-800/60 p-3 rounded-xl border border-slate-700/50">
               <div className="text-slate-400 text-[11px] font-medium flex items-center gap-1">
                 <Shield className="w-3.5 h-3.5 text-purple-400" />
-                Audit &amp; DPDP Events
+                {t('admin.logs.auditEvents')}
               </div>
               <div className="text-purple-300 text-base font-bold mt-0.5">{stats.auditCount}</div>
             </div>
@@ -314,7 +320,7 @@ export const ApplicationLogsConsole: React.FC = () => {
             <div className="bg-slate-800/60 p-3 rounded-xl border border-slate-700/50 col-span-2 sm:col-span-1">
               <div className="text-slate-400 text-[11px] font-medium flex items-center gap-1">
                 <Cpu className="w-3.5 h-3.5 text-amber-400" />
-                Warnings / Notices
+                {t('admin.logs.warnings')}
               </div>
               <div className="text-amber-300 text-base font-bold mt-0.5">{stats.warnCount}</div>
             </div>
@@ -333,7 +339,7 @@ export const ApplicationLogsConsole: React.FC = () => {
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2 text-slate-700 font-bold">
           <Sparkles className="w-4 h-4 text-sky-600" />
-          <span>Diagnostic Log Generator:</span>
+          <span>{t('admin.logs.samples')}</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -341,25 +347,25 @@ export const ApplicationLogsConsole: React.FC = () => {
             onClick={() => handleSimulateLog('booking')}
             className="px-2.5 py-1 bg-white hover:bg-slate-100 text-teal-800 border border-teal-200 rounded-lg font-medium transition"
           >
-            + Slot Booking Log
+            {t('admin.logs.sampleBooking')}
           </button>
           <button
             onClick={() => handleSimulateLog('auth')}
             className="px-2.5 py-1 bg-white hover:bg-slate-100 text-amber-800 border border-amber-200 rounded-lg font-medium transition"
           >
-            + Auth Attempt Warning
+            {t('admin.logs.sampleAuth')}
           </button>
           <button
             onClick={() => handleSimulateLog('audit')}
             className="px-2.5 py-1 bg-white hover:bg-slate-100 text-purple-800 border border-purple-200 rounded-lg font-medium transition"
           >
-            + DPDP Audit Event
+            {t('admin.logs.sampleAudit')}
           </button>
           <button
             onClick={() => handleSimulateLog('error')}
             className="px-2.5 py-1 bg-white hover:bg-slate-100 text-rose-800 border border-rose-200 rounded-lg font-medium transition"
           >
-            + Server Exception Log
+            {t('admin.logs.sampleError')}
           </button>
         </div>
       </div>
@@ -369,11 +375,11 @@ export const ApplicationLogsConsole: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
           {/* Search Box */}
           <div className="sm:col-span-5 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               id="input-log-search"
               type="text"
-              placeholder="Search by endpoint, keyword, IP, trace ID..."
+              placeholder={t('admin.logs.search')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
@@ -384,16 +390,17 @@ export const ApplicationLogsConsole: React.FC = () => {
           <div className="sm:col-span-3">
             <select
               id="select-log-level"
+              aria-label={t('admin.logs.levelLabel')}
               value={selectedLevel}
               onChange={(e) => setSelectedLevel(e.target.value)}
               className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium"
             >
-              <option value="ALL">All Levels ({stats?.totalCount || 0})</option>
-              <option value="INFO">INFO ({stats?.infoCount || 0})</option>
-              <option value="ACCESS">ACCESS ({stats?.accessCount || 0})</option>
-              <option value="AUDIT">AUDIT ({stats?.auditCount || 0})</option>
-              <option value="WARN">WARN ({stats?.warnCount || 0})</option>
-              <option value="ERROR">ERROR ({stats?.errorCount || 0})</option>
+              <option value="ALL">{t('admin.logs.allLevels', { count: format.number(stats?.totalCount ?? 0) })}</option>
+              <option value="INFO">{t('admin.logs.levelInfo', { count: format.number(stats?.infoCount ?? 0) })}</option>
+              <option value="ACCESS">{t('admin.logs.levelAccess', { count: format.number(stats?.accessCount ?? 0) })}</option>
+              <option value="AUDIT">{t('admin.logs.levelAudit', { count: format.number(stats?.auditCount ?? 0) })}</option>
+              <option value="WARN">{t('admin.logs.levelWarn', { count: format.number(stats?.warnCount ?? 0) })}</option>
+              <option value="ERROR">{t('admin.logs.levelError', { count: format.number(stats?.errorCount ?? 0) })}</option>
             </select>
           </div>
 
@@ -401,19 +408,20 @@ export const ApplicationLogsConsole: React.FC = () => {
           <div className="sm:col-span-2">
             <select
               id="select-log-category"
+              aria-label={t('admin.logs.categoryLabel')}
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium"
             >
-              <option value="ALL">All Categories</option>
-              <option value="HTTP">HTTP Routes</option>
-              <option value="AUTH">Authentication</option>
-              <option value="BOOKING">Bookings</option>
-              <option value="CLINICAL">Clinical</option>
-              <option value="DPDP_PRIVACY">DPDP Privacy</option>
-              <option value="SECURITY">Security</option>
-              <option value="SYSTEM">System</option>
-              <option value="CLIENT">Client PWA</option>
+              <option value="ALL">{t('admin.logs.allCategories')}</option>
+              <option value="HTTP">{t('admin.logs.catHttp')}</option>
+              <option value="AUTH">{t('admin.logs.catAuth')}</option>
+              <option value="BOOKING">{t('admin.logs.catBooking')}</option>
+              <option value="CLINICAL">{t('admin.logs.catClinical')}</option>
+              <option value="DPDP_PRIVACY">{t('admin.logs.catPrivacy')}</option>
+              <option value="SECURITY">{t('admin.logs.catSecurity')}</option>
+              <option value="SYSTEM">{t('admin.logs.catSystem')}</option>
+              <option value="CLIENT">{t('admin.logs.catClient')}</option>
             </select>
           </div>
 
@@ -421,14 +429,15 @@ export const ApplicationLogsConsole: React.FC = () => {
           <div className="sm:col-span-2">
             <select
               id="select-log-limit"
+              aria-label={t('admin.logs.limitLabel')}
               value={limit}
               onChange={(e) => setLimit(Number(e.target.value))}
               className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium"
             >
-              <option value={50}>Last 50</option>
-              <option value={100}>Last 100</option>
-              <option value={250}>Last 250</option>
-              <option value={500}>Last 500</option>
+              <option value={50}>{t('admin.logs.last', { count: format.number(50) })}</option>
+              <option value={100}>{t('admin.logs.last', { count: format.number(100) })}</option>
+              <option value={250}>{t('admin.logs.last', { count: format.number(250) })}</option>
+              <option value={500}>{t('admin.logs.last', { count: format.number(500) })}</option>
             </select>
           </div>
         </div>
@@ -438,21 +447,21 @@ export const ApplicationLogsConsole: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="p-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-slate-500" />
+            <SlidersHorizontal className="w-4 h-4 text-slate-600" />
             <span className="text-xs font-bold text-slate-700">
-              Live Stream Record Feed ({logs.length} displayed)
+              {t('admin.logs.shown', { count: format.number(logs.length) })}
             </span>
           </div>
-          <span className="text-[11px] text-slate-500 font-mono">
-            Newest First • Auto-scanned
+          <span className="text-[11px] text-slate-600 font-mono">
+            {t('admin.logs.newestFirst')}
           </span>
         </div>
 
         {logs.length === 0 ? (
-          <div className="p-12 text-center text-slate-400 space-y-2">
+          <div className="p-12 text-center text-slate-600 space-y-2">
             <Terminal className="w-8 h-8 mx-auto text-slate-300" />
-            <p className="text-sm font-semibold text-slate-600">No application logs matching the current filter</p>
-            <p className="text-xs">Adjust your search term or trigger diagnostic sample logs above.</p>
+            <p className="text-sm font-semibold text-slate-600">{t('admin.logs.empty')}</p>
+            <p className="text-xs">{t('admin.logs.emptyHelp')}</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100 font-mono text-xs">
@@ -472,7 +481,12 @@ export const ApplicationLogsConsole: React.FC = () => {
                   <div className="p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
                     {/* Left: Level, Category, Message */}
                     <div className="flex items-start md:items-center gap-2.5 flex-1 min-w-0">
-                      <button className="text-slate-400 hover:text-slate-600 mt-0.5 md:mt-0">
+                      <button
+                        type="button"
+                        aria-label={t('common.action.showDetails')}
+                        aria-expanded={isExpanded}
+                        className="text-slate-600 hover:text-slate-800 mt-0.5 md:mt-0"
+                      >
                         {isExpanded ? (
                           <ChevronDown className="w-4 h-4 text-sky-600" />
                         ) : (
@@ -520,8 +534,8 @@ export const ApplicationLogsConsole: React.FC = () => {
 
                       {/* Duration */}
                       {typeof log.durationMs === 'number' && (
-                        <span className="text-[10px] text-slate-500 shrink-0">
-                          {log.durationMs}ms
+                        <span className="text-[10px] text-slate-600 shrink-0">
+                          {t('admin.logs.ms', { count: format.number(log.durationMs) })}
                         </span>
                       )}
 
@@ -532,11 +546,11 @@ export const ApplicationLogsConsole: React.FC = () => {
                     </div>
 
                     {/* Right: Timestamp & Trace ID */}
-                    <div className="flex items-center gap-2 shrink-0 text-[11px] text-slate-500 pl-6 md:pl-0">
+                    <div className="flex items-center gap-2 shrink-0 text-[11px] text-slate-600 pl-6 md:pl-0">
                       <button
                         onClick={(e) => handleCopyTrace(log.traceId, e)}
                         className="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded text-[10px] flex items-center gap-1 border border-slate-200 transition"
-                        title="Copy Trace ID"
+                        title={t('admin.logs.copyTrace')}
                       >
                         {copiedTraceId === log.traceId ? (
                           <Check className="w-3 h-3 text-emerald-600" />
@@ -546,8 +560,8 @@ export const ApplicationLogsConsole: React.FC = () => {
                         {log.traceId}
                       </button>
 
-                      <span className="text-slate-400">
-                        {new Date(log.timestamp).toLocaleTimeString()}
+                      <span className="text-slate-600">
+                        {format.clock(log.timestamp)}
                       </span>
                     </div>
                   </div>
@@ -557,33 +571,33 @@ export const ApplicationLogsConsole: React.FC = () => {
                     <div className="px-4 pb-4 pt-1 bg-slate-900 text-slate-200 rounded-b-xl mx-2 mb-2 p-3 space-y-2.5 text-xs shadow-inner">
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 text-[11px] border-b border-slate-800 pb-2">
                         <div>
-                          <span className="text-slate-400">Source: </span>
+                          <span className="text-slate-400">{t('admin.logs.source')} </span>
                           <span className="text-sky-300 font-bold">{log.source}</span>
                         </div>
                         <div>
-                          <span className="text-slate-400">IP: </span>
+                          <span className="text-slate-400">{t('admin.logs.ip')} </span>
                           <span className="text-slate-200">{log.ip || '127.0.0.1'}</span>
                         </div>
                         <div>
-                          <span className="text-slate-400">Actor: </span>
-                          <span className="text-slate-200">{log.actorId || log.actorType || 'Anonymous'}</span>
+                          <span className="text-slate-400">{t('admin.logs.actor')} </span>
+                          <span className="text-slate-200">{log.actorId || log.actorType || t('admin.logs.anonymous')}</span>
                         </div>
                         <div>
-                          <span className="text-slate-400">ISO Timestamp: </span>
+                          <span className="text-slate-400">{t('admin.logs.time')} </span>
                           <span className="text-slate-300">{log.timestamp}</span>
                         </div>
                       </div>
 
                       {log.url && (
                         <div className="text-[11px]">
-                          <span className="text-slate-400">Requested URL: </span>
+                          <span className="text-slate-400">{t('admin.logs.url')} </span>
                           <span className="text-sky-400 font-semibold">{log.url}</span>
                         </div>
                       )}
 
                       {log.userAgent && (
                         <div className="text-[11px] truncate">
-                          <span className="text-slate-400">User Agent: </span>
+                          <span className="text-slate-400">{t('admin.logs.userAgent')} </span>
                           <span className="text-slate-300">{log.userAgent}</span>
                         </div>
                       )}
@@ -592,7 +606,7 @@ export const ApplicationLogsConsole: React.FC = () => {
                         <div>
                           <div className="text-[11px] font-bold text-sky-400 mb-1 flex items-center gap-1">
                             <FileJson className="w-3.5 h-3.5" />
-                            Log Metadata Payload
+                            {t('admin.logs.metadata')}
                           </div>
                           <pre className="bg-slate-950 p-2 rounded-lg border border-slate-800 text-[11px] overflow-x-auto text-emerald-400">
                             {JSON.stringify(log.metadata, null, 2)}
@@ -604,7 +618,7 @@ export const ApplicationLogsConsole: React.FC = () => {
                         <div>
                           <div className="text-[11px] font-bold text-rose-400 mb-1 flex items-center gap-1">
                             <ShieldAlert className="w-3.5 h-3.5" />
-                            Stack Trace
+                            {t('admin.logs.stack')}
                           </div>
                           <pre className="bg-rose-950/40 p-2 rounded-lg border border-rose-900/60 text-[11px] overflow-x-auto text-rose-300 font-mono whitespace-pre-wrap">
                             {log.stackTrace}
@@ -619,6 +633,17 @@ export const ApplicationLogsConsole: React.FC = () => {
           </div>
         )}
       </div>
+
+      {isClearing && (
+        <ConfirmDialog
+          isDanger
+          title={t('admin.logs.clearTitle')}
+          text={t('admin.logs.clearText')}
+          confirmLabel={t('admin.logs.clearAll')}
+          onConfirm={handleClearLogs}
+          onCancel={() => setIsClearing(false)}
+        />
+      )}
     </div>
   );
 };

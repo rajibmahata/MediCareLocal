@@ -3,10 +3,6 @@ import appConfig from '../app.config.json' with { type: 'json' };
 
 // The build people get: no demo people, no demo code, no demo tools.
 
-test.beforeEach(async ({ context }) => {
-  await context.route(/^https:\/\//, (route) => route.abort());
-});
-
 test('shows no demo tools and offers no pretend sign-in', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: appConfig.name })).toBeVisible();
@@ -56,4 +52,16 @@ test('opens without internet and keeps no answer from the API', async ({ page, c
   await page.reload();
   await expect(page.getByRole('heading', { name: appConfig.name })).toBeVisible();
   await expect(page.getByText(/You are offline/)).toBeVisible();
+});
+
+test('asks no other site for anything, fonts included', async ({ page, baseURL }) => {
+  const others: string[] = [];
+  page.on('request', (request) => {
+    if (/^https?:/.test(request.url()) && !request.url().startsWith(baseURL!)) others.push(request.url());
+  });
+  await page.goto('/');
+  await page.getByLabel('Language').selectOption('bn');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
+  await page.waitForLoadState('networkidle');
+  expect(others).toEqual([]);
 });

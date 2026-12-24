@@ -10,10 +10,10 @@
       "acceptance": ["Backend, frontend and setup jobs run and pass on a pull request", "A broken format, layer rule or test makes CI fail, shown with a test branch", "Contract check compares the running API with openapi.yaml"] },
     { "id": "INFRA-05", "phase": 1, "title": "Errors, logs, audit and transactions", "agent": "backend-engineer", "deps": ["INFRA-03"], "docs": ["ARCHITECTURE.md", "DATA_MODEL.md", "SECURITY_PRIVACY.md"], "qa": ["QA-INFRA-03", "QA-INFRA-04"], "status": "done",
       "acceptance": ["One error shape with code, message and traceId", "JSON logs with a filter that removes personal fields", "Unit of work that saves changes, audit and outbox in one transaction", "Index and data migrations run once at startup and are recorded", "Rate limiting middleware with named policies"] },
-    { "id": "DATA-01", "phase": 1, "title": "Import PIN codes and starting categories", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["DATA_MODEL.md"], "qa": ["QA-DATA-01"], "status": "todo",
+    { "id": "DATA-01", "phase": 1, "title": "Import PIN codes and starting categories", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["DATA_MODEL.md"], "qa": ["QA-DATA-01"], "status": "done",
       "acceptance": ["Command imports the India Post file and can be run again safely", "PIN codes without a location are listed in a report", "Starter doctor categories exist in English, Hindi and Bengali"] },
 
-    { "id": "AUTH-01", "phase": 1, "title": "Patient login with OTP", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["SECURITY_PRIVACY.md", "ARCHITECTURE.md", "api/openapi.yaml"], "qa": ["QA-AUTH-01"], "status": "todo",
+    { "id": "AUTH-01", "phase": 1, "title": "Patient login with OTP", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["SECURITY_PRIVACY.md", "ARCHITECTURE.md", "api/openapi.yaml"], "qa": ["QA-AUTH-01"], "status": "done",
       "acceptance": ["Limits from SECURITY_PRIVACY.md section 6 are enforced", "First login needs name, email, adult confirmation and consent", "The code is stored only as a hash", "Outside production the code goes to the fake sender"] },
     { "id": "AUTH-02", "phase": 1, "title": "Staff login with second factor and invitations", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["SECURITY_PRIVACY.md", "ARCHITECTURE.md"], "qa": ["QA-AUTH-02"], "status": "todo",
       "acceptance": ["Email and password, TOTP for admin roles and clinic admin", "Invitation link works once and ends after 72 hours", "Password reset gives the same answer for unknown emails", "Seed command creates the first root admin"] },
@@ -55,7 +55,7 @@
     { "id": "BOOK-08", "phase": 2, "title": "Token queue mode and walk-in tokens", "agent": "backend-engineer", "deps": ["BOOK-05"], "docs": ["DECISIONS.md", "WORKFLOWS.md"], "qa": ["QA-BOOK-08"], "status": "todo",
       "acceptance": ["D-01 is confirmed by the owner before starting", "TOKEN sessions with a limit, no slots", "Tokens given by one conditional atomic update", "Front desk can give a walk-in token with name and phone only", "Estimated wait shown as a range"] },
 
-    { "id": "NOTIF-01", "phase": 1, "title": "Outbox publisher and consumer", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["NOTIFICATIONS.md", "ARCHITECTURE.md"], "qa": ["QA-NOTIF-01"], "status": "todo",
+    { "id": "NOTIF-01", "phase": 1, "title": "Outbox publisher and consumer", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["NOTIFICATIONS.md", "ARCHITECTURE.md"], "qa": ["QA-NOTIF-01"], "status": "done",
       "acceptance": ["Lease based reading, safe with two workers", "Publisher confirms are on, consumers acknowledge after saving", "Retry delays and dead letter queue", "Fake sender is the default outside production"] },
     { "id": "NOTIF-02", "phase": 1, "title": "Channels, consent and fallback", "agent": "backend-engineer", "deps": ["NOTIF-01", "BOOK-03", "PRIV-01"], "docs": ["NOTIFICATIONS.md"], "qa": ["QA-NOTIF-02"], "status": "todo",
       "acceptance": ["WhatsApp, SMS and email senders for the provider in D-11", "Fallback rules of section 1", "Delivery webhook with signature check", "If D-11 is still open, build against the fake sender and say so"] },

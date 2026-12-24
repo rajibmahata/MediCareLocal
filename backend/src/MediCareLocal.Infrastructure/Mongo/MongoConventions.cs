@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MediCareLocal.Domain;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Conventions;
@@ -8,7 +9,7 @@ namespace MediCareLocal.Infrastructure.Mongo;
 
 /// <summary>
 /// How our classes are stored, as in <c>docs/DATA_MODEL.md</c>: field names in camelCase, and enums
-/// as text in UPPER_SNAKE_CASE, so <c>InProgress</c> is <c>IN_PROGRESS</c>.
+/// as text in UPPER_SNAKE_CASE, so <c>InProgress</c> is <c>IN_PROGRESS</c>. A language is <c>en</c>.
 /// </summary>
 internal static class MongoConventions
 {
@@ -40,11 +41,14 @@ internal static class MongoConventions
                 : null;
     }
 
-    private sealed class UpperSnakeCaseSerializer<T> : StructSerializerBase<T>
+    private sealed class EnumSerializer<T> : StructSerializerBase<T>
         where T : struct, Enum
     {
+        private static readonly JsonNamingPolicy Naming =
+            typeof(T) == typeof(Locale) ? JsonNamingPolicy.CamelCase : JsonNamingPolicy.SnakeCaseUpper;
+
         private static readonly Dictionary<T, string> Texts =
-            Enum.GetValues<T>().ToDictionary(value => value, value => JsonNamingPolicy.SnakeCaseUpper.ConvertName(value.ToString()));
+            Enum.GetValues<T>().ToDictionary(value => value, value => Naming.ConvertName(value.ToString()));
 
         private static readonly Dictionary<string, T> Values = Texts.ToDictionary(pair => pair.Value, pair => pair.Key);
 

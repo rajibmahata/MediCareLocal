@@ -17,20 +17,20 @@ import {
   UserPlus,
   ArrowLeft
 } from 'lucide-react';
-import { Clinic, Doctor, Booking, LanguageCode } from '../../types';
-import { TRANSLATIONS } from '../../services/i18n';
+import { Clinic, Doctor, Booking } from '../../types';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { AddDoctorModal } from './AddDoctorModal';
+import { specialtyName } from '../../shared/i18n/specialty';
+import { useI18n } from '../../shared/i18n/useI18n';
 
 interface ClinicPortalProps {
   /** The signed-in clinic. A clinic sees only its own desk. */
   clinicId: string;
-  currentLanguage: LanguageCode;
 }
 
-export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLanguage }) => {
-  const t = TRANSLATIONS[currentLanguage];
+export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId }) => {
+  const { t, format } = useI18n();
   const [clinic, setClinic] = useState<Clinic | null>(null);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -75,7 +75,7 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
     const waitingList = bookings.filter((b) => b.status === 'waiting');
     if (waitingList.length === 0) {
       nativeFeedback.warning();
-      setQueueNotice('No patients currently waiting in queue.');
+      setQueueNotice(t('clinic.desk.nobodyWaiting'));
       setTimeout(() => setQueueNotice(null), 3000);
       return;
     }
@@ -110,7 +110,7 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
     setIsSubmittingWalkin(false);
     if (!result?.success) {
       nativeFeedback.error();
-      setQueueNotice(result?.error ?? hold?.error ?? 'This doctor has no free slot.');
+      setQueueNotice(result?.error ?? hold?.error ?? t('clinic.desk.noFreeTime'));
       setTimeout(() => setQueueNotice(null), 5000);
       return;
     }
@@ -146,7 +146,7 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center space-x-2">
             <Building2 className="w-4 h-4 text-[#003d9b]" />
-            <span className="text-xs font-bold text-slate-700">Front Desk:</span>
+            <span className="text-xs font-bold text-slate-700">{t('clinic.desk.title')}</span>
             <span className="text-xs font-bold text-[#003d9b]">{clinic?.name}</span>
           </div>
 
@@ -157,7 +157,7 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
               className="bg-[#eff4ff] hover:bg-[#dce9ff] border border-[#d3e4fe] text-[#003d9b] text-xs font-bold py-1.5 px-3 rounded-xl flex items-center space-x-1.5 transition-colors cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              <span>Add Doctor</span>
+              <span>{t('clinic.desk.addDoctor')}</span>
             </button>
           </div>
         </div>
@@ -165,7 +165,7 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
 
       {queueNotice && (
         <div className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-2.5 rounded-2xl text-xs flex items-center space-x-2 animate-in fade-in-50">
-          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+          <AlertCircle className="w-4 h-4 text-amber-800 shrink-0" />
           <span>{queueNotice}</span>
         </div>
       )}
@@ -176,11 +176,11 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
             <div>
               <h2 className="text-base sm:text-lg font-extrabold text-[#0b1c30] flex items-center space-x-1.5">
                 <span>{clinic.name}</span>
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <ShieldCheck className="w-4 h-4 text-emerald-700" />
               </h2>
-              <p className="text-xs text-slate-500 flex items-center space-x-1 mt-0.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                <span>{clinic.address}, PIN {clinic.pinCode}</span>
+              <p className="text-xs text-slate-600 flex items-center space-x-1 mt-0.5">
+                <MapPin className="w-3.5 h-3.5 text-slate-600" />
+                <span>{t('common.label.addressPin', { address: clinic.address, pin: clinic.pinCode })}</span>
               </p>
             </div>
 
@@ -189,7 +189,7 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
               className="bg-[#003d9b] hover:bg-[#002d73] text-white font-bold text-xs px-3.5 py-2 rounded-xl flex items-center space-x-1.5 shadow-md shadow-[#003d9b]/20 shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>{isWalkinExpanded ? 'Close Form' : 'Issue Walk-in Pass'}</span>
+              <span>{isWalkinExpanded ? t('clinic.desk.closeForm') : t('clinic.desk.walkin')}</span>
             </button>
           </div>
 
@@ -199,9 +199,9 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                 <span className="text-xs font-bold text-[#0b1c30] flex items-center space-x-1.5">
                   <Ticket className="w-4 h-4 text-[#003d9b]" />
-                  <span>Issue Walk-in OPD Serial Token</span>
+                  <span>{t('clinic.desk.walkin')}</span>
                 </span>
-                <span className="text-[10px] text-slate-500">Instant offline pass</span>
+                <span className="text-[10px] text-slate-600">{t('clinic.desk.walkinAbout')}</span>
               </div>
 
               <form onSubmit={handleCreateWalkin} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
@@ -210,8 +210,8 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
                   required
                   value={walkinName}
                   onChange={(e) => setWalkinName(e.target.value)}
-                  placeholder="Patient Name"
-                  className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-[#003d9b]"
+                  placeholder={t('common.field.patientName')}
+                  className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus-visible:outline-2 focus-visible:outline-primary focus:border-[#003d9b]"
                 />
                 <input
                   type="tel"
@@ -219,17 +219,17 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
                   maxLength={10}
                   value={walkinPhone}
                   onChange={(e) => setWalkinPhone(e.target.value)}
-                  placeholder="Mobile Number"
-                  className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-[#003d9b]"
+                  placeholder={t('common.field.mobileShort')}
+                  className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus-visible:outline-2 focus-visible:outline-primary focus:border-[#003d9b]"
                 />
                 <select
                   value={walkinDocId}
                   onChange={(e) => setWalkinDocId(e.target.value)}
-                  className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-[#003d9b]"
+                  className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus-visible:outline-2 focus-visible:outline-primary focus:border-[#003d9b]"
                 >
                   {doctors.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.name} ({d.specialization.split('•')[0]})
+                      {t('clinic.desk.doctorOption', { name: d.name, specialty: specialtyName({ id: d.categoryId, name: d.categoryName }) })}
                     </option>
                   ))}
                 </select>
@@ -239,7 +239,7 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
                     onClick={() => setIsWalkinExpanded(false)}
                     className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer"
                   >
-                    Cancel
+                    {t('common.action.cancel')}
                   </button>
                   <button
                     type="submit"
@@ -247,7 +247,7 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
                     className="bg-[#003d9b] hover:bg-[#002d73] text-white font-bold px-4 py-1.5 rounded-xl text-xs flex items-center space-x-1.5 cursor-pointer shadow-xs"
                   >
                     {isSubmittingWalkin ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Ticket className="w-3.5 h-3.5" />}
-                    <span>Generate Pass</span>
+                    <span>{t('clinic.desk.giveToken')}</span>
                   </button>
                 </div>
               </form>
@@ -257,16 +257,16 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
           {/* OPD Live Control Banner */}
           <div className="bg-[#eff4ff] border border-[#d3e4fe] p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <span className="text-[10px] text-[#003d9b] font-mono uppercase tracking-wider font-extrabold">CURRENTLY IN CONSULTATION</span>
+              <span className="text-[10px] text-[#003d9b] font-mono uppercase tracking-wider font-extrabold">{t('clinic.desk.now')}</span>
               {inProgressBooking ? (
                 <div>
                   <h3 className="text-sm font-extrabold text-[#0b1c30]">
-                    Token #{inProgressBooking.queueToken} - {inProgressBooking.patientName}
+                    {t('clinic.desk.nowPatient', { token: inProgressBooking.queueToken, name: inProgressBooking.patientName })}
                   </h3>
                   <p className="text-xs text-slate-600">{inProgressBooking.doctorName}</p>
                 </div>
               ) : (
-                <p className="text-xs text-slate-500 italic mt-0.5">Doctor chamber is currently ready for next patient.</p>
+                <p className="text-xs text-slate-600 italic mt-0.5">{t('clinic.desk.ready')}</p>
               )}
             </div>
 
@@ -275,7 +275,7 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
               className="bg-[#003d9b] hover:bg-[#002d73] text-white font-bold text-xs px-4 py-2.5 rounded-xl flex items-center justify-center space-x-1.5 shadow-md shadow-[#003d9b]/20 shrink-0 active:scale-95 transition-transform cursor-pointer"
             >
               <Volume2 className="w-4 h-4" />
-              <span>Call Next Token</span>
+              <span>{t('clinic.desk.callNext')}</span>
             </button>
           </div>
         </div>
@@ -285,16 +285,16 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
       <div className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <span className="text-xs font-bold text-slate-800">
-            Waiting Queue ({waitingBookings.length})
+            {t('clinic.desk.waiting', { count: format.number(waitingBookings.length) })}
           </span>
           <span className="text-xs text-emerald-700 font-bold">
-            {completedBookings.length} Completed Today
+            {t('clinic.desk.doneToday', { count: format.number(completedBookings.length) })}
           </span>
         </div>
 
         {waitingBookings.length === 0 ? (
-          <div className="bg-white p-6 rounded-2xl border border-[#c3c6d6]/60 text-center text-xs text-slate-500 shadow-xs">
-            No patients waiting in queue right now.
+          <div className="bg-white p-6 rounded-2xl border border-[#c3c6d6]/60 text-center text-xs text-slate-600 shadow-xs">
+            {t('clinic.desk.nobodyWaiting')}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -310,7 +310,7 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
                     </span>
                     <span className="font-extrabold text-xs text-[#0b1c30]">{b.patientName}</span>
                   </div>
-                  <p className="text-[11px] text-slate-500">{b.doctorName}</p>
+                  <p className="text-[11px] text-slate-600">{b.doctorName}</p>
                 </div>
 
                 <div className="flex items-center space-x-1.5">
@@ -318,13 +318,13 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLan
                     onClick={() => handleStatusTransition(b.id, 'in_progress')}
                     className="bg-[#003d9b] hover:bg-[#002d73] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition-colors cursor-pointer"
                   >
-                    Start OPD
+                    {t('clinic.desk.start')}
                   </button>
                   <button
                     onClick={() => handleStatusTransition(b.id, 'done')}
                     className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold px-2 py-1.5 rounded-xl transition-colors cursor-pointer"
                   >
-                    Done
+                    {t('clinic.desk.finish')}
                   </button>
                 </div>
               </div>

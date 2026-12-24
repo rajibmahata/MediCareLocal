@@ -11,8 +11,8 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | INFRA-03 | Run the full local stack | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-01 | Done |
 | INFRA-04 | Make CI pass on the real projects | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-02 | Done |
 | INFRA-05 | Errors, logs, audit and transactions | backend-engineer | INFRA-03 | QA-INFRA-03, QA-INFRA-04 | Done |
-| DATA-01 | Import PIN codes and starting categories | backend-engineer | INFRA-05 | QA-DATA-01 | To do |
-| AUTH-01 | Patient login with OTP | backend-engineer | INFRA-05 | QA-AUTH-01 | To do |
+| DATA-01 | Import PIN codes and starting categories | backend-engineer | INFRA-05 | QA-DATA-01 | Done |
+| AUTH-01 | Patient login with OTP | backend-engineer | INFRA-05 | QA-AUTH-01 | Done |
 | AUTH-02 | Staff login with second factor and invitations | backend-engineer | INFRA-05 | QA-AUTH-02 | To do |
 | AUTH-03 | Refresh tokens and logout | backend-engineer | AUTH-01, AUTH-02 | QA-AUTH-03 | To do |
 | AUTH-04 | Policies and tenant isolation | backend-engineer | AUTH-02 | QA-AUTH-04 | To do |
@@ -30,7 +30,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | To do |
 | BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | To do |
 | BOOK-07 | Suspension flags future bookings | backend-engineer | BOOK-06, CLINIC-02 | QA-CLINIC-04 | To do |
-| NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | To do |
+| NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | Done |
 | NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | To do |
 | NOTIF-03 | Templates and reminders | backend-engineer | NOTIF-02, BOOK-06 | QA-NOTIF-03 | To do |
 | REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | To do |
@@ -111,16 +111,16 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### DATA-01: Import PIN codes and starting categories
 
-- [ ] Command imports the India Post file and can be run again safely
-- [ ] PIN codes without a location are listed in a report
-- [ ] Starter doctor categories exist in English, Hindi and Bengali
+- [x] Command imports the India Post file and can be run again safely
+- [x] PIN codes without a location are listed in a report
+- [x] Starter doctor categories exist in English, Hindi and Bengali
 
 ### AUTH-01: Patient login with OTP
 
-- [ ] Limits from SECURITY_PRIVACY.md section 6 are enforced
-- [ ] First login needs name, email, adult confirmation and consent
-- [ ] The code is stored only as a hash
-- [ ] Outside production the code goes to the fake sender
+- [x] Limits from SECURITY_PRIVACY.md section 6 are enforced
+- [x] First login needs name, email, adult confirmation and consent
+- [x] The code is stored only as a hash
+- [x] Outside production the code goes to the fake sender
 
 ### AUTH-02: Staff login with second factor and invitations
 
@@ -245,10 +245,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### NOTIF-01: Outbox publisher and consumer
 
-- [ ] Lease based reading, safe with two workers
-- [ ] Publisher confirms are on, consumers acknowledge after saving
-- [ ] Retry delays and dead letter queue
-- [ ] Fake sender is the default outside production
+- [x] Lease based reading, safe with two workers
+- [x] Publisher confirms are on, consumers acknowledge after saving
+- [x] Retry delays and dead letter queue
+- [x] Fake sender is the default outside production
 
 ### NOTIF-02: Channels, consent and fallback
 

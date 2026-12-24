@@ -15,6 +15,9 @@ x-backend-env: &backend-env
   App__PublicUrl: ${PUBLIC_URL:?}
   App__ProductName: ${PRODUCT_NAME:-MediCareLocal}
   Certificates__Path: /data/certificates
+  Messaging__Provider: ${MESSAGING_PROVIDER:-fake}
+  Messaging__ApiKey: ${MESSAGING_API_KEY:-}
+  Email__ApiKey: ${EMAIL_API_KEY:-}
 
 services:
   mongodb:
@@ -94,9 +97,6 @@ services:
     environment:
       <<: *backend-env
       DOTNET_ENVIRONMENT: Production
-      Messaging__Provider: ${MESSAGING_PROVIDER:-fake}
-      Messaging__ApiKey: ${MESSAGING_API_KEY:-}
-      Email__ApiKey: ${EMAIL_API_KEY:-}
     volumes:
       - certificates:/data/certificates
     healthcheck:

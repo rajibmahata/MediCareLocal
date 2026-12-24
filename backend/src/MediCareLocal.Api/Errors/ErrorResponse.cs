@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using MediCareLocal.Api.Http;
 using MediCareLocal.Application.Results;
@@ -19,7 +18,7 @@ public sealed record ErrorResponse(ErrorBody Error)
 
         context.Response.StatusCode = status;
         var body = new ErrorBody(
-            JsonNamingPolicy.SnakeCaseUpper.ConvertName(error.Code.ToString()),
+            error.Code,
             error.Message,
             HttpCaller.TraceIdOf(context),
             error.Fields);
@@ -28,7 +27,7 @@ public sealed record ErrorResponse(ErrorBody Error)
 }
 
 public sealed record ErrorBody(
-    string Code,
+    [property: JsonConverter(typeof(UpperSnakeCaseEnum<ErrorCode>))] ErrorCode Code,
     string Message,
     string TraceId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Fields);

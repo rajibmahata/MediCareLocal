@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { LanguageCode, Clinic, Doctor, Slot } from './types';
+import type { Clinic, Doctor, Slot } from './types';
 import { NativeAppShell, type PatientTab } from './components/pwa/NativeAppShell';
 import { PatientHome } from './components/patient/PatientHome';
 import { ClinicDetailView } from './components/patient/ClinicDetailView';
@@ -18,7 +18,6 @@ type PatientView = PatientTab | 'clinic_detail' | 'doctor_detail' | 'review_book
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(authService.getCurrentUser());
-  const [currentLanguage, setCurrentLanguage] = useState<LanguageCode>('en');
 
   // Patient Sub-view State (All integrated in-flow views, no popups)
   const [patientView, setPatientView] = useState<PatientView>('home');
@@ -91,8 +90,6 @@ export default function App() {
       patientTab={patientTab}
       onPatientTab={handlePatientTab}
       isBooking={isPatient && !isPrivacyOpen && patientView === 'review_booking'}
-      currentLanguage={currentLanguage}
-      onLanguageChange={setCurrentLanguage}
       onOpenPrivacy={() => {
         setIsPrivacyOpen(true);
         nativeFeedback.tap();
@@ -103,7 +100,6 @@ export default function App() {
       {isPrivacyOpen ? (
         <PrivacyConsentCenter
           key={user?.id ?? 'visitor'}
-          currentLanguage={currentLanguage}
           user={user}
           onSignIn={() => setIsSignInOpen(true)}
           onBack={() => setIsPrivacyOpen(false)}
@@ -117,7 +113,6 @@ export default function App() {
                 <PatientHome
                   key={user?.id ?? 'visitor'}
                   user={user}
-                  currentLanguage={currentLanguage}
                   onSelectClinic={handleSelectClinic}
                   onSelectDoctor={handleSelectDoctor}
                   onOpenMyBookings={() => setPatientView('my_bookings')}
@@ -128,7 +123,6 @@ export default function App() {
               {patientView === 'clinic_detail' && selectedClinic && (
                 <ClinicDetailView
                   clinic={selectedClinic}
-                  currentLanguage={currentLanguage}
                   onBack={() => setPatientView('home')}
                   onSelectDoctor={handleSelectDoctor}
                 />
@@ -138,7 +132,6 @@ export default function App() {
                 <DoctorDetailView
                   doctor={selectedDoctor}
                   clinic={selectedClinic}
-                  currentLanguage={currentLanguage}
                   onBack={() => setPatientView('clinic_detail')}
                   onBookSlot={handleBookSlot}
                 />
@@ -149,7 +142,6 @@ export default function App() {
                   slot={selectedSlot}
                   doctor={selectedDoctor}
                   clinic={selectedClinic}
-                  currentLanguage={currentLanguage}
                   onClose={() => {
                     setPatientView('doctor_detail');
                     setSelectedSlot(null);
@@ -163,7 +155,6 @@ export default function App() {
                   key={user?.id ?? 'visitor'}
                   user={user}
                   onSignIn={() => setIsSignInOpen(true)}
-                  currentLanguage={currentLanguage}
                   onBack={() => setPatientView('home')}
                 />
               )}
@@ -173,7 +164,6 @@ export default function App() {
                   key={user?.id ?? 'visitor'}
                   user={user}
                   onSignIn={() => setIsSignInOpen(true)}
-                  currentLanguage={currentLanguage}
                 />
               )}
             </>
@@ -186,12 +176,12 @@ export default function App() {
 
           {/* CLINIC FRONT-DESK PORTAL */}
           {user?.role === 'clinic' && (
-            <ClinicPortal key={user.id} clinicId={user.id} currentLanguage={currentLanguage} />
+            <ClinicPortal key={user.id} clinicId={user.id} />
           )}
 
           {/* ROOT ADMIN GOVERNANCE PORTAL */}
           {user?.role === 'admin' && (
-            <AdminPortal key={user.id} adminId={user.id} currentLanguage={currentLanguage} />
+            <AdminPortal key={user.id} adminId={user.id} />
           )}
         </>
       )}

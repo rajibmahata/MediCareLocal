@@ -12,28 +12,27 @@ import {
   RotateCw,
   UserRound
 } from 'lucide-react';
-import { ConsentRecord, LanguageCode } from '../../types';
-import { TRANSLATIONS } from '../../services/i18n';
+import { ConsentRecord } from '../../types';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import type { UserProfile } from '../../services/authService';
 import { APP_NAME, APP_SLUG } from '../../config';
 import { downloadJson } from '../shared/downloadJson';
+import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
+import { useI18n } from '../../shared/i18n/useI18n';
 
 interface PrivacyConsentCenterProps {
   user: UserProfile | null;
   onSignIn: () => void;
-  currentLanguage: LanguageCode;
   onBack: () => void;
 }
 
 export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
   user,
   onSignIn,
-  currentLanguage,
   onBack,
 }) => {
-  const t = TRANSLATIONS[currentLanguage];
+  const { t, format } = useI18n();
   const [consents, setConsents] = useState<ConsentRecord[]>([]);
   const [exportJson, setExportJson] = useState<string | null>(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
@@ -53,7 +52,7 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
     nativeFeedback.tap();
     await dbService.withdrawConsent(consentId, user.id);
     nativeFeedback.warning();
-    setActionSuccessMsg('Consent successfully withdrawn.');
+    setActionSuccessMsg(t('privacy.center.withdrawn'));
     setTimeout(() => setActionSuccessMsg(null), 3000);
     loadConsents();
   };
@@ -63,7 +62,7 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
     nativeFeedback.tap();
     await dbService.grantConsent(user.id, purpose);
     nativeFeedback.success();
-    setActionSuccessMsg('Consent re-granted under DPDP 2025.');
+    setActionSuccessMsg(t('privacy.center.granted'));
     setTimeout(() => setActionSuccessMsg(null), 3000);
     loadConsents();
   };
@@ -77,10 +76,11 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
     nativeFeedback.success();
   };
 
+  const [isErasing, setIsErasing] = useState(false);
+
   const handleEraseData = async () => {
     if (!user) return;
-    if (!confirm('Are you sure you want to request complete data erasure? Your past booking PII will be irreversibly anonymized.')) return;
-
+    setIsErasing(false);
     nativeFeedback.tap();
     await dbService.submitDataRequest({
       subjectId: user.id,
@@ -93,7 +93,7 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
 
     const eraseRes = await dbService.eraseUserData(user.phone);
     nativeFeedback.warning();
-    setActionSuccessMsg(`Right to Erasure processed. ${eraseRes.erasedRecordsCount} PII records anonymized.`);
+    setActionSuccessMsg(t('privacy.center.erased', { count: format.number(eraseRes.erasedRecordsCount) }));
     setTimeout(() => setActionSuccessMsg(null), 4000);
   };
 
@@ -106,12 +106,12 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
           className="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl text-xs flex items-center space-x-1 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back</span>
+          <span>{t('common.action.back')}</span>
         </button>
 
-        <span className="text-xs font-bold text-teal-300 flex items-center space-x-1">
+        <span className="text-xs font-bold text-teal-800 flex items-center space-x-1">
           <ShieldCheck className="w-4 h-4" />
-          <span>DPDP Act 2023 Compliant</span>
+          <span>{t('privacy.center.law')}</span>
         </span>
       </div>
 
@@ -122,13 +122,13 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
             <Lock className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-sm font-extrabold text-white">{t.dpdpConsentTitle}</h2>
-            <p className="text-[11px] text-teal-400 font-semibold">India DPDP Rules, 2025 Verified Architecture</p>
+            <h2 className="text-sm font-extrabold text-white">{t('privacy.center.title')}</h2>
+            <p className="text-[11px] text-teal-400 font-semibold">{t('privacy.center.about')}</p>
           </div>
         </div>
 
         <p className="text-xs text-slate-300 leading-relaxed bg-slate-900/60 p-3 rounded-xl border border-slate-800">
-          {APP_NAME}: {t.privacyPromise}
+          {t('privacy.center.nameAndPromise', { app: APP_NAME, promise: t('privacy.center.promise') })}
         </p>
       </div>
 
@@ -142,20 +142,20 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
       {!user && (
         <div className="space-y-3 rounded-2xl border border-slate-300 bg-white p-4 text-center text-sm text-slate-800">
           <UserRound className="mx-auto h-8 w-8 text-slate-500" aria-hidden="true" />
-          <p>{t.signInForPrivacy}</p>
+          <p>{t('privacy.center.signInFirst')}</p>
           <button
             type="button"
             onClick={onSignIn}
             className="min-h-12 w-full rounded-xl bg-[#003d9b] font-bold text-white hover:bg-[#002f78] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003d9b]"
           >
-            {t.signIn}
+            {t('auth.signIn.button')}
           </button>
         </div>
       )}
 
       {/* Purpose-Specific Consents List */}
       {user && <div className="space-y-2.5">
-        <h3 className="text-xs font-bold text-slate-800 px-1">Your Granted Data Consents</h3>
+        <h3 className="text-xs font-bold text-slate-800 px-1">{t('privacy.center.consents')}</h3>
 
         {consents.map((c) => {
           const isActive = !c.withdrawnAt;
@@ -166,8 +166,8 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
             >
               <div className="flex items-start justify-between">
                 <div>
-                  <h4 className="text-xs font-bold text-white font-mono">{c.purpose.replace(/_/g, ' ')}</h4>
-                  <p className="text-[10px] text-slate-400 font-mono">Version: {c.version}</p>
+                  <h4 className="text-xs font-bold text-white font-mono">{t(`privacy.purpose.${c.purpose}`)}</h4>
+                  <p className="text-[10px] text-slate-400 font-mono">{t('privacy.center.version', { version: c.version })}</p>
                 </div>
 
                 <span
@@ -177,15 +177,15 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
                       : 'bg-rose-950 text-rose-300 border-rose-800'
                   }`}
                 >
-                  {isActive ? 'Active' : 'Withdrawn'}
+                  {isActive ? t('privacy.center.active') : t('privacy.center.inactive')}
                 </span>
               </div>
 
-              <p className="text-[11px] text-slate-300">{c.legalNotice}</p>
+              <p className="text-[11px] text-slate-300">{t(`privacy.notice.${c.purpose}`)}</p>
 
               <div className="flex items-center justify-between pt-1 border-t border-slate-900 text-xs">
-                <span className="text-[10px] text-slate-500">
-                  Granted: {new Date(c.grantedAt).toLocaleDateString()}
+                <span className="text-[10px] text-slate-400">
+                  {t('privacy.center.since', { date: format.date(c.grantedAt) })}
                 </span>
 
                 {isActive ? (
@@ -193,14 +193,14 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
                     onClick={() => handleWithdraw(c.id)}
                     className="text-xs text-rose-400 hover:text-rose-300 font-semibold"
                   >
-                    Withdraw Consent
+                    {t('privacy.center.withdraw')}
                   </button>
                 ) : (
                   <button
                     onClick={() => handleRegrant(c.purpose)}
                     className="text-xs text-teal-400 hover:text-teal-300 font-semibold"
                   >
-                    Re-Grant Consent
+                    {t('privacy.center.regrant')}
                   </button>
                 )}
               </div>
@@ -211,7 +211,7 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
 
       {/* User Data Rights (Portability & Erasure) */}
       {user && <div className="bg-slate-950 rounded-2xl border border-slate-800 p-4 space-y-3 shadow-xl">
-        <h3 className="text-xs font-bold text-slate-200">Exercise DPDP Data Rights</h3>
+        <h3 className="text-xs font-bold text-slate-200">{t('privacy.center.rights')}</h3>
 
         <div className="grid grid-cols-2 gap-2 pt-1">
           <button
@@ -219,25 +219,36 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
             className="bg-teal-600/20 hover:bg-teal-600/30 border border-teal-500/50 text-teal-300 font-bold p-2.5 rounded-xl text-xs flex items-center justify-center space-x-1.5 transition-colors"
           >
             <Download className="w-4 h-4 text-teal-400" />
-            <span>{t.downloadData}</span>
+            <span>{t('common.action.downloadData')}</span>
           </button>
 
           <button
-            onClick={handleEraseData}
+            onClick={() => setIsErasing(true)}
             className="bg-rose-950/40 hover:bg-rose-950/70 border border-rose-800 text-rose-300 font-bold p-2.5 rounded-xl text-xs flex items-center justify-center space-x-1.5 transition-colors"
           >
             <Trash2 className="w-4 h-4 text-rose-400" />
-            <span>{t.eraseData}</span>
+            <span>{t('privacy.center.erase')}</span>
           </button>
         </div>
 
         {exportJson && (
           <div className="bg-slate-900 p-3 rounded-xl border border-slate-800 text-[10px] font-mono text-slate-300 max-h-36 overflow-y-auto">
-            <span className="text-teal-400 font-bold block mb-1">Generated DPDP Export Payload (Downloaded):</span>
+            <span className="text-teal-400 font-bold block mb-1">{t('privacy.center.exported')}</span>
             <pre className="whitespace-pre-wrap">{exportJson}</pre>
           </div>
         )}
       </div>}
+
+      {isErasing && (
+        <ConfirmDialog
+          isDanger
+          title={t('privacy.center.eraseTitle')}
+          text={t('privacy.center.eraseText')}
+          confirmLabel={t('privacy.center.eraseYes')}
+          onConfirm={handleEraseData}
+          onCancel={() => setIsErasing(false)}
+        />
+      )}
     </div>
   );
 };

@@ -14,5 +14,7 @@ public static class LoggingSetup
             .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
             .MinimumLevel.Override("System", LogEventLevel.Warning)
             .Enrich.FromLogContext()
-            .WriteTo.Console(new PrivateJsonFormatter()));
+            .WriteTo.Console(new PrivateJsonFormatter()),
+            // Each host has its own logger. Otherwise a host that stops silences the others, as in the tests.
+            preserveStaticLogger: true);
 }

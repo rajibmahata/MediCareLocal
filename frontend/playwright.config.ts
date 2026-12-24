@@ -21,8 +21,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { trace: 'retain-on-failure' },
   projects: [
-    { name: 'desktop', testMatch: 'app.spec.ts', use: { ...desktop, baseURL: demoURL } },
-    { name: 'phone', testMatch: 'app.spec.ts', use: { ...phone, baseURL: demoURL } },
+    { name: 'desktop', testMatch: ['app.spec.ts', 'accessibility.spec.ts'], use: { ...desktop, baseURL: demoURL } },
+    { name: 'phone', testMatch: ['app.spec.ts', 'accessibility.spec.ts'], use: { ...phone, baseURL: demoURL } },
     { name: 'standard', testMatch: 'standard.spec.ts', use: { ...phone, baseURL: standardURL } },
   ],
   webServer: [server('build:demo', 'start:demo', demoURL), server('build', 'start', standardURL)],

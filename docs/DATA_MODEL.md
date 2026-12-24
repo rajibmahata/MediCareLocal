@@ -62,22 +62,31 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `userId`, `userType`, `tokenHash`, `familyId`, `expiresAt`, `usedAt`, `revokedAt`
 
 ### otpChallenges
-`phoneHash`, `codeHash`, `attempts`, `expiresAt`
+`phoneEncrypted` P, `codeHash`, `attempts`, `expiresAt`, `confirmedAt` (right code, but the profile was missing), `usedAt`. The phone is needed to create the patient, so it is encrypted and not only hashed.
+
+### otpSendLimits
+`_id` = hash of the phone, `sentAt[]`, `expiresAt`. Counts the codes sent to one phone in 15 minutes.
+
+### fakeMessages
+What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `locale`, `subject`, `text` P. A login code is in the `text`, so in production the login refuses to use the fake sender.
 
 ### verificationDocuments
 `doctorId`, `storageKey`, `contentType`, `sha256`, `uploadedAt`, `deleteAfter`. The file lives outside the web root, encrypted.
 
 ### consents
-`subjectType`, `subjectId`, `purpose`, `noticeVersion`, `locale`, `grantedAt`, `withdrawnAt`
+`subjectType` (PATIENT, STAFF), `subjectId`, `purpose`, `noticeVersion`, `locale`, `grantedAt`, `withdrawnAt`
 
 ### dataRequests
 `subjectType`, `subjectId`, `type` (EXPORT, ERASE, CORRECT), `status`, `dueAt`, `completedAt`
 
 ### outbox
-`eventId`, `type`, `payload` (ids only, no personal data), `status` (PENDING, SENT, FAILED), `attempts`, `nextAttemptAt`, `leaseUntil`
+`eventId`, `type`, `payload` (ids only, no personal data), `status` (PENDING, SENT to the queue, FAILED when it is in the dead letter queue), `attempts`, `nextAttemptAt`, `leaseUntil`
 
 ### notifications
-`eventId`, `recipientType`, `recipientId`, `channel`, `templateId`, `templateVersion`, `locale`, `status`, `providerMessageId`, `attempts[]`
+`eventId`, `recipientType`, `recipientId`, `channel`, `templateId`, `templateVersion`, `locale`, `status` (SENDING, RETRYING, SENT, FAILED, SKIPPED), `skipReason`, `providerMessageId`, `attempts[]` (`at`, `error` as a code)
+
+### fakeMessages
+Only with the fake sender: `channel`, `to` P, `template`, `locale`, `subject` P, `text` P. Deleted after a day.
 
 ### templates
 `key`, `channel`, `locale`, `version`, `subject`, `body`, `providerTemplateId`, `active`
@@ -89,7 +98,7 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `actorType` (ANONYMOUS, PATIENT, STAFF, SYSTEM), `actorId`, `action`, `entityType`, `entityId`, `changedFields[]`, `traceId`, `at`. Field names only, never values.
 
 ### pinCodes
-`pinCode`, `area`, `district`, `state`, `location`
+`pinCode`, `area`, `district`, `state`, `location` (GeoJSON Point, or null). One document for each area, so a PIN code can have many.
 
 ### migrations, migrationLocks
 `migrations` has one document for each migration that has run, with its id as `_id`. `migrationLocks` (`owner`, `leaseUntil`) lets one process migrate while the others wait.
@@ -120,12 +129,16 @@ One document for each setting, with `updatedBy`.
 | reviews | `doctorId, visible, createdAt desc` | Public list |
 | patients | `phone` unique, where `status` is ACTIVE | Login |
 | staffUsers | `email` unique | Login |
-| otpChallenges | `expiresAt` TTL | These may be deleted |
+| otpChallenges | `expiresAt` TTL, 5 minutes later | These may be deleted |
+| otpSendLimits | `expiresAt` TTL | These may be deleted |
+| fakeMessages | `createdAt` TTL, 1 day | These may be deleted |
 | refreshTokens | `expiresAt` TTL | These may be deleted |
 | outbox | `status, nextAttemptAt` | Worker |
 | notifications | `eventId, recipientId, channel` unique | No double sending |
+| fakeMessages | `createdAt`, deletes after a day | Retention |
 | auditLogs | `entityType, entityId, at desc` | Viewer |
-| pinCodes | `pinCode`, and text on `area, district` | Lookup |
+| pinCodes | `pinCode, area, district` unique | Lookup, and no duplicates when the import runs again |
+| pinCodes | text on `area, district` | Search by area name |
 
 `bookings.slotActive` is a boolean kept in step with the status. It is true for CONFIRMED, WAITING, IN_PROGRESS and DONE, and false otherwise, so the index and the queries share one definition of an active booking.
 
@@ -149,9 +162,19 @@ Confirm these with a lawyer before launch.
 | Bookings | 24 months, then made anonymous |
 | Patient with no activity | 24 months, with a warning 48 hours before erasure |
 | Notification records | 12 months |
+| Messages of the fake sender | 1 day |
 | Audit and access logs | At least 12 months |
 | Backups | 7 daily, 4 weekly |
 
 ## 6. PIN code data
 
-Import the India Post directory with a script in DATA-01. It often has no coordinates or poor ones, so the import reports the PIN codes without a location. For the launch area, check the centres by hand.
+The worker command `import-pin-codes <file>` imports the India Post directory. `DEPLOYMENT.md` says how to run it.
+
+- An area is a post office, without the kind of office: `Salt Lake S.O` is stored as `Salt Lake`.
+- A location that is missing, is not a decimal number or is outside India is stored as null. A location that is inside India but wrong is not noticed. For the launch area, check the centres by hand.
+- A PIN code is reported when none of its areas has a location. The report has the columns of the directory, so it can be filled in and imported.
+- Running it again writes only what is new or different. It never deletes an area, and a line without a location never removes a stored one. A location in the directory does replace a stored one, so import your corrections last.
+
+## 7. Starting categories
+
+The migration `2026-12-24-starter-categories` adds ten categories in English, Hindi and Bengali to a new database. It runs once, so later changes by an admin stay.

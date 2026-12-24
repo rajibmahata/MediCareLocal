@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { 
   Building2, 
   MapPin, 
@@ -14,26 +14,26 @@ import {
   Plus, 
   AlertCircle 
 } from 'lucide-react';
-import { Avatar } from '../shared/Avatar';
+import { Avatar } from '../../shared/components/Avatar';
 import { authService, UserProfile } from '../../services/authService';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { validation } from '../../utils/validation';
-import type { TranslationDict } from '../../services/i18n';
+import { useI18n } from '../../shared/i18n/useI18n';
 
 interface ClinicAuthViewProps {
-  t: TranslationDict;
   mode: 'login' | 'register' | 'account';
   onModeChange: (mode: 'login' | 'register' | 'account') => void;
   onSuccess: (user: UserProfile) => void;
 }
 
 export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
-  t,
   mode,
   onModeChange,
   onSuccess,
 }) => {
+  const { t } = useI18n();
+  const fieldId = useId();
   const currentUser = authService.getCurrentUser();
 
   // --- LOGIN STATE ---
@@ -71,7 +71,7 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!loginIdentifier.trim()) {
-      setLoginError('Enter clinic landline/mobile number or desk email');
+      setLoginError(t('common.validation.loginRequired'));
       nativeFeedback.warning();
       return;
     }
@@ -85,7 +85,7 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
         onSuccess(res.user);
         return;
       }
-      setLoginError(res.reason === 'no_account' ? t.noAccountFound : t.codeWrong);
+      setLoginError(res.reason === 'no_account' ? t('auth.signIn.noAccount') : t('auth.code.wrong'));
       nativeFeedback.error();
     }, 400);
   };
@@ -95,25 +95,25 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
     const errors: Record<string, string> = {};
 
     const nameVal = validation.name(regName);
-    if (!nameVal.isValid) errors.name = nameVal.error || 'Enter a valid clinic establishment name';
+    if (!nameVal.isValid) errors.name = nameVal.error;
 
     const phoneVal = validation.phone(regPhone);
-    if (!phoneVal.isValid) errors.phone = phoneVal.error || 'Enter a valid 10-digit clinic contact number';
+    if (!phoneVal.isValid) errors.phone = phoneVal.error;
 
     const emailVal = validation.email(regEmail);
-    if (!emailVal.isValid) errors.email = emailVal.error || 'Enter a valid clinic email address';
+    if (!emailVal.isValid) errors.email = emailVal.error;
 
     if (!regLicense.trim()) {
-      errors.regLicense = 'Clinical Establishment Act Registration Number is mandatory';
+      errors.regLicense = t('auth.clinic.licenseMissing');
     }
 
     if (!regAddress.trim() || regAddress.length < 5) {
-      errors.regAddress = 'Street address is required';
+      errors.regAddress = t('auth.clinic.addressMissing');
     }
 
-    if (!/^[1-9]\d{5}$/.test(regPinCode.trim())) errors.pinCode = 'Enter a 6-digit PIN code';
-    if (!regArea.trim()) errors.area = 'Enter the area';
-    if (!regHours.trim()) errors.hours = 'Enter the opening hours';
+    if (!/^[1-9]\d{5}$/.test(regPinCode.trim())) errors.pinCode = t('common.validation.pinRequired');
+    if (!regArea.trim()) errors.area = t('auth.clinic.areaMissing');
+    if (!regHours.trim()) errors.hours = t('auth.clinic.hoursMissing');
 
     if (Object.keys(errors).length > 0) {
       setRegErrors(errors);
@@ -186,7 +186,7 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
               mode === 'login' ? 'bg-white text-[#003d9b] shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Clinic Desk Login
+            {t('auth.clinic.login')}
           </button>
           <button
             type="button"
@@ -195,7 +195,7 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
               mode === 'register' ? 'bg-white text-[#003d9b] shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Register Establishment
+            {t('auth.clinic.register')}
           </button>
         </div>
       </div>}
@@ -209,29 +209,30 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                 <Building2 className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-xs font-extrabold text-[#0b1c30]">Front Desk &amp; Operations Portal</h4>
-                <p className="text-[11px] text-slate-600">Manage Chambers, Doctor Rosters &amp; Walk-ins</p>
+                <h4 className="text-xs font-extrabold text-[#0b1c30]">{t('auth.clinic.welcome')}</h4>
+                <p className="text-[11px] text-slate-600">{t('auth.clinic.welcomeAbout')}</p>
               </div>
             </div>
             <span className="text-[10px] bg-white px-2 py-0.5 rounded-full font-mono text-[#003d9b] font-bold border border-[#d3e4fe]">
-              Establishment Gate
+              {t('auth.clinic.badge')}
             </span>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-3 text-xs">
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Clinic Desk Phone / Official Email</label>
+              <label htmlFor={`${fieldId}-identifier`} className="block text-slate-700 font-bold mb-1">{t('auth.doctor.identifier')}</label>
               <input
+                id={`${fieldId}-identifier`}
                 type="text"
                 required
                 value={loginIdentifier}
                 onChange={(e) => setLoginIdentifier(e.target.value)}
-                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-medium focus:border-[#003d9b] focus:outline-none"
+                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-medium focus:border-[#003d9b] focus-visible:outline-2 focus-visible:outline-primary"
               />
             </div>
 
             <div>
-              <label htmlFor="clinic-login-code" className="block text-slate-700 font-bold mb-1">{t.codeLabel}</label>
+              <label htmlFor="clinic-login-code" className="block text-slate-700 font-bold mb-1">{t('auth.code.label')}</label>
               <input
                 id="clinic-login-code"
                 type="text"
@@ -241,12 +242,12 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                 maxLength={6}
                 value={loginCode}
                 onChange={(e) => setLoginCode(e.target.value.replace(/\D/g, ''))}
-                className="w-full min-h-12 bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono focus:border-[#003d9b] focus:outline-none"
+                className="w-full min-h-12 bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono focus:border-[#003d9b] focus-visible:outline-2 focus-visible:outline-primary"
               />
             </div>
 
             {loginError && (
-              <p className="text-rose-600 text-xs font-semibold text-center">{loginError}</p>
+              <p className="text-rose-700 text-xs font-semibold text-center">{loginError}</p>
             )}
 
             <button
@@ -255,7 +256,7 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
               className="w-full bg-[#003d9b] hover:bg-[#002f78] text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all"
             >
               {isLoggingIn ? <RotateCw className="w-4 h-4 animate-spin" /> : <Building2 className="w-4 h-4" />}
-              <span>Authenticate Clinic Desk</span>
+              <span>{t('auth.signIn.button')}</span>
             </button>
           </form>
 
@@ -268,140 +269,151 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
           <div className="bg-[#eff4ff]/60 p-3 rounded-2xl border border-[#d3e4fe] text-slate-700">
             <h4 className="font-extrabold text-[#003d9b] flex items-center space-x-1.5">
               <Building2 className="w-4 h-4" />
-              <span>Register Healthcare Establishment</span>
+              <span>{t('auth.clinic.registerTitle')}</span>
             </h4>
             <p className="text-[11px] text-slate-600 mt-0.5">
-              Clinical Establishment Act 2010 verification &amp; multi-doctor chamber management.
+              {t('auth.clinic.registerAbout')}
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Establishment / Clinic Name *</label>
+              <label htmlFor={`${fieldId}-nameRequired`} className="block text-slate-700 font-bold mb-1">{t('auth.clinic.nameRequired')}</label>
               <input
+                id={`${fieldId}-nameRequired`}
                 type="text"
                 required
                 value={regName}
                 onChange={(e) => setRegName(e.target.value)}
-                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
+                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus-visible:outline-2 focus-visible:outline-primary"
               />
-              {regErrors.name && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.name}</p>}
+              {regErrors.name && <p className="text-rose-700 text-[10px] mt-0.5">{regErrors.name}</p>}
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Establishment License # *</label>
+              <label htmlFor={`${fieldId}-license`} className="block text-slate-700 font-bold mb-1">{t('auth.clinic.license')}</label>
               <input
+                id={`${fieldId}-license`}
                 type="text"
                 required
                 value={regLicense}
                 onChange={(e) => setRegLicense(e.target.value)}
-                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono font-bold focus:border-[#003d9b] focus:outline-none"
+                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono font-bold focus:border-[#003d9b] focus-visible:outline-2 focus-visible:outline-primary"
               />
-              {regErrors.regLicense && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.regLicense}</p>}
+              {regErrors.regLicense && <p className="text-rose-700 text-[10px] mt-0.5">{regErrors.regLicense}</p>}
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Front Desk Landline/Mobile *</label>
+              <label htmlFor={`${fieldId}-phone`} className="block text-slate-700 font-bold mb-1">{t('auth.clinic.phone')}</label>
               <input
+                id={`${fieldId}-phone`}
                 type="tel"
                 required
                 value={regPhone}
                 onChange={(e) => setRegPhone(e.target.value)}
-                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono focus:border-[#003d9b] focus:outline-none"
+                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono focus:border-[#003d9b] focus-visible:outline-2 focus-visible:outline-primary"
               />
-              {regErrors.phone && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.phone}</p>}
+              {regErrors.phone && <p className="text-rose-700 text-[10px] mt-0.5">{regErrors.phone}</p>}
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Official Clinic Email *</label>
+              <label htmlFor={`${fieldId}-email`} className="block text-slate-700 font-bold mb-1">{t('auth.doctor.email')}</label>
               <input
+                id={`${fieldId}-email`}
                 type="email"
                 required
                 value={regEmail}
                 onChange={(e) => setRegEmail(e.target.value)}
-                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
+                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus-visible:outline-2 focus-visible:outline-primary"
               />
-              {regErrors.email && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.email}</p>}
+              {regErrors.email && <p className="text-rose-700 text-[10px] mt-0.5">{regErrors.email}</p>}
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Chief Desk Officer Name</label>
+              <label htmlFor={`${fieldId}-manager`} className="block text-slate-700 font-bold mb-1">{t('auth.clinic.manager')}</label>
               <input
+                id={`${fieldId}-manager`}
                 type="text"
                 value={regManagerName}
                 onChange={(e) => setRegManagerName(e.target.value)}
-                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
+                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus-visible:outline-2 focus-visible:outline-primary"
               />
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Number of Chambers / OPD Rooms</label>
+              <label htmlFor={`${fieldId}-rooms`} className="block text-slate-700 font-bold mb-1">{t('auth.clinic.rooms')}</label>
               <input
+                id={`${fieldId}-rooms`}
                 type="number"
                 min="1"
                 max="50"
                 value={regChambers}
                 onChange={(e) => setRegChambers(e.target.value)}
-                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
+                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus-visible:outline-2 focus-visible:outline-primary"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-slate-700 font-bold mb-1">Full Street Address *</label>
+            <label htmlFor={`${fieldId}-addressRequired`} className="block text-slate-700 font-bold mb-1">{t('auth.clinic.addressRequired')}</label>
             <input
+              id={`${fieldId}-addressRequired`}
               type="text"
               required
               value={regAddress}
               onChange={(e) => setRegAddress(e.target.value)}
-              className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
+              className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus-visible:outline-2 focus-visible:outline-primary"
             />
-            {regErrors.regAddress && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.regAddress}</p>}
+            {regErrors.regAddress && <p className="text-rose-700 text-[10px] mt-0.5">{regErrors.regAddress}</p>}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Area / Locality</label>
+              <label htmlFor={`${fieldId}-area`} className="block text-slate-700 font-bold mb-1">{t('common.field.area')}</label>
               <input
+                id={`${fieldId}-area`}
                 type="text"
                 value={regArea}
                 onChange={(e) => setRegArea(e.target.value)}
-                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
+                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus-visible:outline-2 focus-visible:outline-primary"
               />
               {regErrors.area && <p className="text-rose-700 text-sm mt-0.5">{regErrors.area}</p>}
             </div>
             <div>
-              <label className="block text-slate-700 font-bold mb-1">PIN Code</label>
+              <label htmlFor={`${fieldId}-pinCode`} className="block text-slate-700 font-bold mb-1">{t('common.field.pinCode')}</label>
               <input
+                id={`${fieldId}-pinCode`}
                 type="text"
                 maxLength={6}
                 value={regPinCode}
                 onChange={(e) => setRegPinCode(e.target.value)}
-                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono focus:border-[#003d9b] focus:outline-none"
+                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono focus:border-[#003d9b] focus-visible:outline-2 focus-visible:outline-primary"
               />
               {regErrors.pinCode && <p className="text-rose-700 text-sm mt-0.5">{regErrors.pinCode}</p>}
             </div>
           </div>
 
           <div>
-            <label className="block text-slate-700 font-bold mb-1">Facility Amenities (Comma Separated)</label>
+            <label htmlFor={`${fieldId}-facilities`} className="block text-slate-700 font-bold mb-1">{t('auth.clinic.facilities')}</label>
             <input
+              id={`${fieldId}-facilities`}
               type="text"
               value={regFacilities}
               onChange={(e) => setRegFacilities(e.target.value)}
-              placeholder="Pharmacy, ECG, X-Ray, Wheelchair Access, Lab"
-              className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
+              placeholder={t('auth.clinic.facilitiesExample')}
+              className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus-visible:outline-2 focus-visible:outline-primary"
             />
           </div>
 
           <div>
-            <label className="block text-slate-700 font-bold mb-1">Operating Hours</label>
+            <label htmlFor={`${fieldId}-openingHours`} className="block text-slate-700 font-bold mb-1">{t('common.field.openingHours')}</label>
             <input
+              id={`${fieldId}-openingHours`}
               type="text"
               value={regHours}
               onChange={(e) => setRegHours(e.target.value)}
-              placeholder="08:00 AM - 09:00 PM (Mon-Sat)"
-              className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
+              placeholder={t('auth.clinic.hoursExample')}
+              className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus-visible:outline-2 focus-visible:outline-primary"
             />
             {regErrors.hours && <p className="text-rose-700 text-sm mt-0.5">{regErrors.hours}</p>}
           </div>
@@ -412,7 +424,7 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
             className="w-full bg-[#003d9b] hover:bg-[#002f78] text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center space-x-2 shadow-sm cursor-pointer transition-all mt-2"
           >
             {isSubmittingReg ? <RotateCw className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-            <span>Complete Establishment Registration</span>
+            <span>{t('auth.doctor.finish')}</span>
           </button>
         </form>
       )}
@@ -429,9 +441,9 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                   <h4 className="text-sm font-extrabold text-[#0b1c30]">{currentUser?.name}</h4>
                   
                 </div>
-                <p className="text-slate-500 text-[11px]">{currentUser?.address}</p>
+                <p className="text-slate-600 text-[11px]">{currentUser?.address}</p>
                 <p className="text-[#003d9b] font-mono text-[10px] mt-0.5">
-                  License: {currentUser?.clinicRegistrationNumber || '-'} &bull; Chambers: {currentUser?.chamberCount ?? '-'}
+                  {t('auth.clinic.summary', { number: currentUser?.clinicRegistrationNumber || '-', rooms: currentUser?.chamberCount ?? '-' })}
                 </p>
               </div>
             </div>
@@ -441,7 +453,7 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
               className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer flex items-center space-x-1"
             >
               <Edit3 className="w-3.5 h-3.5" />
-              <span className="text-[11px] font-bold">{editProfile ? 'Cancel' : 'Edit Info'}</span>
+              <span className="text-[11px] font-bold">{editProfile ? t('common.action.cancel') : t('auth.doctor.editDetails')}</span>
             </button>
           </div>
 
@@ -450,13 +462,14 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-3">
               <h5 className="font-bold text-[#0b1c30] flex items-center space-x-1.5">
                 <Edit3 className="w-3.5 h-3.5 text-[#003d9b]" />
-                <span>Update Clinic Establishment Profile</span>
+                <span>{t('auth.clinic.editTitle')}</span>
               </h5>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-600 font-semibold mb-0.5">Clinic Name</label>
+                  <label htmlFor={`${fieldId}-name`} className="block text-slate-600 font-semibold mb-0.5">{t('auth.clinic.name')}</label>
                   <input
+                    id={`${fieldId}-name`}
                     type="text"
                     value={accountName}
                     onChange={(e) => setAccountName(e.target.value)}
@@ -464,8 +477,9 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-600 font-semibold mb-0.5">Desk Officer Name</label>
+                  <label htmlFor={`${fieldId}-manager2`} className="block text-slate-600 font-semibold mb-0.5">{t('auth.clinic.manager')}</label>
                   <input
+                    id={`${fieldId}-manager2`}
                     type="text"
                     value={accountManager}
                     onChange={(e) => setAccountManager(e.target.value)}
@@ -473,8 +487,9 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-600 font-semibold mb-0.5">Street Address</label>
+                  <label htmlFor={`${fieldId}-address`} className="block text-slate-600 font-semibold mb-0.5">{t('auth.clinic.address')}</label>
                   <input
+                    id={`${fieldId}-address`}
                     type="text"
                     value={accountAddress}
                     onChange={(e) => setAccountAddress(e.target.value)}
@@ -482,8 +497,9 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-600 font-semibold mb-0.5">Operating Hours</label>
+                  <label htmlFor={`${fieldId}-openingHours2`} className="block text-slate-600 font-semibold mb-0.5">{t('common.field.openingHours')}</label>
                   <input
+                    id={`${fieldId}-openingHours2`}
                     type="text"
                     value={accountHours}
                     onChange={(e) => setAccountHours(e.target.value)}
@@ -497,7 +513,7 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                 className="w-full bg-[#003d9b] hover:bg-[#002f78] text-white font-bold py-2 rounded-xl flex items-center justify-center space-x-1.5 cursor-pointer shadow-xs"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Save Establishment Details</span>
+                <span>{t('auth.doctor.saveDetails')}</span>
               </button>
             </div>
           )}
