@@ -8,18 +8,18 @@ const app = createBackendApp();
 describe('Backend API: Multi-Entity Authentication & Onboarding', () => {
   beforeEach(() => {
     localStorage.clear();
-    authService.resetToDemoProfiles();
+    authService.reset();
   });
 
   describe('Customer (Patient) OTP Endpoints', () => {
     it('POST /api/auth/otp/send - should accept valid 10-digit Indian phone number', async () => {
       const res = await request(app)
         .post('/api/auth/otp/send')
-        .send({ phone: '+91 98765 43210' });
+        .send({ phone: '+91 00000 00001' });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
-      expect(res.body.testOtp).toBe('123456');
+      expect(JSON.stringify(res.body)).not.toContain('123456');
     });
 
     it('POST /api/auth/otp/send - should reject invalid mobile number', async () => {
@@ -35,29 +35,29 @@ describe('Backend API: Multi-Entity Authentication & Onboarding', () => {
     it('POST /api/auth/otp/verify - should authenticate existing customer with test OTP 123456', async () => {
       const res = await request(app)
         .post('/api/auth/otp/verify')
-        .send({ phone: '9876543210', otp: '123456' });
+        .send({ phone: '0000000001', otp: '123456' });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
-      expect(res.body.user.name).toBe('Rahul Sharma');
+      expect(res.body.user.name).toBe('Demo Patient One');
       expect(res.body.isNewUser).toBe(false);
     });
 
     it('POST /api/auth/otp/verify - should provision new customer account when phone is unregistered', async () => {
       const res = await request(app)
         .post('/api/auth/otp/verify')
-        .send({ phone: '9845012399', otp: '123456', name: 'Pooja Hegde' });
+        .send({ phone: '0000000099', otp: '123456', name: 'Test Person' });
 
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
-      expect(res.body.user.name).toBe('Pooja Hegde');
+      expect(res.body.user.name).toBe('Test Person');
       expect(res.body.isNewUser).toBe(true);
     });
 
     it('POST /api/auth/otp/verify - should reject invalid OTP', async () => {
       const res = await request(app)
         .post('/api/auth/otp/verify')
-        .send({ phone: '9876543210', otp: '000000' });
+        .send({ phone: '0000000001', otp: '000000' });
 
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
@@ -68,21 +68,21 @@ describe('Backend API: Multi-Entity Authentication & Onboarding', () => {
     it('POST /api/auth/doctor/login - should authenticate doctor with council credentials', async () => {
       const res = await request(app)
         .post('/api/auth/doctor/login')
-        .send({ phone: '9820011223', regNumber: 'KMC/2012/89402' });
+        .send({ phone: '0000000201', regNumber: 'DEMO-DOC-0001', otp: '123456' });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.user.role).toBe('doctor');
-      expect(res.body.user.name).toContain('Dr. Arisudan Sengupta');
+      expect(res.body.user.name).toContain('Dr. Asha Demo');
     });
 
     it('POST /api/auth/doctor/register - should validate registration number and create doctor profile', async () => {
       const res = await request(app)
         .post('/api/auth/doctor/register')
         .send({
-          name: 'Dr. Suresh Ranganathan',
-          phone: '9845077123',
-          email: 'dr.suresh@apollo.in',
+          name: 'Dr. Test Person',
+          phone: '0000000299',
+          email: 'doctor@example.com',
           regNumber: 'KMC/2019/99120',
           qualification: 'MBBS, MD (Cardiology)',
           specialization: 'Cardiologist',
@@ -102,7 +102,7 @@ describe('Backend API: Multi-Entity Authentication & Onboarding', () => {
         .post('/api/auth/doctor/register')
         .send({
           name: 'Dr. Invalid Fee',
-          phone: '9845077123',
+          phone: '0000000299',
           regNumber: 'KMC/2019/99120',
           consultationFee: -500,
         });
@@ -116,7 +116,7 @@ describe('Backend API: Multi-Entity Authentication & Onboarding', () => {
     it('POST /api/auth/clinic/login - should authenticate clinic front desk', async () => {
       const res = await request(app)
         .post('/api/auth/clinic/login')
-        .send({ phone: '08025531001' });
+        .send({ phone: '0000000101', otp: '123456' });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -127,8 +127,8 @@ describe('Backend API: Multi-Entity Authentication & Onboarding', () => {
       const res = await request(app)
         .post('/api/auth/clinic/register')
         .send({
-          name: 'Indiranagar Family Polyclinic',
-          phone: '08025251122',
+          name: 'Test Family Clinic',
+          phone: '0000000199',
           pinCode: '560038',
           clinicRegistrationNumber: 'CEA/KA/BLR/2025/1102',
           address: '100 Feet Rd, HAL 2nd Stage',
@@ -137,7 +137,7 @@ describe('Backend API: Multi-Entity Authentication & Onboarding', () => {
 
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
-      expect(res.body.user.name).toBe('Indiranagar Family Polyclinic');
+      expect(res.body.user.name).toBe('Test Family Clinic');
     });
 
     it('POST /api/auth/clinic/register - should reject invalid PIN code', async () => {
@@ -154,10 +154,10 @@ describe('Backend API: Multi-Entity Authentication & Onboarding', () => {
   });
 
   describe('Admin Platform Governance MFA', () => {
-    it('POST /api/auth/admin/mfa - should authenticate admin with valid TOTP 894021', async () => {
+    it('POST /api/auth/admin/mfa - should authenticate admin with the demo code', async () => {
       const res = await request(app)
         .post('/api/auth/admin/mfa')
-        .send({ mfaCode: '894021' });
+        .send({ username: 'admin@example.com', mfaCode: '123456' });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -167,7 +167,7 @@ describe('Backend API: Multi-Entity Authentication & Onboarding', () => {
     it('POST /api/auth/admin/mfa - should reject invalid MFA codes', async () => {
       const res = await request(app)
         .post('/api/auth/admin/mfa')
-        .send({ mfaCode: '000000' });
+        .send({ username: 'admin@example.com', mfaCode: '000000' });
 
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);

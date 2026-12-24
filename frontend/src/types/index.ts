@@ -1,5 +1,5 @@
 /**
- * CareLocal Domain Types & Data Contracts
+ * Domain Types & Data Contracts
  * Derived from PRD v2 for Clinic & Doctor Marketplace
  */
 
@@ -88,7 +88,6 @@ export interface Doctor {
   associatedClinicIds: string[];
   bio: string;
   languages: string[];
-  avatarUrl?: string;
   verificationDocName?: string;
   hiddenReviewCount: number; // Cap of 10 reviews
   socialLinks?: DoctorSocialLinks;
@@ -113,6 +112,8 @@ export interface Slot {
   rescheduledToTime?: string;
   cancellationReason?: string;
   alternateDateNote?: string;
+  /** Set on the new slot when a doctor moved a session here. */
+  movedFrom?: { date: string; time: string; reason: string };
   updatedAt?: number;
 }
 
@@ -138,7 +139,6 @@ export interface Booking {
   createdAt: number;
   statusUpdatedAt?: number;
   isOfflineCreated?: boolean;
-  notes?: string;
 }
 
 export interface Review {
@@ -232,7 +232,6 @@ export type AppLogCategory =
   | 'AUTH'
   | 'BOOKING'
   | 'CLINICAL'
-  | 'TRIAGE'
   | 'DPDP_PRIVACY'
   | 'SYSTEM'
   | 'SECURITY'

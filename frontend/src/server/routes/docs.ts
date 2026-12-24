@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { swaggerSpec } from '../swagger/swaggerSpec';
 import * as schemas from '../schemas/validationSchemas';
 import { ZodError, ZodSchema } from 'zod';
+import { APP_NAME } from '../../config';
 import swaggerUi from 'swagger-ui-express';
 
 export const docsRouter = Router();
@@ -18,7 +19,6 @@ const endpointSchemaMap: Record<string, Record<string, ZodSchema<any>>> = {
   '/api/slots/release': { POST: schemas.ReleaseSlotSchema },
   '/api/bookings': { POST: schemas.CreateBookingSchema },
   '/api/bookings/{id}/status': { PATCH: schemas.UpdateBookingStatusSchema },
-  '/api/triage/assess': { POST: schemas.TriageAssessmentSchema },
   '/api/privacy/erasure': { POST: schemas.PrivacyErasureSchema },
   '/api/reviews': { POST: schemas.CreateReviewSchema },
   '/api/reviews/{id}/toggle-hide': { PATCH: schemas.ToggleHideReviewSchema },
@@ -152,11 +152,11 @@ const swaggerUiOptions = {
   customCss: `
     .swagger-ui .topbar { background-color: #0f172a; padding: 12px 0; }
     .swagger-ui .topbar-wrapper .link img { display: none; }
-    .swagger-ui .topbar-wrapper .link:after { content: "🏥 MediCareLocal API & Swagger Documentation"; font-weight: 700; color: #38bdf8; font-size: 1.1rem; }
+    .swagger-ui .topbar-wrapper .link:after { content: "${APP_NAME} API (demo)"; font-weight: 700; color: #38bdf8; font-size: 1.1rem; }
     .swagger-ui .info { margin: 20px 0; }
     .swagger-ui .info .title { color: #0f172a; }
   `,
-  customSiteTitle: 'MediCareLocal API Documentation & Validation',
+  customSiteTitle: `${APP_NAME} API (demo)`,
 };
 
 docsRouter.use('/', swaggerUi.serve);

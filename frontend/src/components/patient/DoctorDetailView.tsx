@@ -31,6 +31,7 @@ import { Doctor, Clinic, Slot, Review, LanguageCode } from '../../types';
 import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
+import { Avatar } from '../shared/Avatar';
 import { validation } from '../../utils/validation';
 
 interface DoctorDetailViewProps {
@@ -127,12 +128,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
 
         <div className="flex flex-col sm:flex-row sm:items-start gap-4 pt-1">
           <div className="relative shrink-0 mx-auto sm:mx-0">
-            <img
-              src={doctor.avatarUrl || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=240&q=80'}
-              alt={doctor.name}
-              referrerPolicy="no-referrer"
-              className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-2 border-white shadow-md shadow-slate-200"
-            />
+            <Avatar name={doctor.name} className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl text-2xl" />
             <span className="absolute -bottom-1 -right-1 bg-teal-600 text-white p-1 rounded-full border-2 border-white shadow-xs" title="Verified Practitioner">
               <ShieldCheck className="w-3.5 h-3.5" />
             </span>

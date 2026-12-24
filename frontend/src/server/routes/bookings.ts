@@ -51,7 +51,7 @@ bookingsRouter.get('/:id', async (req: Request, res: Response): Promise<void> =>
 // POST confirm appointment booking
 bookingsRouter.post('/', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { slotId, holdToken, patientName, patientPhone, patientEmail, notes, age, gender } = req.body;
+    const { slotId, holdToken, patientName, patientPhone, patientEmail } = req.body;
 
     if (!slotId || !holdToken) {
       res.status(400).json({ success: false, error: 'slotId and holdToken are required to confirm booking.' });
@@ -76,9 +76,6 @@ bookingsRouter.post('/', async (req: Request, res: Response): Promise<void> => {
       patientName: patientName.trim(),
       patientPhone: patientPhone.trim(),
       patientEmail: patientEmail?.trim(),
-      notes: notes?.trim(),
-      age: Number(age) || undefined,
-      gender,
     });
 
     if (!result.success) {

@@ -10,78 +10,8 @@ class LoggerService {
   }
 
   private initDefaultLogs() {
-    const now = Date.now();
-    this.logs = [
-      {
-        id: 'log_boot_01',
-        timestamp: new Date(now - 120000).toISOString(),
-        timestampMs: now - 120000,
-        level: 'INFO',
-        category: 'SYSTEM',
-        message: 'MediCareLocal Microservice Engine initialized with DPDP Act 2025 compliance policies.',
-        traceId: 'tr_boot_99182',
-        source: 'server',
-        actorType: 'system',
-        metadata: {
-          runtime: 'Node.js LTS / Express Vite SSR',
-          region: 'asia-south1 (Mumbai)',
-          dpdpStandard: 'ISO-27001 / DPDP-2025-v1.4',
-        },
-      },
-      {
-        id: 'log_boot_02',
-        timestamp: new Date(now - 90000).toISOString(),
-        timestampMs: now - 90000,
-        level: 'ACCESS',
-        category: 'HTTP',
-        message: 'Swagger OpenAPI 3.0.3 documentation rendered at /api/docs',
-        traceId: 'tr_sw_88214',
-        source: 'server',
-        method: 'GET',
-        url: '/api/docs',
-        statusCode: 200,
-        durationMs: 14,
-        ip: '127.0.0.1',
-        userAgent: 'Mozilla/5.0 Chrome/128.0',
-        actorType: 'anonymous',
-      },
-      {
-        id: 'log_boot_03',
-        timestamp: new Date(now - 60000).toISOString(),
-        timestampMs: now - 60000,
-        level: 'AUDIT',
-        category: 'AUTH',
-        message: 'Demo administrator authenticated with hardware MFA token simulation.',
-        traceId: 'tr_auth_12093',
-        source: 'server',
-        actorId: 'admin_demo_01',
-        actorType: 'admin',
-        method: 'POST',
-        url: '/api/auth/admin/login',
-        statusCode: 200,
-        durationMs: 42,
-        metadata: {
-          role: 'ROOT_ADMIN',
-          mfaMethod: 'WEBAUTHN_FIDO2',
-        },
-      },
-      {
-        id: 'log_boot_04',
-        timestamp: new Date(now - 30000).toISOString(),
-        timestampMs: now - 30000,
-        level: 'INFO',
-        category: 'CLINICAL',
-        message: 'Clinic Dr. Sen PolyClinic live queue slot cache warmed up (8 active doctors).',
-        traceId: 'tr_cache_55102',
-        source: 'server',
-        actorType: 'system',
-        metadata: {
-          clinicId: 'c1',
-          activeDoctorCount: 8,
-          availableSlotsToday: 24,
-        },
-      },
-    ];
+    this.logs = [];
+    this.info('SYSTEM', 'Log started.');
   }
 
   public log(entry: Omit<AppLogEntry, 'id' | 'timestamp' | 'timestampMs' | 'traceId'> & { traceId?: string; id?: string }): AppLogEntry {
@@ -136,8 +66,6 @@ class LoggerService {
       ? 'AUTH'
       : url.startsWith('/api/bookings')
       ? 'BOOKING'
-      : url.startsWith('/api/triage')
-      ? 'TRIAGE'
       : url.startsWith('/api/privacy')
       ? 'DPDP_PRIVACY'
       : 'HTTP';

@@ -21,23 +21,22 @@ import { Clinic, Doctor, Booking, LanguageCode } from '../../types';
 import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
-import { ClinicRegistrationModal } from './ClinicRegistrationModal';
 import { AddDoctorModal } from './AddDoctorModal';
 
 interface ClinicPortalProps {
+  /** The signed-in clinic. A clinic sees only its own desk. */
+  clinicId: string;
   currentLanguage: LanguageCode;
 }
 
-export const ClinicPortal: React.FC<ClinicPortalProps> = ({ currentLanguage }) => {
+export const ClinicPortal: React.FC<ClinicPortalProps> = ({ clinicId, currentLanguage }) => {
   const t = TRANSLATIONS[currentLanguage];
-  const [clinics, setClinics] = useState<Clinic[]>([]);
-  const [selectedClinicId, setSelectedClinicId] = useState<string>('cln-001');
   const [clinic, setClinic] = useState<Clinic | null>(null);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
 
   // In-flow subview management (No popup modals)
-  const [activeSubView, setActiveSubView] = useState<'queue' | 'add_doctor' | 'register_clinic'>('queue');
+  const [activeSubView, setActiveSubView] = useState<'queue' | 'add_doctor'>('queue');
   const [isWalkinExpanded, setIsWalkinExpanded] = useState<boolean>(false);
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
 
@@ -48,22 +47,8 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ currentLanguage }) =
   const [isSubmittingWalkin, setIsSubmittingWalkin] = useState<boolean>(false);
 
   useEffect(() => {
-    loadAllClinics();
-  }, []);
-
-  useEffect(() => {
-    if (selectedClinicId) {
-      loadClinicData(selectedClinicId);
-    }
-  }, [selectedClinicId]);
-
-  const loadAllClinics = async () => {
-    const list = await dbService.getApprovedClinics();
-    setClinics(list);
-    if (list.length > 0 && !selectedClinicId) {
-      setSelectedClinicId(list[0].id);
-    }
-  };
+    loadClinicData(clinicId);
+  }, [clinicId]);
 
   const loadClinicData = async (cid: string) => {
     const [cData, dList, bList] = await Promise.all([
@@ -81,9 +66,9 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ currentLanguage }) =
 
   const handleStatusTransition = async (bookingId: string, newStatus: Booking['status']) => {
     nativeFeedback.tap();
-    await dbService.updateBookingStatus(bookingId, newStatus, selectedClinicId);
+    await dbService.updateBookingStatus(bookingId, newStatus, clinicId);
     nativeFeedback.success();
-    loadClinicData(selectedClinicId);
+    loadClinicData(clinicId);
   };
 
   const handleCallNextPatient = async () => {
@@ -97,8 +82,8 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ currentLanguage }) =
 
     const nextPatient = waitingList[0];
     nativeFeedback.success();
-    await dbService.updateBookingStatus(nextPatient.id, 'in_progress', selectedClinicId);
-    loadClinicData(selectedClinicId);
+    await dbService.updateBookingStatus(nextPatient.id, 'in_progress', clinicId);
+    loadClinicData(clinicId);
   };
 
   const handleCreateWalkin = async (e: React.FormEvent) => {
@@ -108,25 +93,32 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ currentLanguage }) =
     setIsSubmittingWalkin(true);
     nativeFeedback.tap();
 
-    const targetDoc = doctors.find((d) => d.id === walkinDocId);
-    const slots = await dbService.getSlotsByDoctor(walkinDocId, selectedClinicId);
-    const targetSlotId = slots.length > 0 ? slots[0].id : `slot-walkin-${Date.now()}`;
-
-    await dbService.confirmBooking({
-      slotId: targetSlotId,
-      holdToken: `walkin-token-${Date.now()}`,
-      patientName: walkinName.trim(),
-      patientPhone: walkinPhone.trim(),
-      patientEmail: 'walkin@carelocal.in',
-      notes: 'Walk-in front desk registration',
-    });
+    const today = new Date().toISOString().split('T')[0];
+    const slots = await dbService.getSlotsByDoctor(walkinDocId, clinicId);
+    const freeSlot = slots.find((s) => s.status === 'open' && s.date >= today);
+    const hold = freeSlot ? await dbService.holdSlot(freeSlot.id) : null;
+    const result =
+      freeSlot && hold?.success
+        ? await dbService.confirmBooking({
+            slotId: freeSlot.id,
+            holdToken: hold.holdToken,
+            patientName: walkinName.trim(),
+            patientPhone: walkinPhone.trim(),
+          })
+        : null;
 
     setIsSubmittingWalkin(false);
+    if (!result?.success) {
+      nativeFeedback.error();
+      setQueueNotice(result?.error ?? hold?.error ?? 'This doctor has no free slot.');
+      setTimeout(() => setQueueNotice(null), 5000);
+      return;
+    }
     setIsWalkinExpanded(false);
     setWalkinName('');
     setWalkinPhone('');
     nativeFeedback.success();
-    loadClinicData(selectedClinicId);
+    loadClinicData(clinicId);
   };
 
   if (activeSubView === 'add_doctor' && clinic) {
@@ -138,18 +130,6 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ currentLanguage }) =
         onSuccess={() => {
           setActiveSubView('queue');
           loadClinicData(clinic.id);
-        }}
-      />
-    );
-  }
-
-  if (activeSubView === 'register_clinic') {
-    return (
-      <ClinicRegistrationModal
-        onClose={() => setActiveSubView('queue')}
-        onSuccess={() => {
-          setActiveSubView('queue');
-          loadAllClinics();
         }}
       />
     );
@@ -167,17 +147,7 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ currentLanguage }) =
           <div className="flex items-center space-x-2">
             <Building2 className="w-4 h-4 text-[#003d9b]" />
             <span className="text-xs font-bold text-slate-700">Front Desk:</span>
-            <select
-              value={selectedClinicId}
-              onChange={(e) => { setSelectedClinicId(e.target.value); nativeFeedback.tap(); }}
-              className="bg-slate-50 border border-slate-200 text-[#003d9b] text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:border-[#003d9b]"
-            >
-              {clinics.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.pinCode})
-                </option>
-              ))}
-            </select>
+            <span className="text-xs font-bold text-[#003d9b]">{clinic?.name}</span>
           </div>
 
           {/* Inline Navigation Buttons */}
@@ -188,13 +158,6 @@ export const ClinicPortal: React.FC<ClinicPortalProps> = ({ currentLanguage }) =
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>Add Doctor</span>
-            </button>
-            <button
-              onClick={() => { setActiveSubView('register_clinic'); nativeFeedback.tap(); }}
-              className="bg-[#eff4ff] hover:bg-[#dce9ff] border border-[#d3e4fe] text-[#003d9b] text-xs font-bold py-1.5 px-3 rounded-xl flex items-center space-x-1.5 transition-colors cursor-pointer"
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              <span>Register Clinic</span>
             </button>
           </div>
         </div>

@@ -1,5 +1,5 @@
 /**
- * Validation utilities for CareLocal Indian healthcare application.
+ * Validation utilities for the server routes.
  */
 
 export interface ValidationResult {

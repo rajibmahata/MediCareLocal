@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Stethoscope, 
   Calendar, 
-  Clock, 
   Star, 
   EyeOff, 
   Eye, 
@@ -11,12 +9,8 @@ import {
   Plus, 
   CheckCircle2, 
   AlertCircle, 
-  User, 
-  Building2,
-  Lock,
   Send,
   RotateCw,
-  Bell,
   Globe,
   Linkedin,
   Twitter,
@@ -25,34 +19,26 @@ import {
   BookOpen,
   ExternalLink,
   Edit3,
-  Trash2,
   CalendarClock,
   Ban,
   Save,
-  Check,
   X,
-  Share2,
-  DollarSign,
   GraduationCap,
-  Award,
-  Fingerprint
+  Award
 } from 'lucide-react';
-import { Doctor, Booking, Review, Slot, LanguageCode, DoctorSocialLinks } from '../../types';
-import { TRANSLATIONS } from '../../services/i18n';
+import { Doctor, Booking, Review, Slot, DoctorSocialLinks } from '../../types';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { validation } from '../../utils/validation';
-import { BiometricAuthCard } from '../auth/BiometricAuthCard';
+import { Avatar } from '../shared/Avatar';
 
 interface DoctorPortalProps {
-  currentLanguage: LanguageCode;
+  /** The signed-in doctor. A doctor sees only their own chamber. */
+  doctorId: string;
 }
 
-export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) => {
-  const t = TRANSLATIONS[currentLanguage];
-  const [doctors, setDoctors] = useState<Doctor[]>([]);
-  const [selectedDoctorId, setSelectedDoctorId] = useState<string>('doc-001');
-  const [activeTab, setActiveTab] = useState<'today_queue' | 'slots' | 'profile_links' | 'reviews' | 'biometrics'>('today_queue');
+export const DoctorPortal: React.FC<DoctorPortalProps> = ({ doctorId }) => {
+  const [activeTab, setActiveTab] = useState<'today_queue' | 'slots' | 'profile_links' | 'reviews'>('today_queue');
 
   const [doctor, setDoctor] = useState<Doctor | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -75,7 +61,7 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
   );
   const [alternateStartTime, setAlternateStartTime] = useState<string>('10:00 AM');
   const [alternateEndTime, setAlternateEndTime] = useState<string>('10:30 AM');
-  const [rescheduleReason, setRescheduleReason] = useState<string>('Emergency Clinical Consultation / Ward Round');
+  const [rescheduleReason, setRescheduleReason] = useState<string>('');
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
   const [isRescheduling, setIsRescheduling] = useState<boolean>(false);
   const [rescheduleSuccessMsg, setRescheduleSuccessMsg] = useState<string | null>(null);
@@ -85,7 +71,7 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
   const [cancelAlternateDate, setCancelAlternateDate] = useState<string>(
     new Date(Date.now() + 86400000).toISOString().split('T')[0]
   );
-  const [cancelReason, setCancelReason] = useState<string>('Doctor on emergency surgical duty');
+  const [cancelReason, setCancelReason] = useState<string>('');
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState<boolean>(false);
 
@@ -95,7 +81,7 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
   const [bulkCancelAlternateDate, setBulkCancelAlternateDate] = useState<string>(
     new Date(Date.now() + 86400000).toISOString().split('T')[0]
   );
-  const [bulkCancelReason, setBulkCancelReason] = useState<string>('Doctor unavailable due to medical seminar / emergency');
+  const [bulkCancelReason, setBulkCancelReason] = useState<string>('');
 
   // Add Slot State
   const [isAddSlotOpen, setIsAddSlotOpen] = useState<boolean>(false);
@@ -148,22 +134,8 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
   const [profileSaveSuccess, setProfileSaveSuccess] = useState<boolean>(false);
 
   useEffect(() => {
-    loadAllDoctors();
-  }, []);
-
-  useEffect(() => {
-    if (selectedDoctorId) {
-      loadDoctorDashboard(selectedDoctorId);
-    }
-  }, [selectedDoctorId]);
-
-  const loadAllDoctors = async () => {
-    const list = await dbService.getDoctors();
-    setDoctors(list);
-    if (list.length > 0 && !selectedDoctorId) {
-      setSelectedDoctorId(list[0].id);
-    }
-  };
+    loadDoctorDashboard(doctorId);
+  }, [doctorId]);
 
   const loadDoctorDashboard = async (docId: string) => {
     const [docData, docBookings, docReviews, docSlots] = await Promise.all([
@@ -204,18 +176,18 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
 
   const handleStatusChange = async (bookingId: string, newStatus: Booking['status']) => {
     nativeFeedback.tap();
-    await dbService.updateBookingStatus(bookingId, newStatus, selectedDoctorId);
+    await dbService.updateBookingStatus(bookingId, newStatus, doctorId);
     nativeFeedback.success();
-    loadDoctorDashboard(selectedDoctorId);
+    loadDoctorDashboard(doctorId);
   };
 
   const handleToggleHideReview = async (reviewId: string) => {
     setHideQuotaError(null);
     nativeFeedback.tap();
-    const result = await dbService.toggleHideReview(reviewId, selectedDoctorId);
+    const result = await dbService.toggleHideReview(reviewId, doctorId);
     if (result.success) {
       nativeFeedback.success();
-      loadDoctorDashboard(selectedDoctorId);
+      loadDoctorDashboard(doctorId);
     } else {
       nativeFeedback.error();
       setHideQuotaError(result.error || 'Failed to toggle review visibility');
@@ -229,7 +201,7 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
     nativeFeedback.success();
     setReplyingReviewId(null);
     setReplyText('');
-    loadDoctorDashboard(selectedDoctorId);
+    loadDoctorDashboard(doctorId);
   };
 
   // Reschedule Slot Handler
@@ -271,7 +243,7 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
       setTimeout(() => {
         setRescheduleSuccessMsg(null);
         setReschedulingSlot(null);
-        loadDoctorDashboard(selectedDoctorId);
+        loadDoctorDashboard(doctorId);
       }, 1800);
     } else {
       nativeFeedback.error();
@@ -303,7 +275,7 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
     setIsCancelling(false);
     nativeFeedback.success();
     setCancellingSlot(null);
-    loadDoctorDashboard(selectedDoctorId);
+    loadDoctorDashboard(doctorId);
   };
 
   // Bulk Cancel Entire Day
@@ -327,7 +299,7 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
 
     nativeFeedback.success();
     setIsBulkCancelModalOpen(false);
-    loadDoctorDashboard(selectedDoctorId);
+    loadDoctorDashboard(doctorId);
   };
 
   // Add Custom Slot
@@ -356,7 +328,7 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
 
     nativeFeedback.success();
     setIsAddSlotOpen(false);
-    loadDoctorDashboard(selectedDoctorId);
+    loadDoctorDashboard(doctorId);
   };
 
   // Save Profile & Web/Social Links
@@ -455,7 +427,7 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
     nativeFeedback.success();
     setProfileSaveSuccess(true);
     setTimeout(() => setProfileSaveSuccess(false), 3000);
-    loadDoctorDashboard(selectedDoctorId);
+    loadDoctorDashboard(doctorId);
   };
 
   const hiddenCount = reviews.filter((r) => !r.visible).length;
@@ -463,35 +435,11 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
 
   return (
     <div className="space-y-4 max-w-4xl mx-auto pb-12 animate-in fade-in-50 duration-200">
-      {/* Doctor Selector Dropdown (Chamber Context) */}
-      <div className="bg-white border border-[#c3c6d6]/60 rounded-2xl p-3.5 shadow-xs flex items-center justify-between">
-        <div className="flex items-center space-x-2">
-          <Stethoscope className="w-4 h-4 text-[#003d9b]" />
-          <span className="text-xs font-bold text-slate-700">Doctor Chamber:</span>
-        </div>
-        <select
-          value={selectedDoctorId}
-          onChange={(e) => { setSelectedDoctorId(e.target.value); nativeFeedback.tap(); }}
-          className="bg-slate-50 border border-slate-200 text-[#003d9b] text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:border-[#003d9b]"
-        >
-          {doctors.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name} ({d.specialization})
-            </option>
-          ))}
-        </select>
-      </div>
-
       {doctor && (
         <div className="bg-white rounded-3xl border border-[#c3c6d6]/60 p-5 sm:p-6 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div className="flex items-center space-x-3.5">
-              <img
-                src={doctor.avatarUrl || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=150&q=80'}
-                alt={doctor.name}
-                referrerPolicy="no-referrer"
-                className="w-14 h-14 rounded-2xl object-cover border border-slate-200 shadow-xs"
-              />
+              <Avatar name={doctor.name} className="w-14 h-14 rounded-2xl text-base" />
               <div>
                 <h2 className="text-base sm:text-lg font-extrabold text-[#0b1c30] flex items-center space-x-1.5">
                   <span>{doctor.name}</span>
@@ -516,7 +464,7 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
           </div>
 
           {/* Sub Navigation Tabs */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl text-xs font-bold">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl text-xs font-bold">
             <button
               onClick={() => { setActiveTab('today_queue'); nativeFeedback.tap(); }}
               className={`py-2 px-2 rounded-xl transition-all cursor-pointer text-center ${
@@ -556,17 +504,6 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
               }`}
             >
               Reviews ({reviews.length})
-            </button>
-            <button
-              onClick={() => { setActiveTab('biometrics'); nativeFeedback.tap(); }}
-              className={`py-2 px-2 rounded-xl transition-all cursor-pointer text-center flex items-center justify-center space-x-1 ${
-                activeTab === 'biometrics'
-                  ? 'bg-white text-[#003d9b] shadow-xs'
-                  : 'text-slate-600 hover:text-[#0b1c30]'
-              }`}
-            >
-              <Fingerprint className="w-3.5 h-3.5" />
-              <span>Biometric Key</span>
             </button>
           </div>
         </div>
@@ -615,11 +552,6 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
                 <div className="text-xs text-slate-700 space-y-1">
                   <p><strong>Patient:</strong> <span className="text-slate-900 font-medium">{booking.patientName}</span> ({booking.patientPhone})</p>
                   <p><strong>Scheduled Slot:</strong> {booking.slotTime}, {booking.slotDate}</p>
-                  {booking.notes && (
-                    <p className="text-slate-600 bg-slate-50 border border-slate-200/80 p-2 rounded-xl text-[11px] mt-1">
-                      <strong>Symptoms / Notes:</strong> {booking.notes}
-                    </p>
-                  )}
                 </div>
 
                 {/* Queue Transition Controls */}
@@ -1106,7 +1038,7 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
                       </span>
                     </div>
 
-                    {/* Rescheduled / Cancelled Notes */}
+                    {/* Reason for a moved or cancelled slot */}
                     {isCancelled && (
                       <div className="bg-rose-50 border border-rose-200 p-2 rounded-xl text-[11px] text-rose-800 space-y-0.5">
                         <p><strong>Reason:</strong> {slot.cancellationReason || 'Doctor unavailable'}</p>
@@ -1201,7 +1133,6 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
                   required
                   value={profileForm.contactNumber}
                   onChange={(e) => setProfileForm({ ...profileForm, contactNumber: e.target.value })}
-                  placeholder="+91 98450 12345"
                   className={`w-full bg-slate-50 border ${profileErrors.contactNumber ? 'border-rose-500' : 'border-slate-200'} rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:bg-white focus:outline-none`}
                 />
                 {profileErrors.contactNumber && <p className="text-[10px] text-rose-600 mt-1">{profileErrors.contactNumber}</p>}
@@ -1294,7 +1225,7 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
                     type="url"
                     value={profileForm.website}
                     onChange={(e) => setProfileForm({ ...profileForm, website: e.target.value })}
-                    placeholder="https://drsharma.in"
+                    placeholder="https://example.com"
                     className={`w-full bg-white border ${profileErrors.website ? 'border-rose-500' : 'border-slate-200'} rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none`}
                   />
                   {profileErrors.website && <p className="text-[10px] text-rose-600 mt-1">{profileErrors.website}</p>}
@@ -1562,17 +1493,6 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ currentLanguage }) =
         </div>
       )}
 
-      {/* TAB 5: Web Authentication & Biometric Hardware Keys */}
-      {activeTab === 'biometrics' && (
-        <div className="space-y-4">
-          <BiometricAuthCard
-            targetRole="doctor"
-            onSuccess={() => {
-              loadDoctorDashboard(selectedDoctorId);
-            }}
-          />
-        </div>
-      )}
     </div>
   );
 };

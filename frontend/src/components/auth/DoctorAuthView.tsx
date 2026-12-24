@@ -5,7 +5,6 @@ import {
   FileText, 
   CheckCircle2, 
   RotateCw, 
-  Fingerprint, 
   Award, 
   DollarSign, 
   Clock, 
@@ -18,20 +17,23 @@ import {
   Lock,
   UploadCloud
 } from 'lucide-react';
+import { Avatar } from '../shared/Avatar';
 import { authService, UserProfile } from '../../services/authService';
 import { dbService } from '../../services/db';
 import { Clinic, DoctorCategory } from '../../types';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { validation } from '../../utils/validation';
-import { BiometricAuthCard } from './BiometricAuthCard';
+import type { TranslationDict } from '../../services/i18n';
 
 interface DoctorAuthViewProps {
+  t: TranslationDict;
   mode: 'login' | 'register' | 'account';
   onModeChange: (mode: 'login' | 'register' | 'account') => void;
   onSuccess: (user: UserProfile) => void;
 }
 
 export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
+  t,
   mode,
   onModeChange,
   onSuccess,
@@ -46,8 +48,9 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
   }, []);
 
   // --- LOGIN STATE ---
-  const [loginIdentifier, setLoginIdentifier] = useState<string>('9820011223');
-  const [loginRegPin, setLoginRegPin] = useState<string>('KMC/2012/89402');
+  const [loginIdentifier, setLoginIdentifier] = useState<string>('');
+  const [loginRegPin, setLoginRegPin] = useState<string>('');
+  const [loginCode, setLoginCode] = useState<string>('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
 
@@ -55,27 +58,26 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
   const [regName, setRegName] = useState<string>('');
   const [regPhone, setRegPhone] = useState<string>('');
   const [regEmail, setRegEmail] = useState<string>('');
-  const [regCouncilNumber, setRegCouncilNumber] = useState<string>('KMC/2024/99102');
-  const [regQualification, setRegQualification] = useState<string>('MBBS, MD (Medicine), DM');
-  const [regSpecialty, setRegSpecialty] = useState<string>('Cardiologist');
-  const [regExperience, setRegExperience] = useState<string>('8');
-  const [regFee, setRegFee] = useState<string>('700');
-  const [regClinicId, setRegClinicId] = useState<string>('cln-001');
+  const [regCouncilNumber, setRegCouncilNumber] = useState<string>('');
+  const [regQualification, setRegQualification] = useState<string>('');
+  const [regSpecialty, setRegSpecialty] = useState<string>('');
+  const [regExperience, setRegExperience] = useState<string>('');
+  const [regFee, setRegFee] = useState<string>('');
+  const [regClinicId, setRegClinicId] = useState<string>('');
   const [regBio, setRegBio] = useState<string>('');
-  const [regLanguages, setRegLanguages] = useState<string>('English, Hindi, Bengali');
-  const [regCertName, setRegCertName] = useState<string | null>(null);
+  const [regLanguages, setRegLanguages] = useState<string>('');
   const [regErrors, setRegErrors] = useState<Record<string, string>>({});
   const [isSubmittingReg, setIsSubmittingReg] = useState<boolean>(false);
 
   // --- ACCOUNT MANAGEMENT STATE ---
   const [editProfile, setEditProfile] = useState<boolean>(false);
-  const [accountName, setAccountName] = useState<string>(currentUser.name || '');
-  const [accountEmail, setAccountEmail] = useState<string>(currentUser.email || '');
-  const [accountFee, setAccountFee] = useState<string>(currentUser.consultationFee ? String(currentUser.consultationFee) : '800');
-  const [accountQualification, setAccountQualification] = useState<string>(currentUser.qualification || '');
-  const [accountSpecialty, setAccountSpecialty] = useState<string>(currentUser.specialization || '');
-  const [accountExperience, setAccountExperience] = useState<string>(currentUser.experienceYears ? String(currentUser.experienceYears) : '10');
-  const [accountBio, setAccountBio] = useState<string>(currentUser.bio || '');
+  const [accountName, setAccountName] = useState<string>(currentUser?.name || '');
+  const [accountEmail, setAccountEmail] = useState<string>(currentUser?.email || '');
+  const [accountFee, setAccountFee] = useState<string>(currentUser?.consultationFee ? String(currentUser?.consultationFee) : '');
+  const [accountQualification, setAccountQualification] = useState<string>(currentUser?.qualification || '');
+  const [accountSpecialty, setAccountSpecialty] = useState<string>(currentUser?.specialization || '');
+  const [accountExperience, setAccountExperience] = useState<string>(currentUser?.experienceYears ? String(currentUser?.experienceYears) : '');
+  const [accountBio, setAccountBio] = useState<string>(currentUser?.bio || '');
 
   // --- HANDLERS ---
   const handleLogin = (e: React.FormEvent) => {
@@ -90,10 +92,13 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
     nativeFeedback.tap();
     setTimeout(() => {
       setIsLoggingIn(false);
-      const res = authService.loginDoctor(loginIdentifier, loginRegPin);
-      if (res.user) {
+      const res = authService.loginDoctor(loginIdentifier, loginRegPin, loginCode);
+      if (res.success) {
         onSuccess(res.user);
+        return;
       }
+      setLoginError(res.reason === 'no_account' ? t.noAccountFound : t.codeWrong);
+      nativeFeedback.error();
     }, 400);
   };
 
@@ -114,50 +119,55 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
       errors.regCouncilNumber = 'Medical Council Registration Number (e.g. KMC/MCI/NMC) is mandatory';
     }
 
+    if (!regExperience || !validation.isValidExperience(regExperience).isValid) errors.experience = 'Enter the years of experience';
+    if (!regFee || !validation.isValidFee(regFee).isValid) errors.fee = 'Enter the consultation fee';
+
     if (Object.keys(errors).length > 0) {
       setRegErrors(errors);
       nativeFeedback.warning();
       return;
     }
 
+    const clinic = clinics.find((c) => c.id === regClinicId);
+    const category = categories.find((c) => c.id === regSpecialty);
+    if (!clinic || !category) return;
+
     setIsSubmittingReg(true);
     nativeFeedback.tap();
 
     const languagesArray = regLanguages.split(',').map((l) => l.trim()).filter(Boolean);
 
-    // Register in dbService doctor store
-    const clinic = clinics.find((c) => c.id === regClinicId) || clinics[0];
-    await dbService.createDoctor({
+    const doctor = await dbService.createDoctor({
       name: regName.startsWith('Dr.') ? regName : `Dr. ${regName}`,
-      categoryId: 'cat-cardio',
-      specialization: regSpecialty,
+      categoryId: category.id,
+      contactNumber: regPhone,
+      specialization: category.name,
       regNumber: regCouncilNumber.trim(),
       councilName: 'State Medical Council / National Medical Commission',
-      experienceYears: parseInt(regExperience) || 5,
+      experienceYears: Number(regExperience),
       qualification: regQualification,
-      consultationFee: parseInt(regFee) || 500,
-      languages: languagesArray.length > 0 ? languagesArray : ['English', 'Hindi'],
-      bio: regBio || `Senior Consultant in ${regSpecialty} with ${regExperience} years of clinical practice.`,
-      clinicId: clinic ? clinic.id : 'cln-001',
-      clinicName: clinic ? clinic.name : 'Apollo Clinic',
+      consultationFee: Number(regFee),
+      languages: languagesArray,
+      bio: regBio.trim(),
+      clinicId: clinic.id,
+      clinicName: clinic.name,
       availableDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-      rating: 5.0,
-      totalReviews: 1,
     });
 
     // Register in authService user profile
     const user = authService.registerDoctorUser({
+      id: doctor.id,
       name: regName,
       phone: regPhone,
       email: regEmail,
       regNumber: regCouncilNumber.trim(),
       qualification: regQualification,
-      specialization: regSpecialty,
-      experienceYears: parseInt(regExperience) || 5,
-      consultationFee: parseInt(regFee) || 500,
+      specialization: category.name,
+      experienceYears: Number(regExperience),
+      consultationFee: Number(regFee),
       bio: regBio,
       languages: languagesArray,
-      associatedClinicId: clinic ? clinic.id : 'cln-001',
+      associatedClinicId: clinic.id,
     });
 
     setIsSubmittingReg(false);
@@ -165,13 +175,13 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
   };
 
   const handleSaveAccount = () => {
-    const updated = authService.updateCurrentUser({
+    authService.updateCurrentUser({
       name: accountName.startsWith('Dr.') ? accountName : `Dr. ${accountName}`,
       email: accountEmail,
-      consultationFee: parseInt(accountFee) || 800,
+      consultationFee: Number(accountFee) || undefined,
       qualification: accountQualification,
       specialization: accountSpecialty,
-      experienceYears: parseInt(accountExperience) || 10,
+      experienceYears: Number(accountExperience) || undefined,
       bio: accountBio,
     });
     setEditProfile(false);
@@ -181,7 +191,7 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Mode Switcher */}
-      <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+      {mode !== 'account' && <div className="flex items-center justify-between border-b border-slate-100 pb-2">
         <div className="flex items-center space-x-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
           <button
             type="button"
@@ -201,17 +211,8 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
           >
             Doctor Onboarding
           </button>
-          <button
-            type="button"
-            onClick={() => { onModeChange('account'); nativeFeedback.tap(); }}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-              mode === 'account' ? 'bg-white text-[#003d9b] shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Doctor Chamber Account
-          </button>
         </div>
-      </div>
+      </div>}
 
       {/* 1. DOCTOR LOGIN */}
       {mode === 'login' && (
@@ -239,20 +240,33 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
                 required
                 value={loginIdentifier}
                 onChange={(e) => setLoginIdentifier(e.target.value)}
-                placeholder="98200 11223 or dr.sengupta@apollo.in"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-medium focus:border-[#003d9b] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Medical Council Reg # / Chamber PIN</label>
+              <label className="block text-slate-700 font-bold mb-1">Medical Council Reg #</label>
               <input
                 type="text"
                 required
                 value={loginRegPin}
                 onChange={(e) => setLoginRegPin(e.target.value)}
-                placeholder="KMC/2012/89402"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono focus:border-[#003d9b] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="doctor-login-code" className="block text-slate-700 font-bold mb-1">{t.codeLabel}</label>
+              <input
+                id="doctor-login-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+                maxLength={6}
+                value={loginCode}
+                onChange={(e) => setLoginCode(e.target.value.replace(/\D/g, ''))}
+                className="w-full min-h-12 bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono focus:border-[#003d9b] focus:outline-none"
               />
             </div>
 
@@ -270,13 +284,6 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
             </button>
           </form>
 
-          {/* Biometric Enclave Option for Doctor Chamber */}
-          <div className="pt-2 border-t border-slate-100">
-            <BiometricAuthCard
-              targetRole="doctor"
-              onSuccess={(user) => onSuccess(user)}
-            />
-          </div>
         </div>
       )}
 
@@ -301,7 +308,6 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
                 required
                 value={regName}
                 onChange={(e) => setRegName(e.target.value)}
-                placeholder="Dr. Tanmay Joshi"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
               />
               {regErrors.name && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.name}</p>}
@@ -314,7 +320,6 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
                 required
                 value={regCouncilNumber}
                 onChange={(e) => setRegCouncilNumber(e.target.value)}
-                placeholder="KMC/2024/99102"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono font-bold focus:border-[#003d9b] focus:outline-none"
               />
               {regErrors.regCouncilNumber && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.regCouncilNumber}</p>}
@@ -327,7 +332,6 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
                 required
                 value={regPhone}
                 onChange={(e) => setRegPhone(e.target.value)}
-                placeholder="98200 99887"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono focus:border-[#003d9b] focus:outline-none"
               />
               {regErrors.phone && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.phone}</p>}
@@ -340,7 +344,6 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
                 required
                 value={regEmail}
                 onChange={(e) => setRegEmail(e.target.value)}
-                placeholder="dr.tanmay@apollo.in"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
               />
               {regErrors.email && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.email}</p>}
@@ -360,14 +363,18 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
 
             <div>
               <label className="block text-slate-700 font-bold mb-1">Primary Specialty / Discipline</label>
-              <input
-                type="text"
+              <select
                 required
+                aria-label="Primary specialty"
                 value={regSpecialty}
                 onChange={(e) => setRegSpecialty(e.target.value)}
-                placeholder="Cardiologist, Neurologist, etc."
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
-              />
+              >
+                <option value="">Choose a specialty</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -379,6 +386,7 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
                   onChange={(e) => setRegExperience(e.target.value)}
                   className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
                 />
+                {regErrors.experience && <p className="text-rose-700 text-sm mt-0.5">{regErrors.experience}</p>}
               </div>
               <div>
                 <label className="block text-slate-700 font-bold mb-1">OPD Fee (₹)</label>
@@ -388,6 +396,7 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
                   onChange={(e) => setRegFee(e.target.value)}
                   className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono focus:border-[#003d9b] focus:outline-none"
                 />
+                {regErrors.fee && <p className="text-rose-700 text-sm mt-0.5">{regErrors.fee}</p>}
               </div>
             </div>
 
@@ -396,8 +405,11 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
               <select
                 value={regClinicId}
                 onChange={(e) => setRegClinicId(e.target.value)}
+                required
+                aria-label="Primary clinic"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
               >
+                <option value="">Choose a clinic</option>
                 {clinics.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.area})
@@ -446,22 +458,17 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
           {/* Info Card */}
           <div className="bg-white border border-[#c3c6d6] rounded-2xl p-4 shadow-xs flex items-start justify-between">
             <div className="flex items-center space-x-3">
-              <img
-                src={currentUser.avatarUrl || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=120&q=80'}
-                alt={currentUser.name}
-                referrerPolicy="no-referrer"
-                className="w-12 h-12 rounded-2xl object-cover border border-slate-200"
-              />
+              <Avatar name={currentUser?.name ?? ''} />
               <div>
                 <div className="flex items-center space-x-1.5">
-                  <h4 className="text-sm font-extrabold text-[#0b1c30]">{currentUser.name}</h4>
+                  <h4 className="text-sm font-extrabold text-[#0b1c30]">{currentUser?.name}</h4>
                   <span className="bg-[#eff4ff] text-[#003d9b] text-[10px] font-bold px-1.5 py-0.5 rounded border border-[#d3e4fe]">
-                    {currentUser.specialization || 'Cardiologist'}
+                    {currentUser?.specialization}
                   </span>
                 </div>
-                <p className="text-slate-500 text-[11px]">{currentUser.qualification || 'MBBS, MD'}</p>
+                <p className="text-slate-500 text-[11px]">{currentUser?.qualification}</p>
                 <p className="text-[#003d9b] font-mono text-[10px] mt-0.5">
-                  Council Reg: {currentUser.regNumber || 'KMC/2012/89402'} &bull; Fee: ₹{currentUser.consultationFee || 800}
+                  Council Reg: {currentUser?.regNumber || '-'} &bull; Fee: ₹{currentUser?.consultationFee ?? '-'}
                 </p>
               </div>
             </div>
@@ -542,11 +549,6 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
             </div>
           )}
 
-          {/* Biometric Passkey Chamber Enclave */}
-          <BiometricAuthCard
-            targetRole="doctor"
-            onSuccess={(user) => onSuccess(user)}
-          />
         </div>
       )}
     </div>

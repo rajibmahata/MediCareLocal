@@ -7,7 +7,6 @@ import {
   ShieldCheck, 
   CheckCircle2, 
   RotateCw, 
-  Fingerprint, 
   FileText, 
   UploadCloud, 
   Edit3, 
@@ -15,19 +14,22 @@ import {
   Plus, 
   AlertCircle 
 } from 'lucide-react';
+import { Avatar } from '../shared/Avatar';
 import { authService, UserProfile } from '../../services/authService';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { validation } from '../../utils/validation';
-import { BiometricAuthCard } from './BiometricAuthCard';
+import type { TranslationDict } from '../../services/i18n';
 
 interface ClinicAuthViewProps {
+  t: TranslationDict;
   mode: 'login' | 'register' | 'account';
   onModeChange: (mode: 'login' | 'register' | 'account') => void;
   onSuccess: (user: UserProfile) => void;
 }
 
 export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
+  t,
   mode,
   onModeChange,
   onSuccess,
@@ -35,8 +37,8 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
   const currentUser = authService.getCurrentUser();
 
   // --- LOGIN STATE ---
-  const [loginIdentifier, setLoginIdentifier] = useState<string>('08025531001');
-  const [loginPin, setLoginPin] = useState<string>('560034');
+  const [loginIdentifier, setLoginIdentifier] = useState<string>('');
+  const [loginCode, setLoginCode] = useState<string>('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
 
@@ -44,27 +46,26 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
   const [regName, setRegName] = useState<string>('');
   const [regPhone, setRegPhone] = useState<string>('');
   const [regEmail, setRegEmail] = useState<string>('');
-  const [regLicense, setRegLicense] = useState<string>('CEA/KA/BLR/2025/1402');
+  const [regLicense, setRegLicense] = useState<string>('');
   const [regAddress, setRegAddress] = useState<string>('');
-  const [regArea, setRegArea] = useState<string>('Indiranagar, Bengaluru');
-  const [regPinCode, setRegPinCode] = useState<string>('560038');
-  const [regFacilities, setRegFacilities] = useState<string>('Pharmacy Attached, ECG, Digital X-Ray, Wheelchair Access, Pathology Lab');
-  const [regHours, setRegHours] = useState<string>('08:00 AM - 09:00 PM');
-  const [regManagerName, setRegManagerName] = useState<string>('Desk Officer');
-  const [regChambers, setRegChambers] = useState<string>('4');
-  const [regDocName, setRegDocName] = useState<string | null>(null);
+  const [regArea, setRegArea] = useState<string>('');
+  const [regPinCode, setRegPinCode] = useState<string>('');
+  const [regFacilities, setRegFacilities] = useState<string>('');
+  const [regHours, setRegHours] = useState<string>('');
+  const [regManagerName, setRegManagerName] = useState<string>('');
+  const [regChambers, setRegChambers] = useState<string>('');
   const [regErrors, setRegErrors] = useState<Record<string, string>>({});
   const [isSubmittingReg, setIsSubmittingReg] = useState<boolean>(false);
 
   // --- ACCOUNT MANAGEMENT STATE ---
   const [editProfile, setEditProfile] = useState<boolean>(false);
-  const [accountName, setAccountName] = useState<string>(currentUser.name || '');
-  const [accountEmail, setAccountEmail] = useState<string>(currentUser.email || '');
-  const [accountAddress, setAccountAddress] = useState<string>(currentUser.address || '');
-  const [accountPin, setAccountPin] = useState<string>(currentUser.pinCode || '');
-  const [accountHours, setAccountHours] = useState<string>(currentUser.openingHours || '08:00 AM - 09:00 PM');
-  const [accountManager, setAccountManager] = useState<string>(currentUser.deskManagerName || 'Operations Desk');
-  const [accountChambers, setAccountChambers] = useState<string>(currentUser.chamberCount ? String(currentUser.chamberCount) : '4');
+  const [accountName, setAccountName] = useState<string>(currentUser?.name || '');
+  const [accountEmail, setAccountEmail] = useState<string>(currentUser?.email || '');
+  const [accountAddress, setAccountAddress] = useState<string>(currentUser?.address || '');
+  const [accountPin, setAccountPin] = useState<string>(currentUser?.pinCode || '');
+  const [accountHours, setAccountHours] = useState<string>(currentUser?.openingHours || '');
+  const [accountManager, setAccountManager] = useState<string>(currentUser?.deskManagerName || '');
+  const [accountChambers, setAccountChambers] = useState<string>(currentUser?.chamberCount ? String(currentUser?.chamberCount) : '');
 
   // --- HANDLERS ---
   const handleLogin = (e: React.FormEvent) => {
@@ -79,10 +80,13 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
     nativeFeedback.tap();
     setTimeout(() => {
       setIsLoggingIn(false);
-      const res = authService.loginClinic(loginIdentifier);
-      if (res.user) {
+      const res = authService.loginClinic(loginIdentifier, loginCode);
+      if (res.success) {
         onSuccess(res.user);
+        return;
       }
+      setLoginError(res.reason === 'no_account' ? t.noAccountFound : t.codeWrong);
+      nativeFeedback.error();
     }, 400);
   };
 
@@ -107,6 +111,10 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
       errors.regAddress = 'Street address is required';
     }
 
+    if (!/^[1-9]\d{5}$/.test(regPinCode.trim())) errors.pinCode = 'Enter a 6-digit PIN code';
+    if (!regArea.trim()) errors.area = 'Enter the area';
+    if (!regHours.trim()) errors.hours = 'Enter the opening hours';
+
     if (Object.keys(errors).length > 0) {
       setRegErrors(errors);
       nativeFeedback.warning();
@@ -119,23 +127,23 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
     const facilitiesArray = regFacilities.split(',').map((f) => f.trim()).filter(Boolean);
 
     // Save in dbService
-    await dbService.registerClinic({
+    const clinic = await dbService.registerClinic({
       name: regName.trim(),
       email: regEmail.trim(),
       phone: `+91 ${regPhone.trim()}`,
       geo: { lat: 12.9716, lng: 77.5946 },
       address: regAddress.trim(),
-      area: regArea.trim() || 'Bengaluru, Karnataka',
+      area: regArea.trim(),
       pinCode: regPinCode.trim(),
       serviceRadiusKm: 6,
-      facilities: facilitiesArray.length > 0 ? facilitiesArray : ['General OPD', 'ECG Room'],
-      openingHours: regHours,
+      facilities: facilitiesArray,
+      openingHours: regHours.trim(),
       registrationNumber: regLicense.trim(),
-      licenseDocUrl: regDocName ? 'https://example.com/license.pdf' : undefined,
     });
 
     // Save in authService user profile
     const user = authService.registerClinicUser({
+      id: clinic.id,
       name: regName,
       phone: regPhone,
       email: regEmail,
@@ -145,7 +153,7 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
       facilities: facilitiesArray,
       openingHours: regHours,
       deskManagerName: regManagerName,
-      chamberCount: parseInt(regChambers) || 4,
+      chamberCount: Number(regChambers) || undefined,
     });
 
     setIsSubmittingReg(false);
@@ -153,14 +161,14 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
   };
 
   const handleSaveAccount = () => {
-    const updated = authService.updateCurrentUser({
+    authService.updateCurrentUser({
       name: accountName,
       email: accountEmail,
       address: accountAddress,
       pinCode: accountPin,
       openingHours: accountHours,
       deskManagerName: accountManager,
-      chamberCount: parseInt(accountChambers) || 4,
+      chamberCount: Number(accountChambers) || undefined,
     });
     setEditProfile(false);
     nativeFeedback.success();
@@ -169,7 +177,7 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Mode Switcher */}
-      <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+      {mode !== 'account' && <div className="flex items-center justify-between border-b border-slate-100 pb-2">
         <div className="flex items-center space-x-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
           <button
             type="button"
@@ -189,17 +197,8 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
           >
             Register Establishment
           </button>
-          <button
-            type="button"
-            onClick={() => { onModeChange('account'); nativeFeedback.tap(); }}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-              mode === 'account' ? 'bg-white text-[#003d9b] shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Clinic Account &amp; Licensing
-          </button>
         </div>
-      </div>
+      </div>}
 
       {/* 1. CLINIC LOGIN */}
       {mode === 'login' && (
@@ -227,20 +226,22 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                 required
                 value={loginIdentifier}
                 onChange={(e) => setLoginIdentifier(e.target.value)}
-                placeholder="08025531001 or frontdesk.koramangala@apolloclinic.com"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-medium focus:border-[#003d9b] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Desk Security PIN / PIN Code</label>
+              <label htmlFor="clinic-login-code" className="block text-slate-700 font-bold mb-1">{t.codeLabel}</label>
               <input
-                type="password"
+                id="clinic-login-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
                 required
-                value={loginPin}
-                onChange={(e) => setLoginPin(e.target.value)}
-                placeholder="••••••"
-                className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono tracking-wider focus:border-[#003d9b] focus:outline-none"
+                maxLength={6}
+                value={loginCode}
+                onChange={(e) => setLoginCode(e.target.value.replace(/\D/g, ''))}
+                className="w-full min-h-12 bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono focus:border-[#003d9b] focus:outline-none"
               />
             </div>
 
@@ -258,13 +259,6 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
             </button>
           </form>
 
-          {/* Biometric Passkey Chamber Enclave */}
-          <div className="pt-2 border-t border-slate-100">
-            <BiometricAuthCard
-              targetRole="clinic"
-              onSuccess={(user) => onSuccess(user)}
-            />
-          </div>
         </div>
       )}
 
@@ -289,7 +283,6 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                 required
                 value={regName}
                 onChange={(e) => setRegName(e.target.value)}
-                placeholder="e.g. Fortis MedCentre Koramangala"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
               />
               {regErrors.name && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.name}</p>}
@@ -302,7 +295,6 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                 required
                 value={regLicense}
                 onChange={(e) => setRegLicense(e.target.value)}
-                placeholder="CEA/KA/BLR/2025/1402"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono font-bold focus:border-[#003d9b] focus:outline-none"
               />
               {regErrors.regLicense && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.regLicense}</p>}
@@ -315,7 +307,6 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                 required
                 value={regPhone}
                 onChange={(e) => setRegPhone(e.target.value)}
-                placeholder="98200 45678"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono focus:border-[#003d9b] focus:outline-none"
               />
               {regErrors.phone && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.phone}</p>}
@@ -328,7 +319,6 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                 required
                 value={regEmail}
                 onChange={(e) => setRegEmail(e.target.value)}
-                placeholder="desk@fortismedcentre.in"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
               />
               {regErrors.email && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.email}</p>}
@@ -340,7 +330,6 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                 type="text"
                 value={regManagerName}
                 onChange={(e) => setRegManagerName(e.target.value)}
-                placeholder="Rajesh Nair"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
               />
             </div>
@@ -365,7 +354,6 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
               required
               value={regAddress}
               onChange={(e) => setRegAddress(e.target.value)}
-              placeholder="e.g. 100ft Road, HAL 2nd Stage, Indiranagar"
               className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
             />
             {regErrors.regAddress && <p className="text-rose-600 text-[10px] mt-0.5">{regErrors.regAddress}</p>}
@@ -378,9 +366,9 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                 type="text"
                 value={regArea}
                 onChange={(e) => setRegArea(e.target.value)}
-                placeholder="Indiranagar, Bengaluru"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
               />
+              {regErrors.area && <p className="text-rose-700 text-sm mt-0.5">{regErrors.area}</p>}
             </div>
             <div>
               <label className="block text-slate-700 font-bold mb-1">PIN Code</label>
@@ -389,9 +377,9 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
                 maxLength={6}
                 value={regPinCode}
                 onChange={(e) => setRegPinCode(e.target.value)}
-                placeholder="560038"
                 className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 font-mono focus:border-[#003d9b] focus:outline-none"
               />
+              {regErrors.pinCode && <p className="text-rose-700 text-sm mt-0.5">{regErrors.pinCode}</p>}
             </div>
           </div>
 
@@ -415,6 +403,7 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
               placeholder="08:00 AM - 09:00 PM (Mon-Sat)"
               className="w-full bg-white border border-[#c3c6d6] rounded-xl px-3 py-2 text-slate-800 focus:border-[#003d9b] focus:outline-none"
             />
+            {regErrors.hours && <p className="text-rose-700 text-sm mt-0.5">{regErrors.hours}</p>}
           </div>
 
           <button
@@ -434,22 +423,15 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
           {/* Info Card */}
           <div className="bg-white border border-[#c3c6d6] rounded-2xl p-4 shadow-xs flex items-start justify-between">
             <div className="flex items-center space-x-3">
-              <img
-                src={currentUser.avatarUrl || 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=120&q=80'}
-                alt={currentUser.name}
-                referrerPolicy="no-referrer"
-                className="w-12 h-12 rounded-2xl object-cover border border-slate-200"
-              />
+              <Avatar name={currentUser?.name ?? ''} />
               <div>
                 <div className="flex items-center space-x-1.5">
-                  <h4 className="text-sm font-extrabold text-[#0b1c30]">{currentUser.name}</h4>
-                  <span className="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-1.5 py-0.5 rounded border border-emerald-200">
-                    Licensed
-                  </span>
+                  <h4 className="text-sm font-extrabold text-[#0b1c30]">{currentUser?.name}</h4>
+                  
                 </div>
-                <p className="text-slate-500 text-[11px]">{currentUser.address || '80 Feet Road, Koramangala'}</p>
+                <p className="text-slate-500 text-[11px]">{currentUser?.address}</p>
                 <p className="text-[#003d9b] font-mono text-[10px] mt-0.5">
-                  License: {currentUser.clinicRegistrationNumber || 'CEA/KA/BLR/2024/0981'} &bull; Chambers: {currentUser.chamberCount || 6}
+                  License: {currentUser?.clinicRegistrationNumber || '-'} &bull; Chambers: {currentUser?.chamberCount ?? '-'}
                 </p>
               </div>
             </div>
@@ -520,11 +502,6 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
             </div>
           )}
 
-          {/* Biometric Passkey Chamber Enclave */}
-          <BiometricAuthCard
-            targetRole="clinic"
-            onSuccess={(user) => onSuccess(user)}
-          />
         </div>
       )}
     </div>

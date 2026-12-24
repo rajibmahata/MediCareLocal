@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { 
   Search, 
   MapPin, 
-  Sparkles, 
   Star, 
   Clock, 
   ShieldCheck, 
@@ -11,9 +10,8 @@ import {
   Crosshair, 
   Calendar, 
   Phone, 
-  CheckCircle2,
   Stethoscope,
-  Activity,
+  UserRound,
   AlertCircle,
   Ticket
 } from 'lucide-react';
@@ -21,18 +19,29 @@ import { Clinic, Doctor, DoctorCategory, Booking, LanguageCode } from '../../typ
 import { TRANSLATIONS } from '../../services/i18n';
 import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
-import { triageSymptomsOffline } from '../../services/aiTriage';
-import { AiTriageAssistantModal } from '../ai/AiTriageAssistantModal';
+import type { UserProfile } from '../../services/authService';
+import { Avatar } from '../shared/Avatar';
+import { SpecialtyHelper } from './SpecialtyHelper';
+
+type Point = Clinic['geo'];
+
+/** Straight-line distance is enough to pick the nearest clinic. */
+function distance(a: Point, b: Point): number {
+  const lng = (a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(a.lat - b.lat, lng);
+}
 
 interface PatientHomeProps {
+  user: UserProfile | null;
   currentLanguage: LanguageCode;
   onSelectClinic: (clinic: Clinic) => void;
   onSelectDoctor: (doctor: Doctor, clinic: Clinic) => void;
   onOpenMyBookings: () => void;
-  onOpenAccount?: () => void;
+  onOpenAccount: () => void;
 }
 
 export const PatientHome: React.FC<PatientHomeProps> = ({
+  user,
   currentLanguage,
   onSelectClinic,
   onSelectDoctor,
@@ -46,63 +55,52 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
   const [activeBookings, setActiveBookings] = useState<Booking[]>([]);
 
   // Search & Filters State
-  const [searchQuery, setSearchQuery] = useState<string>('560034');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [symptomInput, setSymptomInput] = useState<string>('');
-  const [triageSuggestion, setTriageSuggestion] = useState<string | null>(null);
+  const [locationFailed, setLocationFailed] = useState<boolean>(false);
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [filterRating4Plus, setFilterRating4Plus] = useState<boolean>(false);
   const [filterBudgetUnder500, setFilterBudgetUnder500] = useState<boolean>(false);
-  const [showAiModal, setShowAiModal] = useState<boolean>(false);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     const [cList, dList, catList, bList] = await Promise.all([
       dbService.getApprovedClinics(),
       dbService.getDoctors(),
       dbService.getCategories(),
-      dbService.getBookings(),
+      user ? dbService.getBookingsByPatient(user.phone) : [],
     ]);
     setClinics(cList);
     setDoctors(dList);
     setCategories(catList);
     setActiveBookings(bList.filter((b) => b.status === 'waiting' || b.status === 'in_progress' || b.status === 'booked'));
-  };
+  }, [user]);
 
-  const handleSymptomTriage = () => {
-    if (!symptomInput.trim()) return;
-    nativeFeedback.tap();
-    const result = triageSymptomsOffline(symptomInput);
-    setSelectedCategory(result.suggestedCategoryId);
-    setTriageSuggestion(`${result.categoryName} (${result.reasoning})`);
-  };
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const handleDetectLocation = () => {
     nativeFeedback.tap();
-    setIsLocating(true);
-    if ('geolocation' in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        () => {
-          setIsLocating(false);
-          setSearchQuery('560034'); // Koramangala Bengaluru sample PIN
-          nativeFeedback.success();
-        },
-        () => {
-          // Simulated fallback location
-          setTimeout(() => {
-            setIsLocating(false);
-            setSearchQuery('560034');
-            nativeFeedback.success();
-          }, 600);
-        }
-      );
-    } else {
-      setIsLocating(false);
-      setSearchQuery('560034');
+    setLocationFailed(false);
+    if (!('geolocation' in navigator) || clinics.length === 0) {
+      setLocationFailed(true);
+      return;
     }
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const here = { lat: coords.latitude, lng: coords.longitude };
+        const nearest = clinics.reduce((a, b) => (distance(here, b.geo) < distance(here, a.geo) ? b : a));
+        setIsLocating(false);
+        setSearchQuery(nearest.pinCode);
+        nativeFeedback.success();
+      },
+      () => {
+        setIsLocating(false);
+        setLocationFailed(true);
+      },
+      { timeout: 10_000 },
+    );
   };
 
   // Filter logic
@@ -142,18 +140,6 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
     return true;
   });
 
-  if (showAiModal) {
-    return (
-      <AiTriageAssistantModal
-        onClose={() => setShowAiModal(false)}
-        onSelectDoctor={(doc) => {
-          const cln = clinics.find((c) => doc.associatedClinicIds.includes(c.id)) || clinics[0];
-          onSelectDoctor(doc, cln);
-        }}
-      />
-    );
-  }
-
   return (
     <div className="space-y-4">
       {/* Sticky Active Queue Banner if user has live tokens */}
@@ -184,7 +170,7 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
         </div>
       )}
 
-      {/* Patient Health Profile & My Bookings Quick Navigation Bar */}
+      {/* My Bookings and Account Quick Navigation Bar */}
       <div className="grid grid-cols-2 gap-2">
         <button
           onClick={() => { onOpenMyBookings(); nativeFeedback.tap(); }}
@@ -200,15 +186,15 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
         </button>
 
         <button
-          onClick={() => { if (onOpenAccount) onOpenAccount(); nativeFeedback.tap(); }}
+          onClick={() => { onOpenAccount(); nativeFeedback.tap(); }}
           className="bg-white border border-slate-200/80 hover:border-[#003d9b]/40 p-3 rounded-2xl flex items-center space-x-2.5 text-left transition-all cursor-pointer shadow-xs group"
         >
           <div className="w-8 h-8 rounded-xl bg-[#eff4ff] text-[#003d9b] flex items-center justify-center group-hover:bg-[#003d9b] group-hover:text-white transition-colors">
-            <Activity className="w-4 h-4" />
+            <UserRound className="w-4 h-4" />
           </div>
           <div>
-            <h4 className="text-xs font-extrabold text-slate-900 leading-tight">Customer Account</h4>
-            <p className="text-[10px] text-slate-500">Family &amp; Health Records</p>
+            <h4 className="text-xs font-extrabold text-slate-900 leading-tight">{t.myAccount}</h4>
+            <p className="text-[10px] text-slate-500">{t.accountInfo}</p>
           </div>
         </button>
       </div>
@@ -249,8 +235,10 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
           )}
         </div>
 
-        {/* Quick Indian Metros PIN Shortcuts */}
-        <div className="flex items-center space-x-1.5 overflow-x-auto no-scrollbar text-[11px] pt-0.5">
+        {locationFailed && <p role="alert" className="text-sm font-semibold text-rose-700">{t.locationFailed}</p>}
+
+        {/* PIN codes that have invented clinics */}
+        {__DEMO__ && <div className="flex items-center space-x-1.5 overflow-x-auto no-scrollbar text-[11px] pt-0.5">
           <span className="text-slate-400 font-semibold text-[10px] whitespace-nowrap uppercase tracking-wider">Quick PIN:</span>
           {[
             { pin: '560034', label: 'Bengaluru' },
@@ -271,54 +259,10 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
               {item.label} ({item.pin})
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
-      {/* AI Smart Symptom Assistant Triage Bar */}
-      <div className="bg-gradient-to-br from-teal-50 via-white to-emerald-50 p-4 rounded-3xl border border-teal-100 space-y-2.5 shadow-xs">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <div className="w-6 h-6 rounded-lg bg-teal-100 flex items-center justify-center text-teal-700">
-              <Sparkles className="w-3.5 h-3.5" />
-            </div>
-            <span className="text-xs font-extrabold text-slate-800">AI Symptom Assistant & Specialist Matcher</span>
-          </div>
-          <button
-            onClick={() => { setShowAiModal(true); nativeFeedback.tap(); }}
-            className="bg-white hover:bg-teal-50 border border-teal-200 text-teal-700 text-[10px] font-bold px-2.5 py-1 rounded-xl flex items-center space-x-1 transition-all shadow-xs"
-          >
-            <span>Guided Chat</span>
-            <Sparkles className="w-3 h-3 text-teal-600" />
-          </button>
-        </div>
-
-        <div className="flex items-center space-x-2">
-          <input
-            type="text"
-            value={symptomInput}
-            onChange={(e) => setSymptomInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSymptomTriage()}
-            placeholder="Type symptoms (e.g. fever & cough, knee joint swelling, baby rash)..."
-            className="flex-1 bg-white border border-slate-200 focus:border-teal-500 rounded-2xl px-3.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none shadow-xs"
-          />
-          <button
-            onClick={handleSymptomTriage}
-            className="bg-teal-600 hover:bg-teal-700 text-white font-bold px-3.5 py-2 rounded-2xl text-xs flex items-center space-x-1 shrink-0 shadow-xs active:scale-95 transition-all"
-          >
-            <span>Match</span>
-          </button>
-        </div>
-
-        {triageSuggestion && (
-          <div className="bg-teal-50 border border-teal-200 p-2.5 rounded-2xl text-[11px] text-teal-900 flex items-start space-x-2">
-            <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-bold">Recommended Specialist: </span>
-              <span>{triageSuggestion}</span>
-            </div>
-          </div>
-        )}
-      </div>
+      <SpecialtyHelper t={t} categories={categories} onSuggest={setSelectedCategory} />
 
       {/* Specialties Horizontal Scroll Chips */}
       <div className="space-y-2">
@@ -398,15 +342,15 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
         {filteredClinics.length === 0 ? (
           <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center space-y-3 shadow-xs">
             <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
-            <h4 className="text-sm font-bold text-slate-800">No clinics found in PIN &quot;{searchQuery}&quot;</h4>
+            <h4 className="text-sm font-bold text-slate-800">{t.noClinics}</h4>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Try searching another nearby PIN code (e.g. 560034 Koramangala or 110016 Hauz Khas) or reset filters.
+              {t.noClinicsHelp}
             </p>
             <button
-              onClick={() => { setSearchQuery('560034'); setSelectedCategory('all'); }}
+              onClick={() => { setSearchQuery(''); setSelectedCategory('all'); setFilterRating4Plus(false); setFilterBudgetUnder500(false); }}
               className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-2xl shadow-xs transition-all"
             >
-              Reset to 560034 (Bengaluru)
+              {t.clearSearch}
             </button>
           </div>
         ) : (
@@ -428,7 +372,7 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
                         <h3 className="text-base font-extrabold text-slate-900 tracking-tight hover:text-teal-700 transition-colors">
                           {clinic.name}
                         </h3>
-                        <ShieldCheck className="w-4 h-4 text-teal-600 shrink-0" aria-label="Verified by Municipal Health Authority" />
+                        <ShieldCheck className="w-4 h-4 text-teal-600 shrink-0" aria-label="Verified" />
                       </div>
 
                       <p className="text-xs text-slate-500 flex items-center space-x-1 mt-1 font-medium">
@@ -479,12 +423,7 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
                       className="bg-white border border-slate-200/80 rounded-2xl p-3.5 flex items-center justify-between hover:border-teal-300 hover:shadow-xs transition-all"
                     >
                       <div className="flex items-center space-x-3">
-                        <img
-                          src={doctor.avatarUrl || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=120&q=80'}
-                          alt={doctor.name}
-                          referrerPolicy="no-referrer"
-                          className="w-12 h-12 rounded-2xl object-cover border border-slate-200 shrink-0"
-                        />
+                        <Avatar name={doctor.name} />
                         <div>
                           <div className="flex items-center space-x-1.5">
                             <h4 className="text-xs font-extrabold text-slate-900">{doctor.name}</h4>
