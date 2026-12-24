@@ -383,7 +383,8 @@ public sealed class ClinicDecisionTests : IAsyncLifetime
         await SaveAdmin("invited@example.com", "ADMIN", [AdminPermissions.Approve], hasPassword: false);
         await Register();
 
-        await Deliver();
+        // The invitation, two admins, and the skip for the clinic.
+        await Deliver(4);
 
         var messages = (await All("fakeMessages")).Where(message => message["template"].AsString.StartsWith("clinic_", StringComparison.Ordinal)).ToList();
         Assert.Equal(["approver@example.com", "root@example.com"], messages.Select(message => message["to"].AsString).Order());
@@ -401,7 +402,8 @@ public sealed class ClinicDecisionTests : IAsyncLifetime
         await Read(await Decide(id, "REJECT", Reason));
         await Read(await Send(HttpMethod.Post, "/clinic/resubmit", Token(UserRole.ClinicAdmin, StaffScope.OfClinic(id))));
 
-        await Deliver();
+        // The invitation, two submissions, and the skips of the rejection by email and SMS.
+        await Deliver(5);
 
         Assert.Contains(await All("fakeMessages"), message => message["template"] == "clinic_submitted" && message["to"] == Email);
 
@@ -417,18 +419,20 @@ public sealed class ClinicDecisionTests : IAsyncLifetime
     public async Task Decided_TellsTheClinicByEmail_AndBySmsWithoutTheReasonOnceThePhoneIsChecked(string action, string template, bool hasReason)
     {
         var id = await RegisterReady();
-        foreach (var step in action switch
+        string[] steps = action switch
         {
             "SUSPEND" => ["APPROVE"],
-            "RESTORE" => new[] { "APPROVE", "SUSPEND" },
+            "RESTORE" => ["APPROVE", "SUSPEND"],
             _ => [],
-        })
+        };
+        foreach (var step in steps)
         {
             await Read(await Decide(id, step, Reason));
         }
 
         await Read(await Decide(id, action, Reason));
-        await Deliver();
+        // The invitation, the submission, and an email and an SMS for each decision. A rejection that counts has no SMS.
+        await Deliver(2 + (2 * (steps.Length + 1)) - (action == "REJECT" ? 1 : 0));
 
         // Only the latest decision is told. The steps before it are over.
         var messages = (await All("fakeMessages")).Where(message => message["to"] != Email || message["template"] != "staff_invited")
@@ -450,7 +454,8 @@ public sealed class ClinicDecisionTests : IAsyncLifetime
         var id = await Register();
         await Read(await Decide(id, "REJECT", Reason));
 
-        await Deliver();
+        // The invitation, and the skips of the submission and of the rejection by email and SMS.
+        await Deliver(4);
 
         Assert.All(await All("fakeMessages"), message => Assert.Equal("staff_invited", message["template"].AsString));
     }
@@ -513,10 +518,16 @@ public sealed class ClinicDecisionTests : IAsyncLifetime
             },
             cancellationToken: Cancel);
 
-    private async Task Deliver()
+    /// <param name="notifications">
+    /// How many messages and skips all events have together. A SENT outbox record is only in the queue, so
+    /// the test waits for the results themselves.
+    /// </param>
+    private async Task Deliver(int notifications)
     {
         await _worker.StartAsync();
-        await Eventually.IsTrue(() => _worker.OutboxIsAll("SENT"));
+        await Eventually.IsTrue(async () =>
+            (await All("notifications")).Count(record => record["status"] == "SENT" || record["status"] == "SKIPPED") >= notifications);
+        Assert.Equal(notifications, (await All("notifications")).Count);
     }
 
     private async Task AssertWrongStatus(string id, params string[] actions)
