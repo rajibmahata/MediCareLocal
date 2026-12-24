@@ -1,0 +1,22 @@
+# Paths are passed through unchanged, so the API sees /api/v1/...
+# Docker DNS is asked again every 10 seconds, so a restarted container is found.
+resolver 127.0.0.11 valid=10s;
+client_max_body_size 6m;
+
+proxy_http_version 1.1;
+proxy_set_header Host $host;
+proxy_set_header X-Real-IP $remote_addr;
+# Replaces the header instead of adding to it, so a caller cannot fake an address.
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header X-Forwarded-Proto $scheme;
+
+location /api/ {
+    set $api_upstream http://api:8080;
+    proxy_pass $api_upstream;
+    proxy_read_timeout 30s;
+}
+
+location / {
+    set $web_upstream http://frontend:8080;
+    proxy_pass $web_upstream;
+}

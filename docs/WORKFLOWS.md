@@ -1,0 +1,133 @@
+# Business Workflows
+
+Every state change below is written once, in the Domain layer. A change that is not drawn here is not allowed and returns `INVALID_STATE_CHANGE`.
+
+## 1. Clinic onboarding
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING: registers, or admin creates
+  PENDING --> ACTIVE: admin approves
+  PENDING --> REJECTED: admin rejects with reason
+  REJECTED --> PENDING: clinic corrects and resubmits
+  ACTIVE --> SUSPENDED: admin suspends with reason
+  SUSPENDED --> ACTIVE: admin restores
+```
+
+1. The clinic fills in name, email, phone, address and PIN, moves the map pin, and accepts the privacy notice.
+2. The email and phone are confirmed.
+3. An admin checks address against PIN, contact details and duplicates. Target: 48 hours.
+4. The clinic is told the result. A rejection says what to fix.
+5. Only an ACTIVE clinic appears in search.
+
+**Example.** Sen Clinic in 700091 registers at 9 pm. The admin sees that the map pin is 14 km from the PIN centre and rejects with the reason "Map location does not match PIN". Dr Sen moves the pin and resubmits. It is approved the next morning.
+
+## 2. Doctor onboarding
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING: clinic adds doctor with registration number
+  PENDING --> VERIFIED: admin checks certificate
+  PENDING --> REJECTED: mismatch, with reason
+  REJECTED --> PENDING: corrected
+  VERIFIED --> SUSPENDED: admin action
+  SUSPENDED --> VERIFIED: restored
+```
+
+1. The clinic enters the details and uploads the certificate. No registration number means the form cannot be saved.
+2. If the registration number and council already exist, a link request goes to that doctor instead.
+3. The admin compares name, number and council with the certificate, and with the public register of the council.
+4. The doctor gets an invitation to set a password.
+5. Changing the registration number later returns the doctor to PENDING.
+
+A doctor is visible when the doctor is VERIFIED **and** the affiliation is ACTIVE **and** the clinic is ACTIVE.
+
+## 3. Availability
+
+1. The doctor, or the clinic for them, sets a weekly pattern for each clinic, such as Monday to Friday, 6 to 9 pm, 15 minutes.
+2. The worker creates sessions and slots 30 days ahead.
+3. The doctor can add a day off or a one-time session.
+4. Overlaps between clinics are refused.
+
+## 4. Slot
+
+```mermaid
+stateDiagram-v2
+  [*] --> OPEN
+  OPEN --> HELD: hold for 5 minutes
+  HELD --> OPEN: released or expired
+  HELD --> HELD: expired hold taken by someone else
+  HELD --> BOOKED: confirmed with a valid token
+  BOOKED --> OPEN: patient cancels
+  OPEN --> BLOCKED: session changed
+  HELD --> BLOCKED: session changed
+  BOOKED --> BLOCKED: session changed, booking flagged
+```
+
+## 5. Booking
+
+```mermaid
+stateDiagram-v2
+  [*] --> CONFIRMED
+  CONFIRMED --> WAITING: patient arrives
+  CONFIRMED --> CANCELLED: patient or clinic cancels
+  CONFIRMED --> NEEDS_RESCHEDULE: doctor changes session
+  CONFIRMED --> NO_SHOW: day end
+  WAITING --> IN_PROGRESS: called in
+  WAITING --> CANCELLED: patient leaves
+  WAITING --> NO_SHOW: day end
+  IN_PROGRESS --> DONE: visit ends
+  NEEDS_RESCHEDULE --> RESCHEDULED: patient picks a new time
+  NEEDS_RESCHEDULE --> CANCELLED: patient declines, or session time passes
+  CONFIRMED --> RESCHEDULED: patient picks a new time
+```
+
+- RESCHEDULED closes the old booking and creates a new CONFIRMED one with a new serial number, in one transaction.
+- At day end, IN_PROGRESS becomes DONE. CONFIRMED and WAITING become NO_SHOW. The front desk can correct a wrong NO_SHOW to DONE until the end of the next day.
+- Serial numbers are given in booking order and are never reused. The queue is sorted by time, then by serial number.
+
+**Example.** Meena and Arun tap 7:30 pm at the same moment. Meena gets the hold. Arun sees "This time was just taken" with the next free times. Meena closes the app without confirming. Five minutes later the time is free, and Arun can book it.
+
+## 6. Schedule change
+
+1. The doctor cancels or moves a session.
+2. In one transaction the session changes, its slots become BLOCKED, and its CONFIRMED bookings become NEEDS_RESCHEDULE.
+3. One `SCHEDULE_CHANGED` event is saved for each affected booking, plus one summary for the clinic, doctor and admin.
+4. The patient gets a link to choose a new time or cancel.
+5. Bookings that are WAITING or IN_PROGRESS block the change. The clinic must close them first.
+
+## 7. Notifications
+
+```mermaid
+flowchart LR
+  A[Transaction saves outbox event] --> B[Worker takes event]
+  B --> C[Queue]
+  C --> D{WhatsApp allowed and possible?}
+  D -->|yes| E[Send WhatsApp]
+  D -->|no| F[Send SMS]
+  E -->|failed, or not delivered in 2 minutes| F
+  B --> G[Email as record]
+```
+
+A failed message is retried 5 times with growing delays, then moves to a dead letter queue that admins can see. The message list is in `NOTIFICATIONS.md`.
+
+## 8. Reviews
+
+1. When a booking becomes DONE, the patient gets a review link, valid for 30 days.
+2. One rating, with optional text.
+3. The rating total changes in the same transaction.
+4. The doctor or clinic can reply, or hide.
+5. A hide uses one of 10. The 11th returns `HIDE_LIMIT_REACHED`. Showing it again is allowed and does not give the hide back.
+
+## 9. Data requests
+
+```mermaid
+stateDiagram-v2
+  [*] --> RECEIVED
+  RECEIVED --> VERIFIED: OTP confirmed
+  VERIFIED --> PROCESSING
+  PROCESSING --> COMPLETED
+  PROCESSING --> REFUSED: legal reason recorded
+```
+
+Erasure removes name, email and phone, cancels future bookings, keeps the rating without the text or name, and keeps an audit record. Details are in `SECURITY_PRIVACY.md`.

@@ -1,0 +1,94 @@
+# Notifications
+
+## 1. Rules
+
+- The outbox event holds ids only. The worker loads the details when sending.
+- WhatsApp needs consent `whatsapp_messages`. Without it, start with SMS.
+- Fallback to SMS when WhatsApp fails or is not delivered in 2 minutes.
+- Email is always sent too when an address exists.
+- One message for each event, person and channel. The unique index enforces it.
+- Never include the specialty, a health detail, or a full phone number.
+- Reminders are not sent between 9 pm and 8 am. Booking and schedule messages are sent at any time.
+- SMS in India needs a registered sender and approved templates (DLT). WhatsApp templates need approval as well. Store the provider template id in `templates`.
+
+## 2. Events and recipients
+
+| Event | Patient | Doctor | Clinic | Admin | Channels |
+|---|---|---|---|---|---|
+| BOOKING_CONFIRMED | Yes | In app | Yes | | WhatsApp or SMS, email |
+| BOOKING_CANCELLED | Yes | In app | Yes | | WhatsApp or SMS, email |
+| SCHEDULE_CHANGED | Yes | Yes | Yes | Yes | WhatsApp or SMS, email |
+| BOOKING_REMINDER | Yes | | | | WhatsApp or SMS |
+| REVIEW_REQUEST | Yes | | | | WhatsApp or email |
+| REVIEW_POSTED | | Yes | Yes | | Email |
+| CLINIC_SUBMITTED | | | Yes | Yes | Email |
+| CLINIC_DECIDED | | | Yes | | WhatsApp or SMS, email |
+| DOCTOR_DECIDED | | Yes | Yes | | Email |
+| AFFILIATION_REQUESTED | | Yes | | | Email, SMS |
+| TICKET_REPLIED | Yes | Yes | Yes | | Email |
+| DATA_REQUEST_DONE | Yes | Yes | Yes | | Email |
+| OTP_CODE | Yes | | | | SMS. Sent directly, not through the outbox, because it must arrive in seconds |
+
+## 3. Starter templates in English
+
+Hindi and Bengali versions need a native reader before approval.
+
+**booking_confirmed, WhatsApp and SMS**
+> Booking confirmed with {doctorName} at {clinicName}, {date} {time}. Serial number {serialNumber}. View or cancel: {link}
+
+**booking_confirmed, email**
+> Subject: Your visit on {date} is confirmed, serial number {serialNumber}
+>
+> Hello {patientName},
+>
+> Your booking is confirmed.
+>
+> Doctor: {doctorName}
+> Clinic: {clinicName}, {clinicAddress}
+> Date and time: {date}, {time}
+> Serial number: {serialNumber}
+>
+> Please arrive 10 minutes early. If your plans change, cancel here so that someone else can use the time: {link}
+>
+> In an emergency, call 112.
+
+**schedule_changed, WhatsApp and SMS**
+> {doctorName} has changed the session on {date} at {clinicName}. Your {time} booking needs a new time. Choose one or cancel: {link}
+
+**booking_cancelled, WhatsApp and SMS**
+> Your booking with {doctorName} on {date} {time} is cancelled. Book again: {link}
+
+**booking_reminder**
+> Reminder: {doctorName}, {clinicName}, {date} {time}. Serial number {serialNumber}. Cannot come? {link}
+
+**review_request**
+> How was your visit to {clinicName}? Leave a rating: {link}. Please do not include medical details.
+
+**clinic_approved, email**
+> Subject: {clinicName} is now live
+>
+> Hello {contactName}, your clinic is approved and people can find it. Next step: add your doctors and their timings. {link}
+
+**clinic_rejected, email**
+> Subject: {clinicName} needs a small correction
+>
+> Hello {contactName}, we could not approve the clinic yet. Reason: {reason}. Correct it here and send it again: {link}
+
+**otp_code, SMS**
+> {code} is your {productName} code. It is valid for 5 minutes. Do not share it.
+
+## 4. Retry
+
+Delays of 30 seconds, 2 minutes, 10 minutes, 1 hour and 6 hours. Then dead letter, and it shows in the admin portal. Do not retry when the provider says the number is invalid.
+
+## 5. Provider interface
+
+```csharp
+public interface INotificationSender
+{
+    NotificationChannel Channel { get; }
+    Task<SendResult> SendAsync(OutgoingMessage message, CancellationToken ct);
+}
+```
+
+A `FakeNotificationSender` writes to the database and is the default outside production, so no test or developer can message a real person by mistake.

@@ -1,0 +1,185 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Projects are created by tasks, so each job waits until its folder exists.
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      backend: ${{ steps.find.outputs.backend }}
+      frontend_dir: ${{ steps.find.outputs.frontend_dir }}
+      ai: ${{ steps.find.outputs.ai }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Documents, tasks, agents and skills agree
+        run: node scripts/validate-setup.mjs
+      - name: Hooks work
+        run: node --test .claude/hooks/tests/hooks.check.mjs
+      - name: Backlog is up to date
+        run: node scripts/tasks.mjs render && git diff --exit-code docs/backlog/BACKLOG.md
+      - name: Shell scripts
+        run: shellcheck -x infra/scripts/*.sh infra/mongo/*.sh
+      - name: Compose files
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          DOMAIN_NAME=example.com docker compose -f compose.yaml -f compose.prod.yaml config --quiet
+      - name: API contract
+        run: pipx run openapi-spec-validator docs/api/openapi.yaml
+      - name: Find projects
+        id: find
+        run: |
+          {
+            echo "backend=$([ -f backend/MediCareLocal.slnx ] && echo true || echo false)"
+            # The existing app is in the repo root until INFRA-02 moves it.
+            echo "frontend_dir=$([ -f frontend/package.json ] && echo frontend || echo .)"
+            echo "ai=$([ -f ai-service/requirements.txt ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+
+  backend:
+    needs: setup
+    if: needs.setup.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore MediCareLocal.slnx
+      - run: dotnet format MediCareLocal.slnx --verify-no-changes --no-restore
+      - run: dotnet build MediCareLocal.slnx -c Release --no-restore
+      - run: dotnet test MediCareLocal.slnx -c Release --no-build
+      - name: Packages with known problems
+        # The command itself always returns 0, so the output is checked.
+        run: |
+          dotnet list MediCareLocal.slnx package --vulnerable --include-transitive | tee audit.txt
+          ! grep -E '\b(High|Critical)\b' audit.txt
+
+  frontend:
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: "${{ needs.setup.outputs.frontend_dir }}" } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run --if-present typecheck
+      - run: bun run test
+      - run: bun run build
+      - name: Packages with known problems
+        # Reported only until INFRA-02 fixes them, then it must pass.
+        continue-on-error: ${{ needs.setup.outputs.frontend_dir == '.' }}
+        run: bun audit --audit-level=high
+
+  ai-service:
+    needs: setup
+    if: needs.setup.outputs.ai == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: ai-service } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: ruff check . && ruff format --check .
+      - run: pytest
+      - run: pip-audit -r requirements.txt
+
+  e2e:
+    needs: [setup, backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+      - name: Start the stack
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait --wait-timeout 300
+      - working-directory: frontend
+        run: bun install --frozen-lockfile && bunx playwright install --with-deps chromium && bun run e2e
+      - if: failure()
+        run: docker compose logs --no-color > compose.log
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure
+          path: |
+            compose.log
+            frontend/playwright-report
+          retention-days: 7
+
+  images:
+    needs: [setup, backend, frontend, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        # Image names must be lower case.
+        run: |
+          cp .env.example .env
+          export IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}" IMAGE_TAG="$GITHUB_SHA"
+          docker compose -f compose.yaml build api worker frontend
+          docker compose -f compose.yaml push api worker frontend
+
+  deploy:
+    needs: images
+    # Off until the server is ready. Set the repository variable DEPLOY_ENABLED to true.
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    concurrency: production
+    env:
+      TARGET: deploy@${{ secrets.VPS_HOST }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: SSH key
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_ed25519
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519
+      - name: Copy compose files and scripts
+        run: rsync -az --relative compose.yaml compose.prod.yaml infra "$TARGET:/opt/medicarelocal/"
+      - name: Deploy, or go back by itself
+        run: ssh "$TARGET" "cd /opt/medicarelocal && bash infra/scripts/deploy.sh $GITHUB_SHA"
+      - name: Check from outside
+        run: curl -fsS --retry 5 --retry-delay 5 "https://${{ vars.DOMAIN_NAME }}/" -o /dev/null

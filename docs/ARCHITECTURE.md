@@ -1,0 +1,123 @@
+# Architecture
+
+## 1. System view
+
+```mermaid
+flowchart TB
+  U[Patient, clinic, doctor, admin browsers] -->|HTTPS 443| N[Nginx]
+  N -->|/| F[Frontend static PWA]
+  N -->|/api/| A[Core API, .NET 10]
+  A --> M[(MongoDB rs0)]
+  A -->|internal only, Phase 3| I[AI service, FastAPI]
+  I --> Q[(Qdrant)]
+  W[Worker, .NET 10] -->|reads outbox| M
+  W <-->|publish and consume| R[[RabbitMQ]]
+  W --> P[WhatsApp, SMS, email provider]
+```
+
+Only Nginx has public ports. Everything else talks on the internal Docker network.
+
+## 2. Components
+
+| Component | Responsibility | Must not |
+|---|---|---|
+| Frontend | One React PWA, four portals by role | Hold business rules that the API does not also enforce |
+| Core API | All rules, all writes from users | Send messages directly |
+| Worker | Outbox publishing, notifications, hold sweeper, day end closing, retention jobs | Expose HTTP, apart from health |
+| AI service | Turns text into search filters | Write to MongoDB, or read personal data |
+| MongoDB | Single source of truth | Be reachable from the internet |
+| RabbitMQ | Work queue between worker parts | Be treated as storage |
+
+## 3. Backend layers
+
+```
+Api -> Application -> Domain
+Worker -> Application -> Domain
+Infrastructure -> Application, Domain
+```
+
+- **Domain:** entities, state machines, rules. No package dependencies.
+- **Application:** use cases and interfaces such as `ISlotRepository` and `INotificationSender`.
+- **Infrastructure:** MongoDB, RabbitMQ, providers, file storage.
+- **Api and Worker:** wiring only.
+
+An architecture test fails the build if a layer points the wrong way.
+
+## 4. Key flow: booking
+
+```mermaid
+sequenceDiagram
+  participant P as Patient
+  participant A as API
+  participant D as MongoDB
+  participant W as Worker
+  P->>A: POST /slots/{id}/hold
+  A->>D: findOneAndUpdate if OPEN or hold expired
+  D-->>A: updated slot, or nothing
+  A-->>P: 200 holdToken, or 409 SLOT_UNAVAILABLE
+  P->>A: OTP login, only if needed
+  P->>A: POST /bookings with holdToken
+  A->>D: transaction: slot BOOKED, serial +1, booking, outbox, audit
+  A-->>P: 201 with serial number
+  W->>D: read outbox
+  W->>W: publish, consume, send with fallback
+```
+
+The rules behind this are in the `booking-integrity` skill and in `WORKFLOWS.md`.
+
+## 5. API conventions
+
+- Base path `/api/v1`. Nginx passes the path through unchanged.
+- The contract is `docs/api/openapi.yaml`. Change it first, then the code.
+- Errors: `{ "error": { "code": "SLOT_UNAVAILABLE", "message": "...", "traceId": "..." } }`. The frontend branches on `code` only.
+- Lists use cursor paging: `?cursor=&limit=`, limit 50 at most.
+- `Idempotency-Key` is required on `POST /bookings`.
+- Times are stored in UTC and shown in Asia/Kolkata. A `serviceDate` is the local calendar date.
+
+## 6. Identity and access
+
+| Role | Login | Second factor |
+|---|---|---|
+| Patient | Phone OTP | Not needed |
+| Doctor | Email and password | Optional |
+| Clinic admin, front desk | Email and password | Required for clinic admin |
+| Platform admin, root admin | Email and password | Required |
+
+- Access token lives 15 minutes, in memory in the browser. Refresh token lives 7 days, in an HttpOnly, Secure, SameSite=Strict cookie, and changes on every use. Reuse of an old one ends the whole session family.
+- Every endpoint names its policy. The default policy denies access.
+- Tenant filters are applied in the repository layer from the token. Another clinic gets 404, not 403, so that ids do not leak.
+
+## 7. Technology choices
+
+| Need | Choice | Note |
+|---|---|---|
+| API | ASP.NET Core minimal APIs or controllers, one style only | INFRA-01 picks controllers |
+| Validation | FluentValidation | |
+| API document | `Microsoft.AspNetCore.OpenApi` | Compared with `openapi.yaml` in CI |
+| Mongo | Official `MongoDB.Driver` | |
+| Password hash | ASP.NET Core Identity `PasswordHasher` | |
+| Logs | Serilog JSON to console | No personal data |
+| Backend tests | xUnit, Testcontainers | Plain xUnit asserts |
+| Frontend data | TanStack Query, generated API types | |
+| Forms | React Hook Form, Zod | |
+| Languages | i18next | |
+| Styles | Tailwind CSS with design tokens | See `DESIGN_BRIEF.md` |
+| Frontend tests | Vitest, Testing Library, Playwright, axe | |
+| Maps | OpenStreetMap data, MapLibre | Check tile usage terms |
+| PIN codes | India Post PIN directory import | See DATA_MODEL |
+
+## 8. Growth path
+
+1. MVP: everything on one VPS.
+2. First pressure point: move MongoDB to its own server or a managed cluster.
+3. Then run more API and worker containers. Both keep no state, and the outbox lease stops double sending.
+4. Do not split the API into microservices until a team needs it.
+
+## 9. Integrations
+
+| Integration | Phase | Note |
+|---|---|---|
+| Messaging provider | 1 | Behind `INotificationSender` |
+| Geocoding | 1 | PIN centre plus a map pin moved by the clinic |
+| HPR, HFR | 3 | `hprId` and `hfrId` fields are reserved. Access rules must be checked with ABDM |
+| Consent Manager | Later | Consent records already hold purpose, version and time |

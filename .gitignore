@@ -1,8 +1,37 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.key
+
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+
+# Node
 node_modules/
-build/
 dist/
+build/
+playwright-report/
+test-results/
 coverage/
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Personal and server files
+.claude/settings.local.json
+CLAUDE.local.md
+.current-tag
+*.enc
 .DS_Store
 *.log
-.env*
-!.env.example
+.idea/

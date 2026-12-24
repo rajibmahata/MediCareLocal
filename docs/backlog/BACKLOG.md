@@ -1,0 +1,414 @@
+# Backlog
+
+Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
+
+## Phase 1
+
+| ID | Task | Agent | Needs | QA | Status |
+|---|---|---|---|---|---|
+| INFRA-01 | Create backend solution | backend-engineer | - | QA-INFRA-01 | In progress |
+| INFRA-02 | Move the existing app to frontend/ | frontend-engineer | - | QA-INFRA-02, QA-MIG-01 | Done |
+| INFRA-03 | Run the full local stack | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-01 | To do |
+| INFRA-04 | Make CI pass on the real projects | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-02 | To do |
+| INFRA-05 | Errors, logs, audit and transactions | backend-engineer | INFRA-03 | QA-INFRA-03, QA-INFRA-04 | To do |
+| DATA-01 | Import PIN codes and starting categories | backend-engineer | INFRA-05 | QA-DATA-01 | To do |
+| AUTH-01 | Patient login with OTP | backend-engineer | INFRA-05 | QA-AUTH-01 | To do |
+| AUTH-02 | Staff login with second factor and invitations | backend-engineer | INFRA-05 | QA-AUTH-02 | To do |
+| AUTH-03 | Refresh tokens and logout | backend-engineer | AUTH-01, AUTH-02 | QA-AUTH-03 | To do |
+| AUTH-04 | Policies and tenant isolation | backend-engineer | AUTH-02 | QA-AUTH-04 | To do |
+| CLINIC-01 | Clinic registration and profile | backend-engineer | AUTH-04, DATA-01 | QA-CLINIC-01, QA-CLINIC-03 | To do |
+| CLINIC-02 | Clinic approval, suspension and admin creation | backend-engineer | CLINIC-01 | QA-CLINIC-02 | To do |
+| DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | To do |
+| DOC-02 | Add doctor and link to clinics | backend-engineer | CLINIC-01, DOC-01 | QA-DOC-02, QA-DOC-04 | To do |
+| DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | To do |
+| SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | To do |
+| SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | To do |
+| BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | To do |
+| BOOK-02 | Hold a slot | backend-engineer | BOOK-01, AUTH-01 | QA-BOOK-02 | To do |
+| BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | To do |
+| BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | To do |
+| BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | To do |
+| BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | To do |
+| BOOK-07 | Suspension flags future bookings | backend-engineer | BOOK-06, CLINIC-02 | QA-CLINIC-04 | To do |
+| NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | To do |
+| NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | To do |
+| NOTIF-03 | Templates and reminders | backend-engineer | NOTIF-02, BOOK-06 | QA-NOTIF-03 | To do |
+| REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | To do |
+| REV-02 | Reply, hide and show | backend-engineer | REV-01 | QA-REV-02, QA-REV-03 | To do |
+| PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | To do |
+| PRIV-02 | Export and erasure | backend-engineer | PRIV-01, REV-01, NOTIF-01 | QA-PRIV-03, QA-PRIV-04 | To do |
+| PRIV-03 | Practise the breach runbook | security-privacy-reviewer | OPS-01 | QA-PRIV-05 | To do |
+| ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | To do |
+| ADMIN-02 | Audit search and failed messages | backend-engineer | ADMIN-01, NOTIF-02 | QA-ADMIN-04 | To do |
+| MIG-01 | Remove medical data and demo shortcuts | frontend-engineer | INFRA-02 | QA-MIG-02 | Done |
+| MIG-02 | Data layer that can use the real API | frontend-engineer | MIG-01, AUTH-03 | QA-MIG-03 | To do |
+| MIG-03 | Delete the Express server and browser database | frontend-engineer | UI-03, UI-04, UI-05, UI-06, UI-07 | QA-MIG-04 | To do |
+| UI-01 | Shared components and languages | frontend-engineer | MIG-01 | QA-UI-01, QA-I18N-01, QA-I18N-02 | In progress |
+| UI-02 | Connect patient search, clinic and doctor screens | frontend-engineer | UI-01, MIG-02, SEARCH-02 | QA-UI-01 | To do |
+| UI-03 | Connect booking, my bookings and review screens | frontend-engineer | UI-02, BOOK-04, REV-01, AUTH-03 | QA-UI-02 | To do |
+| UI-04 | Connect the clinic portal | frontend-engineer | UI-01, MIG-02, BOOK-05, DOC-03, REV-02, AUTH-03 | QA-UI-03 | To do |
+| UI-05 | Connect the doctor portal | frontend-engineer | UI-01, MIG-02, BOOK-06, REV-02, AUTH-03 | QA-UI-04 | To do |
+| UI-06 | Connect the admin portal | frontend-engineer | UI-01, MIG-02, ADMIN-02, AUTH-03 | QA-ADMIN-01, QA-ADMIN-03 | To do |
+| UI-07 | Privacy screens and PWA | frontend-engineer | UI-03, PRIV-02 | QA-PWA-01 | To do |
+| OPS-01 | Prepare the server and first deployment | devops-engineer | INFRA-04 | QA-OPS-01, QA-OPS-03 | To do |
+| OPS-02 | Backup, restore and monitoring | devops-engineer | OPS-01 | QA-OPS-02 | To do |
+| LAUNCH-01 | Load test | qa-engineer | UI-03, OPS-01 | QA-LAUNCH-01 | To do |
+| LAUNCH-02 | Security check | security-privacy-reviewer | MIG-03, OPS-01 | QA-LAUNCH-02 | To do |
+| LAUNCH-03 | Human check and go live | qa-engineer | LAUNCH-01, LAUNCH-02, OPS-02, PRIV-03, BOOK-07, NOTIF-03 | QA-LAUNCH-03 | To do |
+
+## Phase 2
+
+| ID | Task | Agent | Needs | QA | Status |
+|---|---|---|---|---|---|
+| BOOK-08 | Token queue mode and walk-in tokens | backend-engineer | BOOK-05 | QA-BOOK-08 | To do |
+| SUP-01 | Support tickets | backend-engineer | AUTH-04, NOTIF-03 | QA-SUP-01 | To do |
+| UI-08 | Support screens | frontend-engineer | UI-06, UI-03, SUP-01 | QA-SUP-01 | To do |
+
+## Phase 3
+
+| ID | Task | Agent | Needs | QA | Status |
+|---|---|---|---|---|---|
+| AI-01 | AI service with sentence to filters | ai-engineer | SEARCH-02 | QA-AI-01, QA-AI-02 | To do |
+| AI-02 | Anonymous analytics | ai-engineer | AI-01, ADMIN-02 | QA-AI-03 | To do |
+
+## Acceptance criteria
+
+### INFRA-01: Create backend solution
+
+- [ ] Solution and projects match APPLICATION_STRUCTURE.md on .NET 10, with nullable on and warnings as errors
+- [ ] Architecture test proves the layer directions
+- [ ] /health/live and /health/ready exist, and ready checks MongoDB and RabbitMQ
+- [ ] Worker connects, and dotnet MediCareLocal.Worker.dll --health returns 0 only when it is ready
+
+### INFRA-02: Move the existing app to frontend/
+
+- [x] Moved with git mv, so that history stays, and all 115 existing tests still pass
+- [x] Express server and browser database still run as the demo, and nothing else changes for the person
+- [x] Scripts lint (ESLint), typecheck, test, build, e2e and api:types exist. TypeScript is strict
+- [x] Known problems from bun audit are fixed: no high or critical
+- [x] API types are generated from docs/api/openapi.yaml
+
+### INFRA-03: Run the full local stack
+
+- [ ] docker compose up -d --build --wait works from a clean clone with .env.example copied
+- [ ] MongoDB starts as replica set rs0 and a transaction works
+- [ ] Only development ports are open, and only on 127.0.0.1
+- [ ] Data survives docker compose down and up
+
+### INFRA-04: Make CI pass on the real projects
+
+- [ ] Backend, frontend and setup jobs run and pass on a pull request
+- [ ] A broken format, layer rule or test makes CI fail, shown with a test branch
+- [ ] Contract check compares the running API with openapi.yaml
+
+### INFRA-05: Errors, logs, audit and transactions
+
+- [ ] One error shape with code, message and traceId
+- [ ] JSON logs with a filter that removes personal fields
+- [ ] Unit of work that saves changes, audit and outbox in one transaction
+- [ ] Index and data migrations run once at startup and are recorded
+- [ ] Rate limiting middleware with named policies
+
+### DATA-01: Import PIN codes and starting categories
+
+- [ ] Command imports the India Post file and can be run again safely
+- [ ] PIN codes without a location are listed in a report
+- [ ] Starter doctor categories exist in English, Hindi and Bengali
+
+### AUTH-01: Patient login with OTP
+
+- [ ] Limits from SECURITY_PRIVACY.md section 6 are enforced
+- [ ] First login needs name, email, adult confirmation and consent
+- [ ] The code is stored only as a hash
+- [ ] Outside production the code goes to the fake sender
+
+### AUTH-02: Staff login with second factor and invitations
+
+- [ ] Email and password, TOTP for admin roles and clinic admin
+- [ ] Invitation link works once and ends after 72 hours
+- [ ] Password reset gives the same answer for unknown emails
+- [ ] Seed command creates the first root admin
+
+### AUTH-03: Refresh tokens and logout
+
+- [ ] Rotation, reuse detection, HttpOnly cookie
+- [ ] Logout and logout everywhere
+- [ ] Suspending a user ends sessions within 15 minutes
+
+### AUTH-04: Policies and tenant isolation
+
+- [ ] Default policy denies
+- [ ] Tenant filter lives in the repository layer and reads the token
+- [ ] A shared test helper checks every tenant endpoint with a second clinic
+- [ ] A test fails when any endpoint has no policy
+
+### CLINIC-01: Clinic registration and profile
+
+- [ ] Fields from FR-CLN-1, status PENDING
+- [ ] Distance between map pin and PIN centre is calculated and flagged above 10 km
+- [ ] Resubmit after rejection
+- [ ] Own profile, hours and radius can be edited
+
+### CLINIC-02: Clinic approval, suspension and admin creation
+
+- [ ] All arrows of WORKFLOWS section 1 and no others
+- [ ] Reject and suspend need a reason
+- [ ] Admin can create a clinic and invite its owner
+- [ ] Events are saved in the outbox
+
+### DOC-01: Doctor categories
+
+- [ ] Two level tree with name and description by language
+- [ ] Admin only changes, public read
+- [ ] A used category cannot be deleted
+
+### DOC-02: Add doctor and link to clinics
+
+- [ ] BR-1 in the domain, the validator and the unique index
+- [ ] An existing registration creates a link request, without showing private data to the clinic
+- [ ] Doctor accepts or refuses links
+- [ ] Doctor sees all linked clinics
+
+### DOC-03: Certificate upload and verification
+
+- [ ] Type checked by content, 5 MB limit, encrypted, random name
+- [ ] Admin only view, with an audit record
+- [ ] Verify or reject with reason
+- [ ] Deleted 30 days after the decision
+- [ ] Changing the registration number returns the doctor to PENDING
+
+### SEARCH-01: Search by PIN, area or location
+
+- [ ] Only ACTIVE clinics and VERIFIED doctors
+- [ ] Distance and doctor count for each clinic
+- [ ] Empty result returns the nearest areas
+- [ ] explain() shows that an index is used
+
+### SEARCH-02: Filters and ranking
+
+- [ ] Filters of FR-SRC-4 for Phase 1: specialty, availability, rating, fee
+- [ ] Ranking formula BR-9, stored in rankScore
+- [ ] Next free time for each doctor, using the India date
+
+### BOOK-01: Weekly pattern, sessions and slots
+
+- [ ] Pattern for each clinic, days off, one-time sessions
+- [ ] Worker creates 30 days ahead and can run twice safely
+- [ ] Overlap across clinics is refused, also for parallel requests
+- [ ] The mode field exists, and only SLOT is accepted
+
+### BOOK-02: Hold a slot
+
+- [ ] One conditional atomic update
+- [ ] An expired hold can be taken without the sweeper
+- [ ] The token is returned once and stored as a hash
+- [ ] One active hold for a person, with rate limit
+- [ ] Release endpoint and sweeper
+
+### BOOK-03: Confirm a booking with serial number
+
+- [ ] Slot, counter, booking, outbox and audit in one transaction
+- [ ] Idempotency-Key is required
+- [ ] Transient transaction errors are retried
+- [ ] My bookings list
+
+### BOOK-04: Cancel and reschedule
+
+- [ ] Cancel frees the slot in the same transaction
+- [ ] Reschedule needs a hold on the new slot and is all or nothing
+- [ ] A signed link from a message opens the booking after an OTP
+
+### BOOK-05: Day queue and day end job
+
+- [ ] Queue for one session, sorted by time and serial number
+- [ ] Only allowed status changes, with undo for 10 seconds
+- [ ] Day end job uses the India date and can run twice
+
+### BOOK-06: Doctor changes a session
+
+- [ ] Preview gives the number of affected bookings
+- [ ] Change, slots, bookings and events in one transaction
+- [ ] Refused while a patient is waiting or in progress
+
+### BOOK-07: Suspension flags future bookings
+
+- [ ] Suspending a clinic or doctor blocks open slots and flags bookings
+- [ ] Patients are told
+
+### BOOK-08: Token queue mode and walk-in tokens
+
+- [ ] D-01 is confirmed by the owner before starting
+- [ ] TOKEN sessions with a limit, no slots
+- [ ] Tokens given by one conditional atomic update
+- [ ] Front desk can give a walk-in token with name and phone only
+- [ ] Estimated wait shown as a range
+
+### NOTIF-01: Outbox publisher and consumer
+
+- [ ] Lease based reading, safe with two workers
+- [ ] Publisher confirms are on, consumers acknowledge after saving
+- [ ] Retry delays and dead letter queue
+- [ ] Fake sender is the default outside production
+
+### NOTIF-02: Channels, consent and fallback
+
+- [ ] WhatsApp, SMS and email senders for the provider in D-11
+- [ ] Fallback rules of section 1
+- [ ] Delivery webhook with signature check
+- [ ] If D-11 is still open, build against the fake sender and say so
+
+### NOTIF-03: Templates and reminders
+
+- [ ] All events of section 2 in three languages, with versions
+- [ ] Missing variable fails a test, not a message
+- [ ] Reminder the evening before, inside allowed hours
+
+### REV-01: Submit a review
+
+- [ ] Own DONE booking, once, within 30 days
+- [ ] Rating totals and rankScore change in the same transaction
+- [ ] Public name is first name and last initial
+
+### REV-02: Reply, hide and show
+
+- [ ] Limit enforced by a conditional atomic update on the doctor
+- [ ] Rating does not change on hide
+- [ ] Profile returns the hidden count
+- [ ] No delete endpoint
+
+### PRIV-01: Consent records
+
+- [ ] Purposes of section 3, versioned notices by language
+- [ ] Withdraw works at once and starts the right effect
+
+### PRIV-02: Export and erasure
+
+- [ ] OTP again before a request
+- [ ] A test fails when a new personal field is missing from export or erasure
+- [ ] Erasure list can be applied after a restore
+- [ ] Retention jobs of DATA_MODEL section 5
+
+### PRIV-03: Practise the breach runbook
+
+- [ ] Names are filled by the owner
+- [ ] One practice is recorded with times
+
+### SUP-01: Support tickets
+
+- [ ] Create, reply, close, own tickets only
+- [ ] Included in export and erasure
+
+### ADMIN-01: Admin queues, settings and admins
+
+- [ ] Queue with age
+- [ ] Settings with limits, read by the features
+- [ ] Admins with permissions, last root admin protected
+
+### ADMIN-02: Audit search and failed messages
+
+- [ ] Filter by actor, entity and date with cursor paging
+- [ ] Failed messages can be sent again
+
+### MIG-01: Remove medical data and demo shortcuts
+
+- [x] Every line of EXISTING_APP.md section 4 is done
+- [x] Specialty helper follows D-14
+- [x] Demo tools and demo people are only in a demo build, marked on the screen as a demo
+- [x] One product name, read from configuration
+
+### MIG-02: Data layer that can use the real API
+
+- [ ] Screens call feature hooks, never dbService
+- [ ] Hooks use the .NET API. The demo data stays behind the same interface until MIG-03
+- [ ] Router with real addresses, and role guards from the login
+- [ ] Session handling: token in memory, refresh, logout
+
+### MIG-03: Delete the Express server and browser database
+
+- [ ] server.ts, src/server, db.ts, seedData.ts, authService.ts demo users and unused packages are gone
+- [ ] No test code or demo login is left in the production build
+- [ ] Old browser databases of people are deleted at start
+
+### UI-01: Shared components and languages
+
+- [ ] Components of section 5 with all states, on one preview page
+- [ ] All text of the existing screens uses translation keys, in English, Hindi and Bengali, with a switch that is remembered
+- [ ] Tokens replace fixed colours in shared components
+
+### UI-02: Connect patient search, clinic and doctor screens
+
+- [ ] Screens P1 to P4 with all states
+- [ ] Location refused still works by PIN
+- [ ] Filters are kept in the address
+
+### UI-03: Connect booking, my bookings and review screens
+
+- [ ] Screens P5 to P8
+- [ ] Hold timer uses the server time
+- [ ] Time taken and hold expired both offer the next times
+- [ ] Playwright test from PIN to serial number
+
+### UI-04: Connect the clinic portal
+
+- [ ] Screens C1 to C7
+- [ ] Day screen refreshes at least every 15 seconds and shows when it is out of date
+
+### UI-05: Connect the doctor portal
+
+- [ ] Screens D1 to D5, with DoctorPortal.tsx split into parts
+- [ ] Affected patients shown before saving
+- [ ] Calendar file for the calendar of the doctor
+
+### UI-06: Connect the admin portal
+
+- [ ] Screens A1 to A6 and A8
+- [ ] Data requests part of A7. Support comes with SUP-01
+
+### UI-07: Privacy screens and PWA
+
+- [ ] Screen P9
+- [ ] Install, offline and update behaviour of section 6
+- [ ] Logout clears personal data on the device
+
+### UI-08: Support screens
+
+- [ ] Screen P10 and the support part of A7
+
+### OPS-01: Prepare the server and first deployment
+
+- [ ] The owner approves before anything touches the server
+- [ ] Certificate, deploy and return to previous version all work
+- [ ] Port scan from outside shows 22, 80 and 443 only
+
+### OPS-02: Backup, restore and monitoring
+
+- [ ] Nightly encrypted backup outside the server
+- [ ] Restore practised and timed
+- [ ] Alert for service down, disk over 80 percent, failed backup and dead letters
+
+### AI-01: AI service with sentence to filters
+
+- [ ] Returns filters only, checked by a schema
+- [ ] Falls back to normal search when slow or down
+- [ ] Test set of 50 sentences in the repo
+
+### AI-02: Anonymous analytics
+
+- [ ] Totals made by the API, no personal rows
+- [ ] Groups under 10 are hidden
+
+### LAUNCH-01: Load test
+
+- [ ] k6 script in the repo and results recorded
+- [ ] No double booking under load
+
+### LAUNCH-02: Security check
+
+- [ ] ZAP baseline on staging
+- [ ] Every line of SECURITY_PRIVACY section 7 has a passing test
+
+### LAUNCH-03: Human check and go live
+
+- [ ] Section 5 of the QA document is done by a person
+- [ ] Owner checklist is complete
+- [ ] The owner says go
