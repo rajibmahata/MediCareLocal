@@ -25,12 +25,16 @@ public static class StaffSetup
 
         services.AddSingleton<ISecrets, Secrets>();
         services.AddSingleton<IAppInfo, AppInfo>();
+        services.AddSingleton<IPasswords, Passwords>();
         services.AddSingleton<StaffLinkToken>();
         services.AddScoped<IStaffUserRepository, StaffUserRepository>();
         services.AddScoped<IStaffLinkRepository, StaffLinkRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<StaffInvitations>();
+        services.AddScoped<StaffTotpReset>();
         services.AddScoped<INotificationPlanner, StaffInvitedPlanner>();
         services.AddScoped<INotificationPlanner, PasswordResetPlanner>();
+        services.AddScoped<INotificationPlanner, TotpResetPlanner>();
         return services;
     }
 }

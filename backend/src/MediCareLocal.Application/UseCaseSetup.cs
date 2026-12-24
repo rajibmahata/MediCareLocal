@@ -1,9 +1,11 @@
+using MediCareLocal.Application.Admin;
 using MediCareLocal.Application.Auth;
 using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Doctors;
 using MediCareLocal.Application.Privacy;
 using MediCareLocal.Application.Schedules;
+using MediCareLocal.Application.Settings;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediCareLocal.Application;
@@ -49,6 +51,12 @@ public static class UseCaseSetup
             .AddScoped<CreateSessionHandler>()
             .AddScoped<HoldSlotHandler>()
             .AddScoped<ReleaseHoldHandler>()
+            .AddScoped<ReadApprovalQueueHandler>()
+            .AddScoped<ReviewClinicHandler>()
+            .AddScoped<UpdateSettingsHandler>()
+            .AddScoped<CreateAdminHandler>()
+            .AddScoped<UpdateAdminHandler>()
+            .AddScoped<ResetTotpHandler>()
             .AddScoped<UserSessions>()
             .AddScoped<StaffSuspension>()
             .AddScoped<RefreshSessionHandler>()

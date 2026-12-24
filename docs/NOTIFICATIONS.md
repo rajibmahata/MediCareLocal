@@ -29,6 +29,7 @@
 | DATA_REQUEST_DONE | Yes | Yes | Yes | | Email |
 | STAFF_INVITED | | Yes | Yes | Yes | Email, to the invited person only |
 | PASSWORD_RESET_REQUESTED | | Yes | Yes | Yes | Email, to that person only. Nothing is sent for an unknown email |
+| STAFF_TOTP_RESET | | Yes | Yes | Yes | Email, to the person whose authenticator app an admin removed |
 | OTP_CODE | Yes | | | | SMS. Sent directly, not through the outbox, because it must arrive in seconds |
 
 About the clinic events:
@@ -148,6 +149,11 @@ Hindi and Bengali versions need a native reader before approval.
 > Subject: A new password for {productName}
 >
 > Hello, choose a new password here: {link}. The link works once, for 1 hour. If you did not ask for it, ignore this email.
+
+**totp_reset, email**
+> Subject: Set up your {productName} login again
+>
+> Hello, an admin has removed the authenticator app from your account. Your old password has ended too. Choose a new one here: {link}. After that, log in and set up the authenticator app again. The link works once, for 1 hour. If it is too old, ask for a new password on the login page. If you did not ask for this, choose a new password anyway and tell us.
 
 **otp_code, SMS**
 > {code} is your {productName} code. It is valid for 5 minutes. Do not share it.

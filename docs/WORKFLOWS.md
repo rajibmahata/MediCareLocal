@@ -21,7 +21,7 @@ stateDiagram-v2
 
 1. The clinic fills in name, email, phone, address and PIN, moves the map pin, and accepts the privacy notice.
 2. The email and phone are confirmed.
-3. An admin checks address against PIN, contact details and duplicates. Target: 48 hours.
+3. An admin checks address against PIN, contact details and duplicates. Target: 48 hours. The queue shows the longest wait first and marks what is older. It also shows what cannot be approved yet, and why. A clinic or doctor that comes back waits from then on.
 4. The clinic is told the result. A rejection says what to fix.
 5. Only an ACTIVE clinic appears in search.
 
@@ -117,7 +117,7 @@ stateDiagram-v2
 - One device holds one slot at a time. When a patient is logged in, the patient does too, also on two devices. The next hold is possible after the release, or when the time is over.
 - An expired hold is free for everyone at once. The worker opens such slots every minute, but only to tidy up.
 - Only a slot of a visible doctor (section 2) that has not started can be held. Every other slot gets the same answer, `SLOT_UNAVAILABLE`.
-- The hold time is the setting `HOLD_MINUTES` in `.env`, from 2 to 15, until an admin can change it (ADMIN-01).
+- The hold time is a setting that an admin can change, from 2 to 15 minutes. A change counts for the next hold.
 
 ## 5. Booking
 

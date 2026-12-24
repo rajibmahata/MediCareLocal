@@ -76,6 +76,8 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 - Staff password: at least 12 characters, checked against known leaked passwords. Lock for 15 minutes after 5 failures, passwords and codes together. The check asks the public list Pwned Passwords and sends only the first 5 characters of a hash. When the list does not answer, the password is accepted and a warning is logged.
 - Invitation links work once, for 72 hours. Password reset links work once, for 1 hour, at most 3 for each email in 15 minutes. The answer is the same whether or not the email is known.
 - TOTP is required for admins and clinic admins. Secrets are encrypted.
+- A lost authenticator app is removed by an admin with `admin.support`, and for an admin by a root admin only (decision D-23). The password, all sessions and all older links end with it, and a link goes to the mailbox. So a stolen password and a friendly voice are not enough. For a root admin alone there is a command on the server.
+- There is always one root admin who can log in. The last one cannot be closed.
 
 **Access**
 - The default policy denies. Every endpoint names its policy.
