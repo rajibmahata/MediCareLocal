@@ -177,7 +177,8 @@ One document for each setting, with `updatedBy`.
 | fakeMessages | `createdAt`, deletes after a day | Retention |
 | auditLogs | `entityType, entityId, at desc` | Viewer |
 | pinCodes | `pinCode, area, district` unique | Lookup, and no duplicates when the import runs again |
-| pinCodes | text on `area, district` | Search by area name |
+| pinCodes | text on `area, district` | Words inside the name of an area or district |
+| pinCodes | `area, pinCode`, where capitals and accents do not count | Names that start with a text |
 
 The collection `doctors` also has a validator that refuses a document without a registration number, council or key, because a unique index accepts one document without a value (BR-1).
 

@@ -21,7 +21,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | Done |
 | DOC-02 | Add doctor and link to clinics | backend-engineer | CLINIC-01, DOC-01 | QA-DOC-02, QA-DOC-04 | Done |
 | DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | Done |
-| SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | To do |
+| SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | Done |
 | SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | To do |
 | BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | Done |
 | BOOK-02 | Hold a slot | backend-engineer | BOOK-01, AUTH-01 | QA-BOOK-02 | Done |
@@ -187,15 +187,16 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### SEARCH-01: Search by PIN, area or location
 
-- [ ] Only ACTIVE clinics and VERIFIED doctors
-- [ ] Distance and doctor count for each clinic
-- [ ] Empty result returns the nearest areas
-- [ ] explain() shows that an index is used
-- [ ] An approved clinic is found within 5 seconds, and a suspended or closed one is gone (rest of QA-CLINIC-02)
+- [x] Only ACTIVE clinics and VERIFIED doctors
+- [x] Distance and doctor count for each clinic
+- [x] Empty result returns the nearest areas
+- [x] explain() shows that an index is used
+- [x] An approved clinic is found within 5 seconds, and a suspended or closed one is gone (rest of QA-CLINIC-02)
 
 ### SEARCH-02: Filters and ranking
 
-- [ ] Filters of FR-SRC-4 for Phase 1: specialty, availability, rating, fee
+- [ ] Filters of FR-SRC-4 for Phase 1: specialty, availability, rating, fee. Add categoryId, available, maxFee and minRating to searchClinics, and nextFreeAt to ClinicCard
+- [ ] Public pages of a clinic and a doctor, and the free slots of a doctor (FR-SRC-3): getPublicClinic, getPublicDoctor, listFreeSlots
 - [ ] Ranking formula BR-9, stored in rankScore
 - [ ] Next free time for each doctor, using the India date
 
@@ -362,7 +363,8 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 - [ ] Screens P1 to P4 with all states
 - [ ] Location refused still works by PIN
-- [ ] Filters are kept in the address
+- [ ] Filters are kept in the address, but never the location of the person. A location is sent with at most 3 decimals
+- [ ] The area that a name was matched with is shown (matchedArea)
 
 ### UI-03: Connect booking, my bookings and review screens
 

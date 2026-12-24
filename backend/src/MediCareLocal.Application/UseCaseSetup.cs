@@ -4,6 +4,7 @@ using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Doctors;
 using MediCareLocal.Application.Privacy;
 using MediCareLocal.Application.Schedules;
+using MediCareLocal.Application.Search;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediCareLocal.Application;
@@ -49,6 +50,8 @@ public static class UseCaseSetup
             .AddScoped<CreateSessionHandler>()
             .AddScoped<HoldSlotHandler>()
             .AddScoped<ReleaseHoldHandler>()
+            .AddScoped<SearchClinicsHandler>()
+            .AddScoped<SuggestAreasHandler>()
             .AddScoped<UserSessions>()
             .AddScoped<StaffSuspension>()
             .AddScoped<RefreshSessionHandler>()
