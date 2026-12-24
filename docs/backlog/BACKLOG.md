@@ -6,9 +6,9 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 | ID | Task | Agent | Needs | QA | Status |
 |---|---|---|---|---|---|
-| INFRA-01 | Create backend solution | backend-engineer | - | QA-INFRA-01 | In progress |
+| INFRA-01 | Create backend solution | backend-engineer | - | QA-INFRA-01 | Done |
 | INFRA-02 | Move the existing app to frontend/ | frontend-engineer | - | QA-INFRA-02, QA-MIG-01 | Done |
-| INFRA-03 | Run the full local stack | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-01 | To do |
+| INFRA-03 | Run the full local stack | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-01 | Done |
 | INFRA-04 | Make CI pass on the real projects | devops-engineer | INFRA-01, INFRA-02 | QA-INFRA-02 | To do |
 | INFRA-05 | Errors, logs, audit and transactions | backend-engineer | INFRA-03 | QA-INFRA-03, QA-INFRA-04 | To do |
 | DATA-01 | Import PIN codes and starting categories | backend-engineer | INFRA-05 | QA-DATA-01 | To do |
@@ -75,10 +75,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### INFRA-01: Create backend solution
 
-- [ ] Solution and projects match APPLICATION_STRUCTURE.md on .NET 10, with nullable on and warnings as errors
-- [ ] Architecture test proves the layer directions
-- [ ] /health/live and /health/ready exist, and ready checks MongoDB and RabbitMQ
-- [ ] Worker connects, and dotnet MediCareLocal.Worker.dll --health returns 0 only when it is ready
+- [x] Solution and projects match APPLICATION_STRUCTURE.md on .NET 10, with nullable on and warnings as errors
+- [x] Architecture test proves the layer directions
+- [x] /health/live and /health/ready exist, and ready checks MongoDB and RabbitMQ
+- [x] Worker connects, and dotnet MediCareLocal.Worker.dll --health returns 0 only when it is ready
 
 ### INFRA-02: Move the existing app to frontend/
 
@@ -90,10 +90,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### INFRA-03: Run the full local stack
 
-- [ ] docker compose up -d --build --wait works from a clean clone with .env.example copied
-- [ ] MongoDB starts as replica set rs0 and a transaction works
-- [ ] Only development ports are open, and only on 127.0.0.1
-- [ ] Data survives docker compose down and up
+- [x] docker compose up -d --build --wait works from a clean clone with .env.example copied
+- [x] MongoDB starts as replica set rs0 and a transaction works
+- [x] Only development ports are open, and only on 127.0.0.1
+- [x] Data survives docker compose down and up
 
 ### INFRA-04: Make CI pass on the real projects
 
