@@ -3,7 +3,8 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY . .
-RUN dotnet restore MediCareLocal.slnx
+RUN dotnet restore src/MediCareLocal.Api \
+ && dotnet restore src/MediCareLocal.Worker
 RUN dotnet publish src/MediCareLocal.Api -c Release --no-restore -o /out/api \
  && dotnet publish src/MediCareLocal.Worker -c Release --no-restore -o /out/worker
 

@@ -116,7 +116,8 @@ services:
         infra: ./infra
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/index.html"]
+      # A file that only the app has. nginx brings an index.html of its own.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/manifest.webmanifest"]
       interval: 15s
       timeout: 5s
       retries: 4
@@ -128,6 +129,12 @@ services:
     depends_on:
       api: { condition: service_healthy }
       frontend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "80"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 10s
     logging: *logging
 
   # Phase 3. Start with: docker compose --profile ai up -d

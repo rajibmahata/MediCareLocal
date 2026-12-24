@@ -8,6 +8,7 @@
 | `compose.override.yaml` | Local ports, only on 127.0.0.1. Loaded by itself |
 | `compose.prod.yaml` | Ports 80 and 443, memory limits, certificate volumes |
 | `infra/scripts/server-setup.sh` | New server: user, SSH, firewall, Docker, cron |
+| `infra/scripts/check-local.sh` | Tests the local stack. Never for a server |
 | `infra/scripts/tls.sh` | First certificate and renewal |
 | `infra/scripts/deploy.sh` | Deploy a version, go back if unhealthy |
 | `infra/scripts/backup.sh`, `restore.sh` | Encrypted backup and restore |
@@ -27,7 +28,11 @@ docker compose up -d --build --wait
 | http://localhost:15672 | RabbitMQ |
 | mongodb://localhost:27017/?directConnection=true | MongoDB |
 
-This works after INFRA-01 and INFRA-02 have created the code. Before that, start only the data services: `docker compose up -d --wait mongodb rabbitmq`.
+The app here is the standard build, so it has no clinics and no sign-in until the real API exists. For the screens with invented people, run `bun run dev` in `frontend/`.
+
+Check the whole stack with `bash infra/scripts/check-local.sh`. It tests the addresses, the open ports, a MongoDB transaction, what happens when MongoDB stops, and that data survives `down` and `up`. It restarts the stack and keeps your data.
+
+`docker compose down` keeps the data. `docker compose down -v` deletes it. MongoDB and RabbitMQ read their user names and passwords from `.env` only on the first start, so after changing those values, delete the data or change the users by hand.
 
 ## 3. Production server
 
