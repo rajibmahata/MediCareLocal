@@ -186,6 +186,19 @@ public sealed class CertificateTests : IAsyncLifetime
         Assert.Empty(Files);
     }
 
+    [Fact]
+    public async Task Upload_ByASuspendedClinic_KeepsTheOldFile()
+    {
+        var doctor = await AddDoctor();
+        await Uploaded(doctor, Jpeg);
+        await Set("clinics", _clinic.Id, "status", "SUSPENDED");
+
+        using var response = await Upload(_clinic.Token, doctor.Id, Pdf);
+
+        await ApiErrorTests.ReadError(response, HttpStatusCode.Conflict, "INVALID_STATE_CHANGE");
+        Assert.Equal(Jpeg, await Bytes(await View(doctor)));
+    }
+
     [Theory]
     [InlineData("VERIFIED")]
     [InlineData("SUSPENDED")]
@@ -522,6 +535,69 @@ public sealed class CertificateTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Certificate_ThatEndedWithTheConsent_IsNotBroughtBackByARejection()
+    {
+        var doctor = await Ready();
+        await Read(await Consent(doctor, granted: false));
+        await Read(await Consent(doctor, granted: true));
+
+        await Read(await Decide(doctor, "REJECT", Reason));
+
+        using var view = await View(doctor);
+        await ApiErrorTests.ReadError(view, HttpStatusCode.NotFound, "NOT_FOUND");
+        await Clean(TimeSpan.FromMinutes(1));
+        Assert.Empty(Files);
+    }
+
+    [Fact]
+    public async Task Certificate_IsGoneAfter30Days_AlsoWhenTheDoctorIsPendingAgain()
+    {
+        var doctor = await Ready();
+        await Read(await Decide(doctor, "REJECT", Reason));
+        await Read(await Correct(doctor, "777"));
+
+        await Clean(TimeSpan.FromDays(30));
+
+        Assert.Empty(Files);
+        using var response = await Approve(doctor);
+        await ApiErrorTests.ReadError(response, HttpStatusCode.Conflict, "CERTIFICATE_MISSING");
+    }
+
+    [Fact]
+    public async Task Approve_WhileAnotherCertificateComesIn_NeverApprovesTheUnseenOne()
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            var doctor = await Ready(email: $"race{i}@example.com", number: $"88{i}");
+            var version = (await Review(doctor)).GetProperty("reviewVersion").GetString();
+
+            var answers = await Task.WhenAll(Decide(doctor, "APPROVE", version: version), Upload(_clinic.Token, doctor.Id, Pdf));
+
+            Assert.Single(answers, answer => answer.IsSuccessStatusCode);
+            var certificate = Assert.Single(await All("verificationDocuments"), stored => stored["doctorId"].ToString() == doctor.Id);
+            var isApproved = answers[0].IsSuccessStatusCode;
+            Assert.Equal(isApproved ? "VERIFIED" : "PENDING", (await Stored(doctor))["verificationStatus"].AsString);
+            Assert.Equal(isApproved ? "image/jpeg" : "application/pdf", certificate["contentType"].AsString);
+        }
+    }
+
+    [Fact]
+    public async Task Approve_WhileTheConsentIsWithdrawn_NeverLeavesAVerifiedDoctor()
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            var doctor = await Ready(email: $"race{i}@example.com", number: $"88{i}");
+            var version = (await Review(doctor)).GetProperty("reviewVersion").GetString();
+
+            await Task.WhenAll(Decide(doctor, "APPROVE", version: version), Consent(doctor, granted: false));
+
+            Assert.Equal("CLOSED", (await Stored(doctor))["verificationStatus"].AsString);
+            using var view = await View(doctor);
+            Assert.Equal(HttpStatusCode.NotFound, view.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task Clean_RemovesFilesWithoutARecord_ButNoNewOnesAndNoOthers()
     {
         var doctor = await AddDoctor();
@@ -629,9 +705,9 @@ public sealed class CertificateTests : IAsyncLifetime
     }
 
     /// <summary>A doctor who opened the invitation and gave the consent, so that an admin can approve.</summary>
-    private async Task<Login> Ready(bool withCertificate = true)
+    private async Task<Login> Ready(bool withCertificate = true, string email = "asha@example.com", string number = "wb 12345")
     {
-        var doctor = await AddDoctor();
+        var doctor = await AddDoctor(email, number: number);
         await Set("staffUsers", doctor.UserId, "passwordHash", "a hash");
         await Read(await Consent(doctor, granted: true));
         if (withCertificate)

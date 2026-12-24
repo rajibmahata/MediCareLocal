@@ -41,10 +41,10 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddStaffAccounts(builder.Configuration, builder.Environment.IsProduction());
 builder.Services.AddCertificates(builder.Configuration);
 builder.Services.AddNotificationDelivery();
+builder.Services.AddCertificateCleaning();
 builder.Services.AddWorkerUseCases();
 builder.Services.AddHostedService<ScheduleFiller>();
 builder.Services.AddHostedService<HoldSweeper>();
-builder.Services.AddCertificateCleaning();
 builder.Services.Configure<HealthCheckPublisherOptions>(options =>
 {
     options.Delay = TimeSpan.Zero;

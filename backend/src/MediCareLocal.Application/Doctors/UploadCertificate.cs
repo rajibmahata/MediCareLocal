@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
+using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Results;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Domain;
+using MediCareLocal.Domain.Clinics;
 using MediCareLocal.Domain.Doctors;
 
 namespace MediCareLocal.Application.Doctors;
@@ -10,7 +12,12 @@ namespace MediCareLocal.Application.Doctors;
 /// A clinic uploads the certificate of a doctor who works there. The name of the file is not used at all.
 /// </summary>
 public sealed class UploadCertificateHandler(
-    IUnitOfWork unitOfWork, IDoctorRepository doctors, ICertificateRepository certificates, ICertificateStore store, TimeProvider time)
+    IUnitOfWork unitOfWork,
+    IClinicRepository clinics,
+    IDoctorRepository doctors,
+    ICertificateRepository certificates,
+    ICertificateStore store,
+    TimeProvider time)
 {
     public async Task<Result> HandleAsync(string doctorId, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
     {
@@ -52,6 +59,12 @@ public sealed class UploadCertificateHandler(
         if (await doctors.FindAsync(certificate.DoctorId, cancellationToken) is not { } doctor)
         {
             return DoctorErrors.NotFound;
+        }
+
+        // Another clinic may have uploaded a good one, and a suspended clinic must not replace it.
+        if (await clinics.FindOwnAsync(cancellationToken) is not { Status: ClinicStatus.Active })
+        {
+            return ClinicErrors.NotActive;
         }
 
         var wasRejected = doctor.Status == VerificationStatus.Rejected;

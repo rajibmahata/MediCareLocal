@@ -89,10 +89,10 @@ public static class DependencyInjection
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IDoctorRepository, DoctorRepository>();
         services.AddScoped<IAffiliationRepository, AffiliationRepository>();
+        services.AddScoped<ICertificateRepository, CertificateRepository>();
         services.AddScoped<IScheduleRepository, ScheduleRepository>();
         services.AddScoped<ISlotRepository, SlotRepository>();
         services.AddSingleton<IBookingSettings, BookingSettings>();
-        services.AddScoped<ICertificateRepository, CertificateRepository>();
         services.AddScoped<IConsentRepository, ConsentRepository>();
         services.AddScoped<IDataRequestRepository, DataRequestRepository>();
         services.AddSingleton<IConsentLookup, ConsentLookup>();

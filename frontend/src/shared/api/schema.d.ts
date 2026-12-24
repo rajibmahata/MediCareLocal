@@ -2132,7 +2132,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            /** @description INVALID_STATE_CHANGE when the doctor is VERIFIED, SUSPENDED or CLOSED */
+            /** @description INVALID_STATE_CHANGE when the doctor is VERIFIED, SUSPENDED or CLOSED, or when the clinic is not ACTIVE */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2244,6 +2244,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            429: components["responses"]["Error"];
         };
     };
     listAffiliations: {

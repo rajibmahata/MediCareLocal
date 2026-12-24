@@ -95,6 +95,8 @@ public sealed class DoctorController : ControllerBase
 
     [HttpPut("doctor/registration", Name = "correctRegistration")]
     [Authorize(Policies.Doctor)]
+    [EnableRateLimiting(RateLimitPolicies.Correction)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType<OwnDoctorResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
