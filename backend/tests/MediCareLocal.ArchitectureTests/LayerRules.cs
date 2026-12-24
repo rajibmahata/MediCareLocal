@@ -14,12 +14,19 @@ internal static class LayerRules
         ["Worker"] = ["Domain", "Application", "Infrastructure"],
     };
 
-    // Domain uses the .NET base library only. Application may also use the .NET abstractions
-    // for logging, options and so on, but no database, queue or web library.
+    // Domain uses the .NET base library only. Application may also use FluentValidation and the
+    // .NET abstractions for logging, options and so on, but no database, queue or web library.
     private static readonly Dictionary<string, string[]> AllowedLibraries = new()
     {
         ["Domain"] = ["System", "netstandard", "mscorlib"],
-        ["Application"] = ["System", "netstandard", "mscorlib", "Microsoft.Extensions"],
+        ["Application"] = ["System", "netstandard", "mscorlib", "Microsoft.Extensions", "FluentValidation"],
+    };
+
+    // Api and Worker are wiring only. They reach the database and the queue through Application.
+    private static readonly Dictionary<string, string[]> ForbiddenLibraries = new()
+    {
+        ["Api"] = ["MongoDB", "RabbitMQ"],
+        ["Worker"] = ["MongoDB", "RabbitMQ"],
     };
 
     public static IEnumerable<string> Layers => AllowedLayers.Keys;
@@ -35,7 +42,14 @@ internal static class LayerRules
             return AllowedLayers[layer].Contains(reference[Prefix.Length..]);
         }
 
-        return !AllowedLibraries.TryGetValue(layer, out var libraries)
-            || libraries.Any(library => reference == library || reference.StartsWith(library + ".", StringComparison.Ordinal));
+        if (ForbiddenLibraries.TryGetValue(layer, out var forbidden) && IsAnyOf(forbidden, reference))
+        {
+            return false;
+        }
+
+        return !AllowedLibraries.TryGetValue(layer, out var allowed) || IsAnyOf(allowed, reference);
     }
+
+    private static bool IsAnyOf(string[] libraries, string reference) =>
+        libraries.Any(library => reference == library || reference.StartsWith(library + ".", StringComparison.Ordinal));
 }

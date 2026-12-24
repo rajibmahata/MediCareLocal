@@ -13,13 +13,13 @@ public sealed class ReadinessFileTests : IDisposable
     public void Dispose() => File.Delete(_path);
 
     [Fact]
-    public void Is_not_valid_before_the_worker_reports()
+    public void IsValid_BeforeTheFirstReport_IsFalse()
     {
         Assert.False(_file.IsValid());
     }
 
     [Fact]
-    public void Is_valid_after_the_worker_reports()
+    public void IsValid_AfterAReport_IsTrue()
     {
         _file.Renew();
 
@@ -27,7 +27,7 @@ public sealed class ReadinessFileTests : IDisposable
     }
 
     [Fact]
-    public void Is_not_valid_after_the_worker_removes_it()
+    public void IsValid_AfterRemoval_IsFalse()
     {
         _file.Renew();
         _file.Remove();
@@ -36,7 +36,7 @@ public sealed class ReadinessFileTests : IDisposable
     }
 
     [Fact]
-    public void Stops_being_valid_when_the_worker_no_longer_renews_it()
+    public void IsValid_WhenNoLongerRenewed_IsFalse()
     {
         _file.Renew();
         _time.Now += ReadinessFile.ValidFor;
@@ -45,7 +45,7 @@ public sealed class ReadinessFileTests : IDisposable
     }
 
     [Fact]
-    public void Stays_valid_while_the_worker_renews_it()
+    public void IsValid_WhileRenewed_StaysTrue()
     {
         _file.Renew();
         _time.Now += ReadinessFile.ValidFor;
