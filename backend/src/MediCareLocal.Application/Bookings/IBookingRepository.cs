@@ -1,0 +1,40 @@
+using MediCareLocal.Domain.Bookings;
+using MediCareLocal.Domain.Clinics;
+
+namespace MediCareLocal.Application.Bookings;
+
+/// <summary>
+/// Everything here takes part in the transaction of the unit of work, apart from the methods that start with Read.
+/// Those reach only bookings of the patient, doctor or clinic that calls. The others get the id of the patient
+/// from the use case.
+/// </summary>
+public interface IBookingRepository
+{
+    Task<Booking?> FindByKeyAsync(string patientId, string idempotencyKey, CancellationToken cancellationToken);
+
+    /// <summary>How many confirmed bookings of the patient start after this moment.</summary>
+    Task<int> CountUpcomingAsync(string patientId, DateTime now, CancellationToken cancellationToken);
+
+    /// <summary>Every booking of the patient that starts after this moment, whatever its status is.</summary>
+    Task<IReadOnlyList<Booking>> FindUpcomingAsync(string patientId, DateTime now, CancellationToken cancellationToken);
+
+    /// <summary>The next number for this doctor, clinic and date. A number that was given once never comes again.</summary>
+    Task<int> NextSerialNumberAsync(BookedSlot slot, CancellationToken cancellationToken);
+
+    Task AddAsync(Booking booking, CancellationToken cancellationToken);
+
+    /// <summary>Saves the new status, when the booking still has the one it had before.</summary>
+    /// <returns>False when somebody else has changed it.</returns>
+    Task<bool> SaveStatusAsync(Booking booking, CancellationToken cancellationToken);
+
+    Task<BookingView?> ReadAsync(string bookingId, CancellationToken cancellationToken);
+
+    /// <summary>The bookings of the caller with the latest visit first.</summary>
+    /// <param name="after">The last one of the page before. Empty for the first page.</param>
+    /// <param name="most">Not more than this many.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<IReadOnlyList<BookingView>> ReadPageAsync(Booking? after, int most, CancellationToken cancellationToken);
+}
+
+/// <summary>A booking with the names that people see.</summary>
+public sealed record BookingView(Booking Booking, string DoctorName, string ClinicName, ClinicAddress ClinicAddress);

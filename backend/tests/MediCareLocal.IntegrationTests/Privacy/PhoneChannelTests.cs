@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MediCareLocal.IntegrationTests.Privacy;
 
-/// <summary>QA-PRIV-02, from the outbox to the sender. A test planner stands in until bookings exist.</summary>
+/// <summary>QA-PRIV-02, from the outbox to the sender. A test planner stands in for the real ones.</summary>
 public sealed class PhoneChannelTests(SharedDependencies shared)
 {
     private const string PatientId = "65f0c0ffee65f0c0ffee65f3";

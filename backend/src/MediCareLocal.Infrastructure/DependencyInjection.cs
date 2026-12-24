@@ -1,3 +1,4 @@
+using MediCareLocal.Application.Auth;
 using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Doctors;
@@ -7,6 +8,7 @@ using MediCareLocal.Application.Schedules;
 using MediCareLocal.Application.Search;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure.Access;
+using MediCareLocal.Infrastructure.Auth;
 using MediCareLocal.Infrastructure.Bookings;
 using MediCareLocal.Infrastructure.Certificates;
 using MediCareLocal.Infrastructure.Clinics;
@@ -69,6 +71,7 @@ public static class DependencyInjection
         services.AddOptions<BookingOptions>()
             .Bind(configuration.GetSection(BookingOptions.Section))
             .Validate(o => o.HasGoodHoldTime(), "Booking:HoldMinutes must be from 2 to 15.")
+            .Validate(o => o.HasGoodBookingLimit(), "Booking:MaxUpcomingBookings must be from 1 to 20.")
             .ValidateOnStart();
 
         services.AddSingleton<IMongoClient>(provider =>
@@ -92,6 +95,8 @@ public static class DependencyInjection
         services.AddScoped<ICertificateRepository, CertificateRepository>();
         services.AddScoped<IScheduleRepository, ScheduleRepository>();
         services.AddScoped<ISlotRepository, SlotRepository>();
+        services.AddScoped<IPatientRepository, PatientRepository>();
+        services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddSingleton<IBookingSettings, BookingSettings>();
         services.AddScoped<IConsentRepository, ConsentRepository>();
         services.AddScoped<IDataRequestRepository, DataRequestRepository>();
@@ -133,6 +138,9 @@ public static class DependencyInjection
         services.AddScoped<INotificationPlanner, ClinicDecidedPlanner>();
         services.AddScoped<INotificationPlanner, AffiliationRequestedPlanner>();
         services.AddScoped<INotificationPlanner, DoctorDecidedPlanner>();
+        services.AddScoped<BookingMessages>();
+        services.AddScoped<INotificationPlanner, BookingConfirmedPlanner>();
+        services.AddScoped<INotificationPlanner, BookingCancelledPlanner>();
         services.AddHostedService<OutboxPublisher>();
         services.AddHostedService<EventConsumer>();
         return services;

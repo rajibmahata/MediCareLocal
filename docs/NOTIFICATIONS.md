@@ -39,6 +39,11 @@ About the clinic events:
 
 DOCTOR_DECIDED goes to the doctor and to the ACTIVE clinics with an ACTIVE link. It is told only while it is the latest decision and the doctor still has that status, and never to a doctor who has not opened the invitation.
 
+About the booking events:
+
+- They are told only while the booking still has that status, and never to a patient whose account is closed. A clinic that has closed gets nothing.
+- The messages to the clinic do not name the patient. The clinic sees the name after the login.
+
 ## 3. Starter templates in English
 
 Hindi and Bengali versions need a native reader before approval.
@@ -67,6 +72,16 @@ Hindi and Bengali versions need a native reader before approval.
 
 **booking_cancelled, WhatsApp and SMS**
 > Your booking with {doctorName} on {date} {time} is cancelled. Book again: {link}
+
+**booking_confirmed_clinic, email and SMS to the clinic**
+> Subject: New booking on {date}, serial number {serialNumber}
+>
+> New booking for {doctorName}, {date} {time}. Serial number {serialNumber}. See it here: {link}
+
+**booking_cancelled_clinic, email and SMS to the clinic**
+> Subject: Cancelled booking on {date}, serial number {serialNumber}
+>
+> Cancelled booking for {doctorName}, {date} {time}. Serial number {serialNumber}. See the bookings: {link}
 
 **booking_reminder**
 > Reminder: {doctorName}, {clinicName}, {date} {time}. Serial number {serialNumber}. Cannot come? {link}

@@ -137,6 +137,11 @@ stateDiagram-v2
   CONFIRMED --> RESCHEDULED: patient picks a new time
 ```
 
+- A patient confirms with the token of the hold and an `Idempotency-Key`. The slot, the serial number, the booking, the message and the audit record are saved together, or not at all.
+- The same key gives the same booking again, also when the answer was lost. The same key for another slot is refused with `VALIDATION_FAILED`, so that nobody thinks that the second time is booked.
+- Refused: an expired hold (`HOLD_EXPIRED`), a token that does not hold the slot (`HOLD_INVALID`, also some time after the hold has expired), a visit that has started or a doctor who is no longer visible (`SLOT_UNAVAILABLE`), and an account that is not ACTIVE (`FORBIDDEN`).
+- A patient can have at most 5 upcoming bookings, which are CONFIRMED ones in the future (`BOOKING_LIMIT_REACHED`).
+- When a patient withdraws the consent `account_booking`, every booking that has not started is cancelled and its time is free again. The clinic is told.
 - RESCHEDULED closes the old booking and creates a new CONFIRMED one with a new serial number, in one transaction.
 - At day end, IN_PROGRESS becomes DONE. CONFIRMED and WAITING become NO_SHOW. The front desk can correct a wrong NO_SHOW to DONE until the end of the next day.
 - Serial numbers are given in booking order and are never reused. The queue is sorted by time, then by serial number.

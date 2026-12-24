@@ -25,7 +25,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | To do |
 | BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | Done |
 | BOOK-02 | Hold a slot | backend-engineer | BOOK-01, AUTH-01 | QA-BOOK-02 | Done |
-| BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | To do |
+| BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | Done |
 | BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | To do |
 | BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | To do |
 | BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | To do |
@@ -217,25 +217,27 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-03: Confirm a booking with serial number
 
-- [ ] Slot, counter, booking, outbox and audit in one transaction
-- [ ] Idempotency-Key is required
-- [ ] Transient transaction errors are retried
-- [ ] The hold owner is removed in the same transaction, so the patient can hold another slot
-- [ ] Refused when the doctor, clinic or link is no longer visible since the hold
-- [ ] My bookings list
-- [ ] A booking of a patient who is not ACTIVE is refused, and withdrawing the consent account_booking cancels future bookings in the same transaction
+- [x] Slot, counter, booking, outbox and audit in one transaction
+- [x] Idempotency-Key is required
+- [x] Transient transaction errors are retried
+- [x] The hold owner is removed in the same transaction, so the patient can hold another slot
+- [x] Refused when the doctor, clinic or link is no longer visible since the hold
+- [x] My bookings list
+- [x] A booking of a patient who is not ACTIVE is refused, and withdrawing the consent account_booking cancels future bookings in the same transaction
 
 ### BOOK-04: Cancel and reschedule
 
 - [ ] Cancel frees the slot in the same transaction
 - [ ] Reschedule needs a hold on the new slot and is all or nothing
 - [ ] A signed link from a message opens the booking after an OTP
+- [ ] A limit stops one phone from booking and cancelling again and again, because each time sends paid messages to the clinic
 
 ### BOOK-05: Day queue and day end job
 
 - [ ] Queue for one session, sorted by time and serial number
 - [ ] Only allowed status changes, with undo for 10 seconds
 - [ ] Day end job uses the India date and can run twice
+- [ ] queueVersion of the session (booking-integrity skill) is raised by every status change, also in BookingCancellation of BOOK-03
 
 ### BOOK-06: Doctor changes a session
 
