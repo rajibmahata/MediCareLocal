@@ -29,17 +29,15 @@ public sealed class SetConsentHandler(
     IConsentRepository consents,
     IPatientRepository patients,
     IDataRequestRepository dataRequests,
+    StaffConsent staffConsent,
     ICaller caller,
     TimeProvider time)
 {
     private static readonly SetConsentValidator Validator = new();
 
-    private static readonly Error OtherRole = new(ErrorCode.Forbidden, "This purpose does not belong to this role.");
-    private static readonly Error NeverGiven = new(ErrorCode.NotFound, "There is no consent to withdraw.");
+    internal static readonly Error OtherRole = new(ErrorCode.Forbidden, "This purpose does not belong to this role.");
+    internal static readonly Error NeverGiven = new(ErrorCode.NotFound, "There is no consent to withdraw.");
     private static readonly Error AccountClosed = new(ErrorCode.InvalidStateChange, "This account is closed.");
-
-    // Clinics and doctors do not exist yet, so a withdrawal could not end the listing as the notice promises.
-    private static readonly Error StaffNotBuilt = new(ErrorCode.InvalidStateChange, "This consent cannot be changed yet.");
 
     public async Task<Result<Consent>> HandleAsync(SetConsent request, CancellationToken cancellationToken)
     {
@@ -56,7 +54,8 @@ public sealed class SetConsentHandler(
 
         if (subject.Type == ConsentSubject.Staff)
         {
-            return StaffNotBuilt;
+            return await unitOfWork.RunAsync(
+                (transaction, cancel) => staffConsent.SetAsync(transaction, subject.Id, request, cancel), cancellationToken);
         }
 
         return await unitOfWork.RunAsync(

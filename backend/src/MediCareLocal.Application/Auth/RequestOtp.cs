@@ -14,8 +14,7 @@ public sealed record OtpRequested(string ChallengeId, DateTime ExpiresAt);
 
 internal sealed class RequestOtpValidator : AbstractValidator<RequestOtp>
 {
-    public RequestOtpValidator() =>
-        RuleFor(request => request.Phone).NotNull().Matches(@"\A\+91[6-9][0-9]{9}\z").WithMessage("An Indian mobile number, as +91 and 10 digits.");
+    public RequestOtpValidator() => RuleFor(request => request.Phone).MustBeIndianMobile();
 }
 
 /// <summary>

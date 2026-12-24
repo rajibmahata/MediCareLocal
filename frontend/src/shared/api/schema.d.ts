@@ -251,6 +251,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** Changes the fields that are sent. Name and PIN code only while the clinic is PENDING or REJECTED. A CLOSED clinic cannot be changed */
         patch: operations["updateOwnClinic"];
         trace?: never;
     };
@@ -667,7 +668,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Give or withdraw consent. Withdrawing account_booking closes the account and starts erasure */
+        /** Give or withdraw consent. Withdrawing account_booking closes the account and starts erasure. Withdrawing staff_account closes the clinic */
         put: operations["setConsent"];
         post?: never;
         delete?: never;
@@ -1034,12 +1035,17 @@ export interface components {
             pinCode: components["schemas"]["PinCode"];
             location: components["schemas"]["GeoPoint"];
             noticeVersion: string;
+            /** @description The language of the notice that was shown. English when it is missing */
+            locale?: components["schemas"]["Locale"];
         };
         ClinicPatch: {
+            name?: string;
+            pinCode?: components["schemas"]["PinCode"];
             phone?: components["schemas"]["Phone"];
             address?: components["schemas"]["Address"];
             location?: components["schemas"]["GeoPoint"];
             serviceRadiusKm?: number;
+            /** @description An empty text removes it */
             registrationNumber?: string;
             facilities?: string[];
             openingHours?: components["schemas"]["OpeningHours"][];
@@ -1050,7 +1056,7 @@ export interface components {
             name: string;
             slug: string;
             /** @enum {string} */
-            status: "PENDING" | "ACTIVE" | "REJECTED" | "SUSPENDED";
+            status: "PENDING" | "ACTIVE" | "REJECTED" | "SUSPENDED" | "CLOSED";
             statusReason?: string | null;
             email?: string;
             phone?: string;
@@ -1059,6 +1065,13 @@ export interface components {
             location: components["schemas"]["GeoPoint"];
             serviceRadiusKm?: number;
             openingHours?: components["schemas"]["OpeningHours"][];
+            languages?: string[];
+            facilities?: string[];
+            registrationNumber?: string | null;
+            /** @description From the map pin to the centre of the PIN code. Empty when we do not know the centre */
+            pinDistanceKm?: number | null;
+            /** @description MAP_PIN_FAR: more than 10 km from the centre of the PIN code. PIN_CENTRE_UNKNOWN: the distance could not be checked */
+            warnings?: string[];
         };
         ClinicCard: {
             id: string;
@@ -1717,7 +1730,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Created */
+            /** @description Created. The owner gets an email with a link to choose a password */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -1726,7 +1739,18 @@ export interface operations {
                     "application/json": components["schemas"]["Clinic"];
                 };
             };
+            400: components["responses"]["Error"];
+            /** @description IN_USE when the email already has a staff account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     getOwnClinic: {
@@ -1747,6 +1771,7 @@ export interface operations {
                     "application/json": components["schemas"]["Clinic"];
                 };
             };
+            404: components["responses"]["Error"];
         };
     };
     updateOwnClinic: {
@@ -1771,6 +1796,9 @@ export interface operations {
                     "application/json": components["schemas"]["Clinic"];
                 };
             };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };
@@ -1792,6 +1820,7 @@ export interface operations {
                     "application/json": components["schemas"]["Clinic"];
                 };
             };
+            404: components["responses"]["Error"];
             409: components["responses"]["Error"];
         };
     };
@@ -1818,6 +1847,19 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description IN_USE when the email belongs to another account, INVALID_STATE_CHANGE when the clinic is CLOSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     listClinicDoctors: {

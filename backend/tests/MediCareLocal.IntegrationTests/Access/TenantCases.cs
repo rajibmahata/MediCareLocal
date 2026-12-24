@@ -1,10 +1,14 @@
 using System.Net.Http.Json;
 using MediCareLocal.Domain;
 using MediCareLocal.Domain.Auth;
+using MediCareLocal.Domain.Clinics;
 using MediCareLocal.Domain.Privacy;
+using MediCareLocal.Infrastructure.Auth;
+using MediCareLocal.Infrastructure.Clinics;
 using MediCareLocal.Infrastructure.Privacy;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using MongoDB.Driver.GeoJsonObjectModel;
 
 namespace MediCareLocal.IntegrationTests.Access;
 
@@ -31,9 +35,11 @@ internal static class TenantCases
             return new TenantAttempt(consent.Id.ToString(), new HttpRequestMessage(HttpMethod.Get, "/api/v1/me/consents"), consent.NoticeVersion);
         }),
 
-        // Staff cannot change their consent before CLINIC-01. That task removes OnlyRoles.
-        new("setConsent", StrangerGets.NotFound, async (database, owner, _) =>
+        // The front desk and the admins have no consent of their own, and DOC-02 adds the doctors.
+        new("setConsent", StrangerGets.NotFound, async (database, owner, caller) =>
         {
+            await SaveClinicAdmin(database, owner);
+            await SaveClinicAdmin(database, caller);
             var consent = await SaveConsent(database, owner);
             var withdrawal = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/me/consents/{consent.Purpose}")
             {
@@ -42,8 +48,37 @@ internal static class TenantCases
             return new TenantAttempt(consent.Id.ToString(), withdrawal);
         })
         {
-            OnlyRoles = [UserRole.Patient],
+            OnlyRoles = [UserRole.Patient, UserRole.ClinicAdmin],
         },
+
+        new("getOwnClinic", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            var clinic = await SaveClinic(database, owner);
+            return new TenantAttempt(owner.ClinicId, new HttpRequestMessage(HttpMethod.Get, "/api/v1/clinic"), clinic.Name);
+        }),
+
+        new("updateOwnClinic", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            var clinic = await SaveClinic(database, owner);
+            var change = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/clinic") { Content = JsonContent.Create(new { serviceRadiusKm = 9 }) };
+            return new TenantAttempt(owner.ClinicId, change, clinic.Name);
+        }),
+
+        new("resubmitClinic", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            var clinic = await SaveClinic(database, owner);
+            return new TenantAttempt(owner.ClinicId, new HttpRequestMessage(HttpMethod.Post, "/api/v1/clinic/resubmit"), clinic.Name);
+        }),
+
+        new("inviteFrontDesk", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            await SaveClinic(database, owner);
+            var invitation = new HttpRequestMessage(HttpMethod.Post, "/api/v1/clinic/staff")
+            {
+                Content = JsonContent.Create(new { email = $"{EntityId.New()}@example.com" }),
+            };
+            return new TenantAttempt(owner.ClinicId, invitation);
+        }),
     ];
 
     /// <summary>Endpoints that need no case, each with the reason. Keep it short: every line is a place that nobody checks.</summary>
@@ -71,5 +106,64 @@ internal static class TenantCases
         await database.GetCollection<ConsentDocument>(ConsentDocument.Collection)
             .InsertOneAsync(consent, cancellationToken: TestContext.Current.CancellationToken);
         return consent;
+    }
+
+    private static async Task SaveClinicAdmin(IMongoDatabase database, TenantOwner owner)
+    {
+        if (owner.Role != UserRole.ClinicAdmin)
+        {
+            return;
+        }
+
+        await SaveClinic(database, owner);
+        var staff = database.GetCollection<StaffUserDocument>(StaffUserDocument.Collection);
+        var id = ObjectId.Parse(owner.StaffUserId);
+        if (!await staff.Find(user => user.Id == id).AnyAsync(TestContext.Current.CancellationToken))
+        {
+            await staff.InsertOneAsync(
+                new StaffUserDocument
+                {
+                    Id = id,
+                    Email = $"{owner.StaffUserId}@example.com",
+                    Role = owner.Role,
+                    ClinicId = ObjectId.Parse(owner.ClinicId),
+                    Permissions = [],
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow,
+                },
+                cancellationToken: TestContext.Current.CancellationToken);
+        }
+    }
+
+    private static async Task<ClinicDocument> SaveClinic(IMongoDatabase database, TenantOwner owner)
+    {
+        var clinics = database.GetCollection<ClinicDocument>(ClinicDocument.Collection);
+        var id = ObjectId.Parse(owner.ClinicId);
+        if (await clinics.Find(stored => stored.Id == id).FirstOrDefaultAsync(TestContext.Current.CancellationToken) is { } there)
+        {
+            return there;
+        }
+
+        var name = $"Clinic {EntityId.New()}";
+        var clinic = new ClinicDocument
+        {
+            Id = id,
+            Name = name,
+            Slug = name,
+            Email = $"{owner.ClinicId}@example.com",
+            Phone = "+916000000001",
+            Address = new ClinicAddress("1 Example Road", null, "Kolkata", "Kolkata", "West Bengal"),
+            PinCode = "700091",
+            Location = GeoJson.Point(GeoJson.Geographic(88.41, 22.58)),
+            ServiceRadiusKm = 5,
+            OpeningHours = [],
+            Languages = [],
+            Facilities = [],
+            Status = ClinicStatus.Rejected,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+        };
+        await clinics.InsertOneAsync(clinic, cancellationToken: TestContext.Current.CancellationToken);
+        return clinic;
     }
 }

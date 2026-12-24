@@ -21,6 +21,7 @@ ACCEPTED means settled. PROPOSED means a working default that the owner has not 
 | D-15 | Remove blood group, allergies, health records, symptoms, booking notes, age and gender | ACCEPTED |
 | D-16 | Keep bun as package manager for the frontend | ACCEPTED |
 | D-17 | No booking while offline | ACCEPTED |
+| D-18 | A clinic that withdraws its consent is CLOSED, and needs a new approval to come back | PROPOSED |
 
 ## D-01 Booking mode
 Many small clinics give walk-in tokens and do not use times. The `mode` field (`SLOT` or `TOKEN`) exists on every session from the first release, so adding tokens later needs no migration. Phase 1 builds `SLOT` only.
@@ -59,6 +60,9 @@ This is the rule of the owner from the first brief. The prototype breaks it in t
 
 ## D-17 Offline booking
 The prototype can save a booking offline and send it later. Two people could then hold a confirmation for the same slot. Offline shows saved data only.
+
+## D-18 Closed clinics
+The privacy notice promises that a withdrawal ends the listing. Search shows only ACTIVE clinics, so a status of its own ends it at once. When the clinic gives the consent again it becomes PENDING, and an admin decides, also when it was suspended before. **To reverse:** let `Clinic.Reopen` return to the earlier status.
 
 ## D-12 Children
 The DPDP Act needs verifiable consent from a parent for a child. The account belongs to an adult and the booking stores only a self or family flag. Confirm with a lawyer.

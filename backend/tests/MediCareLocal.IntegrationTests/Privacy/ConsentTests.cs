@@ -300,20 +300,6 @@ public sealed class ConsentTests : IAsyncLifetime
         await ApiErrorTests.ReadError(staffAsPatient, HttpStatusCode.Forbidden, "FORBIDDEN");
     }
 
-    /// <summary>Change this test when clinics and doctors exist: the withdrawal must then end the listing.</summary>
-    [Fact]
-    public async Task StaffAccount_CannotChangeUntilAListingCanEnd()
-    {
-        var staff = Token(UserRole.ClinicAdmin, "65f0c0ffee65f0c0ffee65f2");
-
-        using var grant = await Put(staff, Staff, On());
-        using var withdrawal = await Put(staff, Staff, Off);
-
-        await ApiErrorTests.ReadError(grant, HttpStatusCode.Conflict, "INVALID_STATE_CHANGE");
-        await ApiErrorTests.ReadError(withdrawal, HttpStatusCode.Conflict, "INVALID_STATE_CHANGE");
-        Assert.Empty(await List(staff));
-    }
-
     [Fact]
     public async Task UnknownPurpose_IsRefused()
     {

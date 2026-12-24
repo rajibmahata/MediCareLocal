@@ -27,6 +27,9 @@ internal sealed class TenantFields<TDocument>
 /// </summary>
 internal sealed class TenantFilter(ICaller caller)
 {
+    /// <summary>False for admins and the worker, whose filter is empty. Ask this before a query that has no id.</summary>
+    public bool HasOwner => caller.Tenant.Type != TenantType.Platform;
+
     public FilterDefinition<TDocument> Of<TDocument>(TenantFields<TDocument> fields)
     {
         var tenant = caller.Tenant;

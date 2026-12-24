@@ -8,11 +8,6 @@ GET /search/areas
 GET /public/clinics/{slug}
 GET /public/doctors/{slug}
 GET /categories
-POST /clinics
-GET /clinic
-PATCH /clinic
-POST /clinic/resubmit
-POST /clinic/staff
 GET /clinic/doctors
 POST /clinic/doctors
 PUT /clinic/doctors/{doctorId}/certificate

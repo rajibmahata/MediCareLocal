@@ -48,7 +48,7 @@ The notice is short, in the language of the user, and lists the data, the purpos
   - `account_booking`: the account is `CLOSED`, every other consent of the person ends, and an `ERASE` data request with a due date of 30 days is saved. The person cannot log in to it. A new login with the phone starts a new account.
   - `whatsapp_messages`: every planner asks `PhoneChannel` before a message, so the next one is an SMS.
   - `public_review`: the withdrawal is recorded. REV-01 adds the removal of the text.
-  - `staff_account`: cannot be given or withdrawn here (409) until CLINIC-01 can end a listing. A recorded withdrawal with a listing that stays public would be worse.
+  - `staff_account`: the owner of a clinic gives it at the registration. A withdrawal makes the clinic `CLOSED`, so its listing ends. Giving it again makes the clinic `PENDING`, and an admin decides again. A doctor cannot change it (409) until DOC-02 can end a listing. A recorded withdrawal with a listing that stays public would be worse. The front desk and admins have no listing, so the purpose is not theirs (403).
 - **Still to build** with their tasks: cancelling future bookings at the withdrawal (BOOK-03), refusing a hold or booking of an account that is not `ACTIVE` (BOOK-02, BOOK-03), and ending its refresh tokens (AUTH-03).
 
 ## 4. Rights
@@ -92,7 +92,9 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 
 **Abuse**
 - One active hold per phone or device. At most 5 upcoming bookings for a patient, configurable.
-- Rate limits on search, OTP, hold, login and support.
+- Rate limits on search, OTP, hold, login, support and invitations. The registration of a clinic counts as an invitation.
+- At most 3 invitations to the front desk for each email in 15 minutes.
+- The registration of a clinic says when the email already has a staff account (409), because the owner must know to log in instead.
 
 **Logs**
 - Never log name, phone, email, OTP, token, or registration certificate. Log ids. A filter removes such fields, phone numbers, emails and tokens from every log line of the API and the worker. Nginx logs whole addresses, so personal data never goes in a web address. The filter cannot recognise a name inside a sentence, so the rule still counts.

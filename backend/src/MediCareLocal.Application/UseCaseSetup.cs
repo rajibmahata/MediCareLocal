@@ -1,4 +1,5 @@
 using MediCareLocal.Application.Auth;
+using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Privacy;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,9 +13,15 @@ public static class UseCaseSetup
             .AddScoped<RequestOtpHandler>()
             .AddScoped<VerifyOtpHandler>()
             .AddScoped<SetConsentHandler>()
+            .AddScoped<StaffConsent>()
             .AddScoped<StaffPasswordCheck>()
             .AddScoped<StaffLoginHandler>()
             .AddScoped<EnrolTotpHandler>()
             .AddScoped<AcceptInvitationHandler>()
-            .AddScoped<RequestPasswordResetHandler>();
+            .AddScoped<RequestPasswordResetHandler>()
+            .AddScoped<PinCentres>()
+            .AddScoped<RegisterClinicHandler>()
+            .AddScoped<UpdateOwnClinicHandler>()
+            .AddScoped<ResubmitClinicHandler>()
+            .AddScoped<InviteFrontDeskHandler>();
 }

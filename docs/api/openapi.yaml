@@ -203,8 +203,11 @@ paths:
       x-policy: public
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ClinicInput' } } } }
       responses:
-        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Clinic' } } } }
+        '201': { description: 'Created. The owner gets an email with a link to choose a password', content: { application/json: { schema: { $ref: '#/components/schemas/Clinic' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { description: IN_USE when the email already has a staff account, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /clinic:
     get:
       tags: [clinics]
@@ -213,13 +216,18 @@ paths:
       x-policy: clinicStaff
       responses:
         '200': { description: Own clinic, content: { application/json: { schema: { $ref: '#/components/schemas/Clinic' } } } }
+        '404': { $ref: '#/components/responses/Error' }
     patch:
       tags: [clinics]
       operationId: updateOwnClinic
+      summary: Changes the fields that are sent. Name and PIN code only while the clinic is PENDING or REJECTED. A CLOSED clinic cannot be changed
       x-policy: clinicAdmin
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ClinicPatch' } } } }
       responses:
         '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Clinic' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
   /clinic/resubmit:
     post:
@@ -228,6 +236,7 @@ paths:
       x-policy: clinicAdmin
       responses:
         '200': { description: PENDING again, content: { application/json: { schema: { $ref: '#/components/schemas/Clinic' } } } }
+        '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
   /clinic/staff:
     post:
@@ -237,6 +246,11 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } } }
       responses:
         '202': { description: Invited }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'IN_USE when the email belongs to another account, INVALID_STATE_CHANGE when the clinic is CLOSED', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
 
   # ---------- doctors ----------
   /clinic/doctors:
@@ -518,7 +532,7 @@ paths:
     put:
       tags: [privacy]
       operationId: setConsent
-      summary: Give or withdraw consent. Withdrawing account_booking closes the account and starts erasure
+      summary: Give or withdraw consent. Withdrawing account_booking closes the account and starts erasure. Withdrawing staff_account closes the clinic
       x-policy: authenticated
       parameters: [{ name: purpose, in: path, required: true, schema: { $ref: '#/components/schemas/ConsentPurpose' } }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [granted, noticeVersion], properties: { granted: { type: boolean }, noticeVersion: { type: string, description: The version that was shown. Only checked when consent is given }, locale: { $ref: '#/components/schemas/Locale', description: The language of the notice that was shown. Needed when consent is given } } } } } }
@@ -829,14 +843,17 @@ components:
         pinCode: { $ref: '#/components/schemas/PinCode' }
         location: { $ref: '#/components/schemas/GeoPoint' }
         noticeVersion: { type: string }
+        locale: { $ref: '#/components/schemas/Locale', description: The language of the notice that was shown. English when it is missing }
     ClinicPatch:
       type: object
       properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        pinCode: { $ref: '#/components/schemas/PinCode' }
         phone: { $ref: '#/components/schemas/Phone' }
         address: { $ref: '#/components/schemas/Address' }
         location: { $ref: '#/components/schemas/GeoPoint' }
         serviceRadiusKm: { type: number, minimum: 1, maximum: 50 }
-        registrationNumber: { type: string }
+        registrationNumber: { type: string, description: An empty text removes it }
         facilities: { type: array, items: { type: string } }
         openingHours: { type: array, items: { $ref: '#/components/schemas/OpeningHours' } }
         languages: { type: array, items: { type: string } }
@@ -847,7 +864,7 @@ components:
         id: { type: string }
         name: { type: string }
         slug: { type: string }
-        status: { type: string, enum: [PENDING, ACTIVE, REJECTED, SUSPENDED] }
+        status: { type: string, enum: [PENDING, ACTIVE, REJECTED, SUSPENDED, CLOSED] }
         statusReason: { type: [string, 'null'] }
         email: { type: string }
         phone: { type: string }
@@ -856,6 +873,11 @@ components:
         location: { $ref: '#/components/schemas/GeoPoint' }
         serviceRadiusKm: { type: number }
         openingHours: { type: array, items: { $ref: '#/components/schemas/OpeningHours' } }
+        languages: { type: array, items: { type: string } }
+        facilities: { type: array, items: { type: string } }
+        registrationNumber: { type: [string, 'null'] }
+        pinDistanceKm: { type: [number, 'null'], description: From the map pin to the centre of the PIN code. Empty when we do not know the centre }
+        warnings: { type: array, items: { type: string }, description: 'MAP_PIN_FAR: more than 10 km from the centre of the PIN code. PIN_CENTRE_UNKNOWN: the distance could not be checked' }
     ClinicCard: { type: object, required: [id, slug, name, distanceKm, doctorCount], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, distanceKm: { type: number }, doctorCount: { type: integer }, specialties: { type: array, items: { $ref: '#/components/schemas/LocalText' } }, nextFreeAt: { type: [string, 'null'], format: date-time } } }
     PublicClinic: { type: object, required: [id, slug, name, address, location, doctors], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, phone: { type: string }, address: { $ref: '#/components/schemas/Address' }, location: { $ref: '#/components/schemas/GeoPoint' }, openingHours: { type: array, items: { $ref: '#/components/schemas/OpeningHours' } }, doctors: { type: array, items: { $ref: '#/components/schemas/DoctorCard' } } } }
     DoctorCard: { type: object, required: [id, slug, name, category], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, category: { $ref: '#/components/schemas/LocalText' }, ratingAverage: { type: [number, 'null'] }, ratingCount: { type: integer }, nextFreeAt: { type: [string, 'null'], format: date-time } } }
