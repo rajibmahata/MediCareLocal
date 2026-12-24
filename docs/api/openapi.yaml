@@ -191,6 +191,7 @@ paths:
     get:
       tags: [search]
       operationId: listCategories
+      summary: Active categories. Each one is followed by its subcategories, which name it in parentId
       security: []
       x-policy: public
       responses:
@@ -629,29 +630,48 @@ paths:
         '200': { description: File, content: { application/octet-stream: { schema: { type: string, contentMediaType: application/octet-stream } } } }
         '404': { $ref: '#/components/responses/Error' }
   /admin/categories:
+    get:
+      tags: [admin]
+      operationId: listAllCategories
+      summary: Also the inactive ones, in the same order as listCategories
+      x-policy: admin.settings
+      responses:
+        '200': { description: Tree, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Category' } } } } }
+        '403': { $ref: '#/components/responses/Error' }
     post:
       tags: [admin]
       operationId: createCategory
       x-policy: admin.settings
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Category' } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CategoryInput' } } } }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Category' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /admin/categories/{categoryId}:
     put:
       tags: [admin]
       operationId: updateCategory
+      summary: Replaces every field. An inactive category is hidden from the public, together with its subcategories
       x-policy: admin.settings
       parameters: [{ $ref: '#/components/parameters/CategoryId' }]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Category' } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CategoryInput' } } } }
       responses:
         '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Category' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
     delete:
       tags: [admin]
       operationId: deleteCategory
+      summary: Refused with IN_USE while a doctor or a subcategory has it
       x-policy: admin.settings
       parameters: [{ $ref: '#/components/parameters/CategoryId' }]
       responses:
         '204': { description: Deleted }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
   /admin/settings:
     get:
@@ -904,7 +924,17 @@ components:
     Doctor: { type: object, required: [id, name, verificationStatus, registrationNumber], properties: { id: { type: string }, name: { type: string }, slug: { type: string }, categoryId: { type: string }, qualification: { type: string }, specialisation: { type: string }, experienceYears: { type: integer }, registrationNumber: { type: string }, registrationCouncil: { type: string }, verificationStatus: { type: string, enum: [PENDING, VERIFIED, REJECTED, SUSPENDED] }, verificationReason: { type: [string, 'null'] }, hidesUsed: { type: integer } } }
     WebLink: { type: object, required: [label, url], properties: { label: { type: string, maxLength: 40 }, url: { type: string, format: uri, pattern: '^https://' } } }
     Affiliation: { type: object, required: [id, clinicId, clinicName, status], properties: { id: { type: string }, clinicId: { type: string }, clinicName: { type: string }, status: { type: string, enum: [REQUESTED, ACTIVE, ENDED] } } }
-    Category: { type: object, required: [name], properties: { id: { type: string }, name: { $ref: '#/components/schemas/LocalText' }, description: { $ref: '#/components/schemas/LocalText' }, parentId: { type: [string, 'null'] }, active: { type: boolean } } }
+    Category: { type: object, required: [id, name, description, parentId, active, sortOrder], properties: { id: { type: string }, name: { $ref: '#/components/schemas/LocalText' }, description: { $ref: '#/components/schemas/LocalText' }, parentId: { type: [string, 'null'] }, active: { type: boolean }, sortOrder: { type: integer } } }
+    CategoryInput:
+      type: object
+      description: The name has at most 80 characters in each language, and the description 300
+      required: [name, description, parentId, active, sortOrder]
+      properties:
+        name: { $ref: '#/components/schemas/LocalText' }
+        description: { $ref: '#/components/schemas/LocalText' }
+        parentId: { type: [string, 'null'], description: Null for a main category. A subcategory cannot be a parent }
+        active: { type: boolean }
+        sortOrder: { type: integer, minimum: 0, maximum: 9999, description: Lower comes first }
     SessionTemplate: { type: object, required: [weekday, startTime, endTime, slotMinutes, validFrom], properties: { weekday: { type: integer, minimum: 1, maximum: 7 }, startTime: { type: string, pattern: '^\d{2}:\d{2}$' }, endTime: { type: string, pattern: '^\d{2}:\d{2}$' }, slotMinutes: { type: integer, minimum: 5, maximum: 120 }, validFrom: { type: string, format: date }, validTo: { type: [string, 'null'], format: date } } }
     VisitSessionInput: { type: object, required: [affiliationId, startAt, endAt, mode], properties: { affiliationId: { type: string }, startAt: { type: string, format: date-time }, endAt: { type: string, format: date-time }, mode: { type: string, enum: [SLOT, TOKEN] }, slotMinutes: { type: integer, minimum: 5, maximum: 120 }, tokenLimit: { type: integer, minimum: 1 } } }
     VisitSession:

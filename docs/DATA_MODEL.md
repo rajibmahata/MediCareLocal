@@ -29,7 +29,9 @@ erDiagram
 `clinicId`, `doctorId`, `status` (REQUESTED, ACTIVE, ENDED), `requestedBy`
 
 ### categories
-`name` (by language), `description` (by language), `parentId`, `active`, `sortOrder`
+`name` (by language), `description` (by language), `parentId`, `active`, `sortOrder`, `lockVersion`
+
+Two levels: a category with a `parentId` cannot be a parent. An inactive category is hidden from the public, together with its subcategories. A category that a doctor or a subcategory has cannot be deleted. A transaction that starts to refer to a category, such as a new doctor, first calls `ICategoryRepository.LockAsync`, which raises `lockVersion`. So a deletion at the same time collides with it.
 
 ### sessions
 A block of time when a doctor sits at a clinic on one date.
@@ -118,6 +120,7 @@ One document for each setting, with `updatedBy`.
 | clinics | `slug` unique | URLs |
 | doctors | `registrationKey` unique | BR-1, no duplicates |
 | doctors | `categoryId, verificationStatus, rankScore desc` | Filter and rank |
+| categories | `parentId` | Subcategories |
 | affiliations | `clinicId, doctorId` unique | One link |
 | sessions | `doctorId, startAt` | Overlap check |
 | slots | `doctorId, startAt` unique, where `status` is OPEN, HELD or BOOKED | BR-4, safety net across clinics |

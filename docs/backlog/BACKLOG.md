@@ -18,7 +18,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | AUTH-04 | Policies and tenant isolation | backend-engineer | AUTH-02 | QA-AUTH-04 | Done |
 | CLINIC-01 | Clinic registration and profile | backend-engineer | AUTH-04, DATA-01 | QA-CLINIC-01, QA-CLINIC-03 | Done |
 | CLINIC-02 | Clinic approval, suspension and admin creation | backend-engineer | CLINIC-01 | QA-CLINIC-02 | To do |
-| DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | To do |
+| DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | Done |
 | DOC-02 | Add doctor and link to clinics | backend-engineer | CLINIC-01, DOC-01 | QA-DOC-02, QA-DOC-04 | To do |
 | DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | To do |
 | SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | To do |
@@ -163,9 +163,9 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### DOC-01: Doctor categories
 
-- [ ] Two level tree with name and description by language
-- [ ] Admin only changes, public read
-- [ ] A used category cannot be deleted
+- [x] Two level tree with name and description by language
+- [x] Admin only changes, public read
+- [x] A used category cannot be deleted
 
 ### DOC-02: Add doctor and link to clinics
 
