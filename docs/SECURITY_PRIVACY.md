@@ -93,6 +93,7 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 **Abuse**
 - One active hold per phone or device. At most 5 upcoming bookings for a patient, configurable.
 - Rate limits on search, OTP, hold, login, support and invitations. The registration of a clinic counts as an invitation.
+- An admin can create at most 60 clinics in 15 minutes from one address, because each one sends an invitation.
 - At most 3 invitations to the front desk for each email in 15 minutes.
 - The registration of a clinic says when the email already has a staff account (409), because the owner must know to log in instead.
 

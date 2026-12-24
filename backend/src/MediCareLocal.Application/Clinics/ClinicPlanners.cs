@@ -26,6 +26,7 @@ public sealed class ClinicSubmittedPlanner(IClinicRepository clinics, IStaffUser
                 .Select(recipient => PlannedNotification.Skip(recipient, NotificationChannel.Email, ClinicMessages.Changed))];
         }
 
+        // Without the name: anyone can type one, such as a false address to log in, and the admins trust this email.
         var name = clinic.Profile.Name;
         List<PlannedNotification> planned = [.. toAdmins.Select(admin => PlannedNotification.Send(
             admin.To,
@@ -37,7 +38,7 @@ public sealed class ClinicSubmittedPlanner(IClinicRepository clinics, IStaffUser
                 $"""
                 Hello,
 
-                {name}, PIN code {clinic.Profile.PinCode}, waits for a decision. Please check it within 48 hours:
+                a clinic in PIN code {clinic.Profile.PinCode} waits for a decision. Please check it within 48 hours:
                 {app.PublicUrl}/admin
                 """),
             ClinicMessages.TemplateVersion))];
@@ -83,7 +84,7 @@ public sealed class ClinicDecidedPlanner(IClinicRepository clinics, IStaffUserRe
             return SkipAll(clinic, ClinicMessages.Changed);
         }
 
-        // Nobody has proved that this email and phone belong to the clinic.
+        // Nobody has proved that this email belongs to the clinic.
         if (!await staff.HasAcceptedInvitationAsync(clinic.Email, clinic.Id, cancellationToken))
         {
             return SkipAll(clinic, ClinicMessages.NotConfirmed);
@@ -91,10 +92,18 @@ public sealed class ClinicDecidedPlanner(IClinicRepository clinics, IStaffUserRe
 
         var (template, subject, text, sms) = Write(action.Value, clinic.Profile.Name, clinic.StatusReason);
         var recipient = new Recipient(RecipientType.Clinic, clinic.Id);
+        var email = PlannedNotification.Send(
+            recipient, NotificationChannel.Email, ClinicMessages.Email(clinic.Email, template, subject, text), ClinicMessages.TemplateVersion);
+
+        // The admin checks the phone for the approval, so before that it can be the number of a stranger.
+        if (sms is null)
+        {
+            return [email];
+        }
+
         return
         [
-            PlannedNotification.Send(
-                recipient, NotificationChannel.Email, ClinicMessages.Email(clinic.Email, template, subject, text), ClinicMessages.TemplateVersion),
+            email,
             // A clinic cannot give the consent whatsapp_messages, so its phone always gets an SMS.
             PlannedNotification.Send(
                 recipient,
@@ -121,7 +130,7 @@ public sealed class ClinicDecidedPlanner(IClinicRepository clinics, IStaffUserRe
         ];
     }
 
-    private (string Template, string Subject, string Text, string Sms) Write(ClinicAction action, string name, string? reason)
+    private (string Template, string Subject, string Text, string? Sms) Write(ClinicAction action, string name, string? reason)
     {
         var link = $"{app.PublicUrl}/clinic";
         return action switch
@@ -146,7 +155,7 @@ public sealed class ClinicDecidedPlanner(IClinicRepository clinics, IStaffUserRe
                 Correct it here and send it again:
                 {link}
                 """,
-                $"{name} is not approved yet. See the reason and correct it: {link}"),
+                null),
             ClinicAction.Suspend => (
                 "clinic_suspended",
                 $"{name} is suspended",

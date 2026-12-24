@@ -1,8 +1,10 @@
 using MediCareLocal.Api.Auth;
 using MediCareLocal.Api.Errors;
+using MediCareLocal.Api.RateLimiting;
 using MediCareLocal.Application.Clinics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace MediCareLocal.Api.Clinics;
 
@@ -15,10 +17,12 @@ namespace MediCareLocal.Api.Clinics;
 public sealed class ClinicAdminController : ControllerBase
 {
     [HttpPost(Name = "adminCreateClinic")]
+    [EnableRateLimiting(RateLimitPolicies.AdminInvitation)]
     [ProducesResponseType<ClinicResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<ClinicResponse>> Create(
         AdminCreateClinicRequest request, [FromServices] AdminCreateClinicHandler handler, CancellationToken cancellationToken)
     {

@@ -259,6 +259,7 @@ public sealed class ClinicDecisionTests : IAsyncLifetime
         }
 
         await Read(await Consent(Token(UserRole.ClinicAdmin, StaffScope.OfClinic(id), (await Owner())["_id"].ToString()!), granted: true));
+        Assert.Single(await Events("CLINIC_SUBMITTED"));
         var approved = await Read(await Decide(id, "APPROVE"));
 
         Assert.Equal("ACTIVE", approved.GetProperty("status").GetString());
@@ -293,12 +294,56 @@ public sealed class ClinicDecisionTests : IAsyncLifetime
 
         Assert.Equal(second, (await Owner())["clinicId"].ToString());
         Assert.Single(await All("auditLogs"), audit => audit["action"] == "STAFF_INVITATION_EXPIRED");
+        Assert.Single(await All("consents"), consent => consent.TryGetValue("withdrawnAt", out var at) && !at.IsBsonNull);
 
         // The new owner has not registered the first clinic, so opening the new invitation does not approve it.
         await AcceptInvitation();
         using var old = await Decide(first, "APPROVE");
         await ApiErrorTests.ReadError(old, HttpStatusCode.Conflict, "OWNER_NOT_CONFIRMED");
         await Read(await Decide(second, "APPROVE"));
+    }
+
+    [Fact]
+    public async Task Email_OfAClinicThatAnAdminCreated_IsFreeForAnAdminOnly()
+    {
+        using var first = await Send(HttpMethod.Post, "/admin/clinics", Admin, Input(Email));
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        await EndInvitations();
+
+        using var stranger = await Send(HttpMethod.Post, "/clinics", token: null, Input(Email));
+        using var admin = await Send(HttpMethod.Post, "/admin/clinics", Admin, Input(Email));
+
+        await ApiErrorTests.ReadError(stranger, HttpStatusCode.Conflict, "IN_USE");
+        Assert.Equal(HttpStatusCode.Created, admin.StatusCode);
+    }
+
+    [Fact]
+    public async Task Email_WithAnOpenPasswordLink_IsNotFree()
+    {
+        await Register();
+        await EndInvitations();
+        using var reset = await Send(HttpMethod.Post, "/auth/password-reset", token: null, new { email = Email });
+        Assert.True(reset.IsSuccessStatusCode);
+
+        using var response = await Send(HttpMethod.Post, "/clinics", token: null, Input(Email));
+
+        await ApiErrorTests.ReadError(response, HttpStatusCode.Conflict, "IN_USE");
+    }
+
+    [Fact]
+    public async Task Consent_GivenAndWithdrawnManyTimes_DoesNotFloodTheAdmins()
+    {
+        var id = await RegisterReady();
+        var owner = Token(UserRole.ClinicAdmin, StaffScope.OfClinic(id), (await Owner())["_id"].ToString()!);
+
+        for (var i = 0; i < 6; i++)
+        {
+            await Read(await Consent(owner, granted: false));
+            await Read(await Consent(owner, granted: true));
+        }
+
+        // One of the registration, and at most three within 15 minutes after that.
+        Assert.Equal(4, (await Events("CLINIC_SUBMITTED")).Count);
     }
 
     [Fact]
@@ -342,7 +387,11 @@ public sealed class ClinicDecisionTests : IAsyncLifetime
 
         var messages = (await All("fakeMessages")).Where(message => message["template"].AsString.StartsWith("clinic_", StringComparison.Ordinal)).ToList();
         Assert.Equal(["approver@example.com", "root@example.com"], messages.Select(message => message["to"].AsString).Order());
-        Assert.All(messages, message => Assert.Contains("Sen Clinic", message["text"].AsString, StringComparison.Ordinal));
+        Assert.All(messages, message =>
+        {
+            Assert.Contains("700091", message["text"].AsString, StringComparison.Ordinal);
+            Assert.DoesNotContain("Sen Clinic", message.ToString(), StringComparison.Ordinal);
+        });
     }
 
     [Fact]
@@ -365,7 +414,7 @@ public sealed class ClinicDecisionTests : IAsyncLifetime
     [InlineData("REJECT", "clinic_rejected", true)]
     [InlineData("SUSPEND", "clinic_suspended", true)]
     [InlineData("RESTORE", "clinic_restored", false)]
-    public async Task Decided_TellsTheClinicByEmailAndSms_WithTheReasonInTheEmailOnly(string action, string template, bool hasReason)
+    public async Task Decided_TellsTheClinicByEmail_AndBySmsWithoutTheReasonOnceThePhoneIsChecked(string action, string template, bool hasReason)
     {
         var id = await RegisterReady();
         foreach (var step in action switch
@@ -384,12 +433,15 @@ public sealed class ClinicDecisionTests : IAsyncLifetime
         // Only the latest decision is told. The steps before it are over.
         var messages = (await All("fakeMessages")).Where(message => message["to"] != Email || message["template"] != "staff_invited")
             .Where(message => message["template"] != "clinic_submitted").ToList();
-        Assert.Equal(2, messages.Count);
+        Assert.Equal(action == "REJECT" ? 1 : 2, messages.Count);
         Assert.All(messages, message => Assert.Equal(template, message["template"].AsString));
         var email = Assert.Single(messages, message => message["to"] == Email);
-        var sms = Assert.Single(messages, message => message["to"] == "+916000000001");
         Assert.Equal(hasReason, email["text"].AsString.Contains(Reason, StringComparison.Ordinal));
-        Assert.DoesNotContain(Reason, sms["text"].AsString, StringComparison.Ordinal);
+        Assert.All(messages.Where(message => message != email), sms =>
+        {
+            Assert.Equal("+916000000001", sms["to"].AsString);
+            Assert.DoesNotContain(Reason, sms["text"].AsString, StringComparison.Ordinal);
+        });
     }
 
     [Fact]

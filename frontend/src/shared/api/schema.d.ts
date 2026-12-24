@@ -1335,7 +1335,7 @@ export interface components {
         Decision: {
             /** @enum {string} */
             action: "APPROVE" | "REJECT" | "SUSPEND" | "RESTORE";
-            /** @description Needed for REJECT and SUSPEND */
+            /** @description One line. Needed for REJECT and SUSPEND, and ignored otherwise */
             reason?: string;
         };
         Settings: {
@@ -2849,6 +2849,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     decideClinic: {

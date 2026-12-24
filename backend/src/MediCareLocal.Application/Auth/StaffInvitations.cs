@@ -1,12 +1,16 @@
+using MediCareLocal.Application.Access;
+using MediCareLocal.Application.Privacy;
 using MediCareLocal.Application.Results;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Domain;
 using MediCareLocal.Domain.Auth;
+using MediCareLocal.Domain.Privacy;
 
 namespace MediCareLocal.Application.Auth;
 
 /// <summary>Invites staff. The use cases that create a clinic, a doctor or an admin call it inside their own transaction.</summary>
-public sealed class StaffInvitations(IStaffUserRepository staff, IStaffLinkRepository links, TimeProvider time)
+public sealed class StaffInvitations(
+    IStaffUserRepository staff, IStaffLinkRepository links, IConsentRepository consents, ICaller caller, TimeProvider time)
 {
     public const string InvitedEvent = "STAFF_INVITED";
     public const string LinkId = "staffLinkId";
@@ -27,11 +31,9 @@ public sealed class StaffInvitations(IStaffUserRepository staff, IStaffLinkRepos
         if (user is not null
             && !IsSameInvitation(user, role, scope)
             && user.MayBeReplaced
-            && !await links.HasOpenInvitationAsync(user.Id, cancellationToken))
+            && !await links.HasOpenAsync(user.Id, cancellationToken)
+            && await TryRemoveAsync(transaction, user, cancellationToken))
         {
-            await links.EndAllAsync(user.Id, cancellationToken);
-            await staff.RemoveAsync(user, cancellationToken);
-            transaction.Audit(new AuditEntry("STAFF_INVITATION_EXPIRED", "staffUser", user.Id));
             user = null;
         }
 
@@ -48,6 +50,29 @@ public sealed class StaffInvitations(IStaffUserRepository staff, IStaffLinkRepos
         var link = await AddLinkAsync(transaction, user, cancellationToken);
         transaction.Publish(new OutboxEvent(InvitedEvent, (LinkId, link.Id)));
         return user.Id;
+    }
+
+    /// <summary>Returns false when the caller may not take this email.</summary>
+    private async Task<bool> TryRemoveAsync(ITransaction transaction, StaffUser user, CancellationToken cancellationToken)
+    {
+        // Only a clinic that registered itself has a consent before the first login. Without this check, anyone
+        // could cut off the owner of a clinic that an admin created, by registering another one with that email.
+        var granted = await consents.FindGrantedAsync(ConsentSubject.Staff, user.Id, cancellationToken);
+        if (user.Role == UserRole.ClinicAdmin && granted.Count == 0 && caller.Tenant.Type != TenantType.Platform)
+        {
+            return false;
+        }
+
+        foreach (var consent in granted)
+        {
+            consent.Withdraw(time.GetUtcNow().UtcDateTime);
+            await consents.SaveAsync(consent, cancellationToken);
+            transaction.Audit(new AuditEntry("CONSENT_WITHDRAWN", "consent", consent.Id, "withdrawnAt"));
+        }
+
+        await staff.RemoveAsync(user, cancellationToken);
+        transaction.Audit(new AuditEntry("STAFF_INVITATION_EXPIRED", "staffUser", user.Id));
+        return true;
     }
 
     private static bool IsSameInvitation(StaffUser user, UserRole role, StaffScope scope) =>

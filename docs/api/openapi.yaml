@@ -601,6 +601,7 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '409': { description: IN_USE when the email belongs to another account, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /admin/clinics/{clinicId}/decision:
     post:
       tags: [admin]
@@ -971,7 +972,7 @@ components:
     ConsentNotice: { type: object, required: [purpose, version, locale, title, data, use, withdraw, complain], properties: { purpose: { $ref: '#/components/schemas/ConsentPurpose' }, version: { type: string }, locale: { $ref: '#/components/schemas/Locale' }, title: { type: string }, data: { type: string, description: What we hold }, use: { type: string, description: What it is for }, withdraw: { type: string, description: How to withdraw and what happens then }, complain: { type: string } } }
     DataRequest: { type: object, required: [id, type, status, dueAt], properties: { id: { type: string }, type: { type: string, enum: [EXPORT, ERASE, CORRECT] }, status: { type: string, enum: [RECEIVED, VERIFIED, PROCESSING, COMPLETED, REFUSED] }, dueAt: { type: string, format: date-time }, downloadUrl: { type: [string, 'null'] } } }
     Ticket: { type: object, required: [id, subject, status], properties: { id: { type: string }, subject: { type: string }, status: { type: string, enum: [OPEN, ANSWERED, CLOSED] }, messages: { type: array, items: { type: object, properties: { from: { type: string }, text: { type: string }, at: { type: string, format: date-time } } } } } }
-    Decision: { type: object, required: [action], properties: { action: { type: string, enum: [APPROVE, REJECT, SUSPEND, RESTORE] }, reason: { type: string, description: Needed for REJECT and SUSPEND } } }
+    Decision: { type: object, required: [action], properties: { action: { type: string, enum: [APPROVE, REJECT, SUSPEND, RESTORE] }, reason: { type: string, maxLength: 500, description: 'One line. Needed for REJECT and SUSPEND, and ignored otherwise' } } }
     Settings: { type: object, properties: { holdMinutes: { type: integer, minimum: 2, maximum: 15 }, hideLimit: { type: integer, minimum: 0, maximum: 10 }, maxUpcomingBookings: { type: integer, minimum: 1, maximum: 20 }, locales: { type: array, items: { $ref: '#/components/schemas/Locale' } } } }
     Permissions: { type: array, items: { type: string, enum: [admin.approve, admin.settings, admin.audit, admin.support, admin.privacy] } }
     Admin: { type: object, required: [id, email, permissions, active], properties: { id: { type: string }, email: { type: string }, permissions: { $ref: '#/components/schemas/Permissions' }, active: { type: boolean } } }

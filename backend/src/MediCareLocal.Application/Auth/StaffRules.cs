@@ -29,5 +29,6 @@ internal static class StaffSecrets
     public const string Totp = "staff.totp";
     public const string Link = "staff.link";
     public const string ResetEmail = "staff.resetEmail";
+    public const string SubmittedClinic = "staff.submittedClinic";
     public const string InvitedEmail = "staff.invitedEmail";
 }

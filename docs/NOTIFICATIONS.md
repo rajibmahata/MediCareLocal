@@ -33,9 +33,9 @@
 
 About the clinic events:
 
-- CLINIC_SUBMITTED is saved when a clinic registers, sends itself again after a rejection, or gives its consent again. The admins with `admin.approve` and the root admins get it. A clinic that an admin creates sends only the invitation.
+- CLINIC_SUBMITTED is saved when a clinic registers, sends itself again after a rejection, or when its owner gives a consent that was missing, at most 3 times in 15 minutes for that. The email to the admins has no name in it, because anyone can type one. The admins with `admin.approve` and the root admins get it. A clinic that an admin creates sends only the invitation, until its owner gives the consent.
 - CLINIC_DECIDED is told only while it is the latest decision and the clinic still has that status.
-- The clinic gets both only after its owner has opened the invitation. Before that, nobody has proved that the email and phone are theirs. The SMS never holds the reason.
+- The clinic gets both only after its owner has opened the invitation. Before that, nobody has proved that the email is theirs. The admin checks the phone for the approval, so a rejection sends no SMS. The SMS never holds the reason.
 
 ## 3. Starter templates in English
 
@@ -92,10 +92,8 @@ Hindi and Bengali versions need a native reader before approval.
 >
 > Hello, your clinic is no longer suspended, and people can find it again. {link}
 
-**clinic_approved, clinic_rejected, clinic_suspended, clinic_restored, SMS**
+**clinic_approved, clinic_suspended, clinic_restored, SMS**
 > {clinicName} is approved and people can find it. Add your doctors: {link}
->
-> {clinicName} is not approved yet. See the reason and correct it: {link}
 >
 > {clinicName} is suspended and people cannot find it. See the reason: {link}
 >
@@ -109,7 +107,7 @@ Hindi and Bengali versions need a native reader before approval.
 **clinic_submitted_admin, email to the admins**
 > Subject: A clinic waits for approval
 >
-> Hello, {clinicName}, PIN code {pinCode}, waits for a decision. Please check it within 48 hours: {link}
+> Hello, a clinic in PIN code {pinCode} waits for a decision. Please check it within 48 hours: {link}
 
 **staff_invited, email**
 > Subject: Your {productName} account
