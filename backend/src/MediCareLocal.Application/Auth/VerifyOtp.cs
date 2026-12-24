@@ -41,8 +41,8 @@ internal sealed class NewPatientValidator : AbstractValidator<NewPatient>
             .MaximumLength(LongestEmail).WithMessage("Too long.")
             .Matches(@"\A[^@\s\p{C}]+@[^@\s\p{C}.]+(?:\.[^@\s\p{C}.]+)+\z").WithMessage("An email address.");
         RuleFor(profile => profile.AdultConfirmed).Equal(true).WithMessage("The account holder must be 18 or older.");
-        RuleFor(profile => profile.NoticeVersion).NotNull().Matches(@"\A[A-Za-z0-9._-]{1,40}\z").WithMessage("The version of the notice that was shown.");
-        RuleFor(profile => profile.Locale).IsInEnum();
+        RuleFor(profile => profile.NoticeVersion).Equal(ConsentNotices.CurrentVersion).WithMessage(ConsentNotices.WrongVersion);
+        RuleFor(profile => profile.Locale).Must(ConsentNotices.IsWrittenIn).WithMessage(ConsentNotices.WrongLocale);
     }
 }
 

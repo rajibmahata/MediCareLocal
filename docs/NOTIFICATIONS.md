@@ -3,7 +3,7 @@
 ## 1. Rules
 
 - The outbox event holds ids only. The worker loads the details when sending.
-- WhatsApp needs consent `whatsapp_messages`. Without it, start with SMS.
+- WhatsApp needs consent `whatsapp_messages`. Without it, start with SMS. `PhoneChannel` makes this choice. Every planner asks it.
 - Fallback to SMS when WhatsApp fails or is not delivered in 2 minutes.
 - Email is always sent too when an address exists.
 - One message for each event, person and channel. The unique index enforces it.

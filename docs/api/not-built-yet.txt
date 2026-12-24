@@ -44,8 +44,6 @@ PUT /reviews/{reviewId}/reply
 PUT /reviews/{reviewId}/visibility
 GET /me
 PATCH /me
-GET /me/consents
-PUT /me/consents/{purpose}
 GET /me/data-requests
 POST /me/data-requests
 GET /support/tickets

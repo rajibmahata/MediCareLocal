@@ -35,7 +35,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | NOTIF-03 | Templates and reminders | backend-engineer | NOTIF-02, BOOK-06 | QA-NOTIF-03 | To do |
 | REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | To do |
 | REV-02 | Reply, hide and show | backend-engineer | REV-01 | QA-REV-02, QA-REV-03 | To do |
-| PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | To do |
+| PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | Done |
 | PRIV-02 | Export and erasure | backend-engineer | PRIV-01, REV-01, NOTIF-01 | QA-PRIV-03, QA-PRIV-04 | To do |
 | PRIV-03 | Practise the breach runbook | security-privacy-reviewer | OPS-01 | QA-PRIV-05 | To do |
 | ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | To do |
@@ -134,6 +134,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Rotation, reuse detection, HttpOnly cookie
 - [ ] Logout and logout everywhere
 - [ ] Suspending a user ends sessions within 15 minutes
+- [ ] Refresh tokens of a CLOSED patient are revoked at the withdrawal, and a refresh is refused
 
 ### AUTH-04: Policies and tenant isolation
 
@@ -148,6 +149,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Distance between map pin and PIN centre is calculated and flagged above 10 km
 - [ ] Resubmit after rejection
 - [ ] Own profile, hours and radius can be edited
+- [ ] The consent staff_account can be given and withdrawn, and the withdrawal ends the listing, instead of the 409 of SetConsentHandler
 
 ### CLINIC-02: Clinic approval, suspension and admin creation
 
@@ -204,6 +206,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] The token is returned once and stored as a hash
 - [ ] One active hold for a person, with rate limit
 - [ ] Release endpoint and sweeper
+- [ ] A hold of a patient who is not ACTIVE is refused
 
 ### BOOK-03: Confirm a booking with serial number
 
@@ -211,6 +214,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Idempotency-Key is required
 - [ ] Transient transaction errors are retried
 - [ ] My bookings list
+- [ ] A booking of a patient who is not ACTIVE is refused, and withdrawing the consent account_booking cancels future bookings in the same transaction
 
 ### BOOK-04: Cancel and reschedule
 
@@ -256,6 +260,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Fallback rules of section 1
 - [ ] Delivery webhook with signature check
 - [ ] If D-11 is still open, build against the fake sender and say so
+- [ ] Every planner for patients asks PhoneChannel, proven again by QA-PRIV-02
 
 ### NOTIF-03: Templates and reminders
 
@@ -268,6 +273,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Own DONE booking, once, within 30 days
 - [ ] Rating totals and rankScore change in the same transaction
 - [ ] Public name is first name and last initial
+- [ ] Withdrawing the consent public_review removes the text and keeps the rating, in SetConsentHandler
 
 ### REV-02: Reply, hide and show
 
@@ -278,12 +284,13 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### PRIV-01: Consent records
 
-- [ ] Purposes of section 3, versioned notices by language
-- [ ] Withdraw works at once and starts the right effect
+- [x] Purposes of section 3, versioned notices by language
+- [x] Withdraw works at once and starts the right effect
 
 ### PRIV-02: Export and erasure
 
 - [ ] OTP again before a request
+- [ ] ERASE requests that a withdrawal of account_booking created are carried out too
 - [ ] A test fails when a new personal field is missing from export or erasure
 - [ ] Erasure list can be applied after a restore
 - [ ] Retention jobs of DATA_MODEL section 5

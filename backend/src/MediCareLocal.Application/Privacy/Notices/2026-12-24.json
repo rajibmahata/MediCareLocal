@@ -1,0 +1,94 @@
+{
+  "account_booking": {
+    "en": {
+      "title": "Your account and bookings",
+      "data": "Your name, email and phone number, your language, and that you are 18 or older. For each booking the doctor, clinic, date and time, and whether it is for you or your family. We do not ask for any medical details.",
+      "use": "To make your bookings, show them to the clinic and the doctor, and send you messages about them.",
+      "withdraw": "You can withdraw at any time on the Privacy page. We then close your account, cancel your future bookings, and erase your name, email and phone number within 30 days. Backup copies are deleted some weeks later. We keep records without your name: past bookings, the stars you gave, and a log of what was done.",
+      "complain": "You can complain to our grievance contact, named on the Privacy page. After that you can go to the Data Protection Board of India."
+    },
+    "hi": {
+      "title": "आपका खाता और बुकिंग",
+      "data": "आपका नाम, ईमेल और फ़ोन नंबर, आपकी भाषा, और यह कि आप 18 साल या उससे बड़े हैं। हर बुकिंग का डॉक्टर, क्लिनिक, तारीख और समय, और यह कि बुकिंग आपके लिए है या परिवार के लिए। हम इलाज या बीमारी की कोई जानकारी नहीं माँगते।",
+      "use": "आपकी बुकिंग करने, उसे क्लिनिक और डॉक्टर को दिखाने, और उसके बारे में आपको संदेश भेजने के लिए।",
+      "withdraw": "आप गोपनीयता पेज पर कभी भी सहमति वापस ले सकते हैं। तब हम आपका खाता बंद करेंगे, आगे की बुकिंग रद्द करेंगे, और 30 दिनों के अंदर आपका नाम, ईमेल और फ़ोन नंबर मिटा देंगे। बैकअप की कॉपी कुछ हफ़्ते बाद मिटती है। बिना आपके नाम के हम ये रखते हैं: पुरानी बुकिंग, आपके दिए स्टार, और किए गए कामों का रिकॉर्ड।",
+      "complain": "आप हमारे शिकायत संपर्क को शिकायत कर सकते हैं। उनका नाम गोपनीयता पेज पर है। इसके बाद आप भारत के डेटा संरक्षण बोर्ड के पास जा सकते हैं।"
+    },
+    "bn": {
+      "title": "আপনার অ্যাকাউন্ট ও বুকিং",
+      "data": "আপনার নাম, ইমেল ও ফোন নম্বর, আপনার ভাষা, এবং আপনার বয়স 18 বা তার বেশি কি না। প্রতিটি বুকিংয়ের ডাক্তার, ক্লিনিক, তারিখ ও সময়, এবং বুকিং আপনার না পরিবারের জন্য। আমরা চিকিৎসা বা রোগের কোনও তথ্য চাই না।",
+      "use": "আপনার বুকিং করতে, তা ক্লিনিক ও ডাক্তারকে দেখাতে, এবং সে বিষয়ে আপনাকে বার্তা পাঠাতে।",
+      "withdraw": "আপনি গোপনীয়তা পেজে যে কোনও সময় সম্মতি ফিরিয়ে নিতে পারেন। তখন আমরা আপনার অ্যাকাউন্ট বন্ধ করব, সামনের বুকিং বাতিল করব, এবং 30 দিনের মধ্যে আপনার নাম, ইমেল ও ফোন নম্বর মুছে ফেলব। ব্যাকআপ কপি কয়েক সপ্তাহ পরে মোছা হয়। আপনার নাম ছাড়া আমরা রাখি: পুরনো বুকিং, আপনার দেওয়া স্টার, এবং যা যা করা হয়েছে তার রেকর্ড।",
+      "complain": "আপনি আমাদের অভিযোগ গ্রহণকারীর কাছে অভিযোগ করতে পারেন। তাঁর নাম গোপনীয়তা পেজে আছে। এরপর আপনি ভারতের ডেটা সুরক্ষা বোর্ডের কাছে যেতে পারেন।"
+    }
+  },
+  "whatsapp_messages": {
+    "en": {
+      "title": "Messages on WhatsApp",
+      "data": "Your phone number, and the name of the doctor and clinic, the date, the time and the serial number of a booking. We never name the specialty of the doctor.",
+      "use": "To send messages about your bookings on WhatsApp. This is your choice, and booking works without it.",
+      "withdraw": "You can withdraw at any time on the Privacy page. From the next message on, we send an SMS instead.",
+      "complain": "You can complain to our grievance contact, named on the Privacy page. After that you can go to the Data Protection Board of India."
+    },
+    "hi": {
+      "title": "WhatsApp पर संदेश",
+      "data": "आपका फ़ोन नंबर, और बुकिंग के डॉक्टर और क्लिनिक का नाम, तारीख, समय और सीरियल नंबर। हम डॉक्टर की विशेषज्ञता कभी नहीं लिखते।",
+      "use": "आपकी बुकिंग के बारे में WhatsApp पर संदेश भेजने के लिए। यह आपकी मर्ज़ी है, और इसके बिना भी बुकिंग होती है।",
+      "withdraw": "आप गोपनीयता पेज पर कभी भी सहमति वापस ले सकते हैं। अगले संदेश से हम SMS भेजेंगे।",
+      "complain": "आप हमारे शिकायत संपर्क को शिकायत कर सकते हैं। उनका नाम गोपनीयता पेज पर है। इसके बाद आप भारत के डेटा संरक्षण बोर्ड के पास जा सकते हैं।"
+    },
+    "bn": {
+      "title": "WhatsApp-এ বার্তা",
+      "data": "আপনার ফোন নম্বর, এবং বুকিংয়ের ডাক্তার ও ক্লিনিকের নাম, তারিখ, সময় ও সিরিয়াল নম্বর। আমরা কখনও ডাক্তারের বিশেষত্ব লিখি না।",
+      "use": "আপনার বুকিং নিয়ে WhatsApp-এ বার্তা পাঠাতে। এটি আপনার ইচ্ছা, এবং এটি ছাড়াও বুকিং হয়।",
+      "withdraw": "আপনি গোপনীয়তা পেজে যে কোনও সময় সম্মতি ফিরিয়ে নিতে পারেন। পরের বার্তা থেকে আমরা SMS পাঠাব।",
+      "complain": "আপনি আমাদের অভিযোগ গ্রহণকারীর কাছে অভিযোগ করতে পারেন। তাঁর নাম গোপনীয়তা পেজে আছে। এরপর আপনি ভারতের ডেটা সুরক্ষা বোর্ডের কাছে যেতে পারেন।"
+    }
+  },
+  "public_review": {
+    "en": {
+      "title": "Your public review",
+      "data": "Your rating and the text of your review, with your first name and the first letter of your last name. Please do not write medical details.",
+      "use": "To show your review to everyone who looks at this doctor.",
+      "withdraw": "You can withdraw at any time on the Privacy page. We then remove the text and your name. The number of stars still counts in the rating of the doctor.",
+      "complain": "You can complain to our grievance contact, named on the Privacy page. After that you can go to the Data Protection Board of India."
+    },
+    "hi": {
+      "title": "आपका सार्वजनिक रिव्यू",
+      "data": "आपकी रेटिंग और रिव्यू का लेख, साथ में आपका पहला नाम और उपनाम का पहला अक्षर। कृपया इलाज या बीमारी की जानकारी न लिखें।",
+      "use": "इस डॉक्टर को देखने वाले सभी लोगों को आपका रिव्यू दिखाने के लिए।",
+      "withdraw": "आप गोपनीयता पेज पर कभी भी सहमति वापस ले सकते हैं। तब हम लेख और आपका नाम हटा देंगे। स्टार की संख्या डॉक्टर की रेटिंग में गिनी जाती रहेगी।",
+      "complain": "आप हमारे शिकायत संपर्क को शिकायत कर सकते हैं। उनका नाम गोपनीयता पेज पर है। इसके बाद आप भारत के डेटा संरक्षण बोर्ड के पास जा सकते हैं।"
+    },
+    "bn": {
+      "title": "আপনার প্রকাশ্য রিভিউ",
+      "data": "আপনার রেটিং ও রিভিউয়ের লেখা, সঙ্গে আপনার পুরো প্রথম নাম এবং পদবির শুধু প্রথম অক্ষর। দয়া করে চিকিৎসা বা রোগের তথ্য লিখবেন না।",
+      "use": "এই ডাক্তারকে যাঁরা দেখছেন, তাঁদের সবাইকে আপনার রিভিউ দেখাতে।",
+      "withdraw": "আপনি গোপনীয়তা পেজে যে কোনও সময় সম্মতি ফিরিয়ে নিতে পারেন। তখন আমরা লেখা ও আপনার নাম সরিয়ে দেব। স্টারের সংখ্যা ডাক্তারের রেটিংয়ে গোনা হতে থাকবে।",
+      "complain": "আপনি আমাদের অভিযোগ গ্রহণকারীর কাছে অভিযোগ করতে পারেন। তাঁর নাম গোপনীয়তা পেজে আছে। এরপর আপনি ভারতের ডেটা সুরক্ষা বোর্ডের কাছে যেতে পারেন।"
+    }
+  },
+  "staff_account": {
+    "en": {
+      "title": "Your clinic or doctor account",
+      "data": "Your name, email and phone number, and the details of your clinic. For a doctor also the qualification, the registration number and the certificate.",
+      "use": "To check who you are and send you messages about bookings. Everyone can see the contact details and location of the clinic, and the name, qualification and registration number of the doctor. The phone number of a doctor is public only if the doctor agrees. The certificate is never public.",
+      "withdraw": "You can withdraw at any time on the Privacy page. We then end your listing, and patients can no longer find or book it.",
+      "complain": "You can complain to our grievance contact, named on the Privacy page. After that you can go to the Data Protection Board of India."
+    },
+    "hi": {
+      "title": "आपका क्लिनिक या डॉक्टर खाता",
+      "data": "आपका नाम, ईमेल और फ़ोन नंबर, और आपके क्लिनिक की जानकारी। डॉक्टर के लिए योग्यता, रजिस्ट्रेशन नंबर और प्रमाणपत्र भी।",
+      "use": "आपकी पहचान जाँचने और बुकिंग के बारे में आपको संदेश भेजने के लिए। क्लिनिक का संपर्क और पता, और डॉक्टर का नाम, योग्यता और रजिस्ट्रेशन नंबर सभी देख सकते हैं। डॉक्टर का फ़ोन नंबर तभी सार्वजनिक होता है जब डॉक्टर सहमति दें। प्रमाणपत्र कभी सार्वजनिक नहीं होता।",
+      "withdraw": "आप गोपनीयता पेज पर कभी भी सहमति वापस ले सकते हैं। तब हम आपकी लिस्टिंग बंद कर देंगे, और मरीज़ उसे न ढूँढ सकेंगे, न बुक कर सकेंगे।",
+      "complain": "आप हमारे शिकायत संपर्क को शिकायत कर सकते हैं। उनका नाम गोपनीयता पेज पर है। इसके बाद आप भारत के डेटा संरक्षण बोर्ड के पास जा सकते हैं।"
+    },
+    "bn": {
+      "title": "আপনার ক্লিনিক বা ডাক্তার অ্যাকাউন্ট",
+      "data": "আপনার নাম, ইমেল ও ফোন নম্বর, এবং আপনার ক্লিনিকের তথ্য। ডাক্তারের ক্ষেত্রে যোগ্যতা, রেজিস্ট্রেশন নম্বর ও সার্টিফিকেটও।",
+      "use": "আপনার পরিচয় যাচাই করতে এবং বুকিং নিয়ে আপনাকে বার্তা পাঠাতে। ক্লিনিকের যোগাযোগ ও ঠিকানা, এবং ডাক্তারের নাম, যোগ্যতা ও রেজিস্ট্রেশন নম্বর সবাই দেখতে পারেন। ডাক্তার সম্মতি দিলে তবেই তাঁর ফোন নম্বর প্রকাশ্য হয়। সার্টিফিকেট কখনও প্রকাশ্য হয় না।",
+      "withdraw": "আপনি গোপনীয়তা পেজে যে কোনও সময় সম্মতি ফিরিয়ে নিতে পারেন। তখন আমরা আপনার লিস্টিং বন্ধ করব, এবং রোগীরা আর তা খুঁজে বা বুক করতে পারবেন না।",
+      "complain": "আপনি আমাদের অভিযোগ গ্রহণকারীর কাছে অভিযোগ করতে পারেন। তাঁর নাম গোপনীয়তা পেজে আছে। এরপর আপনি ভারতের ডেটা সুরক্ষা বোর্ডের কাছে যেতে পারেন।"
+    }
+  }
+}

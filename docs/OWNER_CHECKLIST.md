@@ -12,7 +12,7 @@ Things that only Rajib can do. Coding can start before these are finished, excep
 - [ ] Choose a messaging provider (D-11).
 - [ ] Register the business and sender for SMS (DLT), then submit templates.
 - [ ] Verify the business for WhatsApp, then submit templates.
-- [ ] Book a lawyer for the privacy notice, consent text, retention periods and terms.
+- [ ] Book a lawyer for the privacy notice, consent text, retention periods and terms. The drafts of the notices are in `backend/src/MediCareLocal.Application/Privacy/Notices/`.
 
 ## Product
 - [ ] Check the name MediCareLocal: domain, and the IP India register in classes 42 and 44.

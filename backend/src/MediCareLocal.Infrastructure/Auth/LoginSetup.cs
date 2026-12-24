@@ -1,6 +1,4 @@
 using MediCareLocal.Application.Auth;
-using MediCareLocal.Application.Privacy;
-using MediCareLocal.Infrastructure.Privacy;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -24,7 +22,6 @@ public static class LoginSetup
         services.AddSingleton<IAccessTokens, AccessTokens>();
         services.AddScoped<IOtpRepository, OtpRepository>();
         services.AddScoped<IPatientRepository, PatientRepository>();
-        services.AddScoped<IConsentRepository, ConsentRepository>();
         services.AddSingleton<IOtpSender, OtpSender>();
         return services;
     }

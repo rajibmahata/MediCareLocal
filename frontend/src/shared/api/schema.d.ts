@@ -622,6 +622,23 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/public/consent-notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The current notice of every purpose in every language. Send its version and locale back with the consent */
+        get: operations["listConsentNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/consents": {
         parameters: {
             query?: never;
@@ -629,6 +646,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The latest answer for each purpose. A purpose that was never answered is missing */
         get: operations["listConsents"];
         put?: never;
         post?: never;
@@ -646,6 +664,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Give or withdraw consent. Withdrawing account_booking closes the account and starts erasure */
         put: operations["setConsent"];
         post?: never;
         delete?: never;
@@ -1233,6 +1252,19 @@ export interface components {
             grantedAt?: string;
             /** Format: date-time */
             withdrawnAt?: string | null;
+        };
+        ConsentNotice: {
+            purpose: components["schemas"]["ConsentPurpose"];
+            version: string;
+            locale: components["schemas"]["Locale"];
+            title: string;
+            /** @description What we hold */
+            data: string;
+            /** @description What it is for */
+            use: string;
+            /** @description How to withdraw and what happens then */
+            withdraw: string;
+            complain: string;
         };
         DataRequest: {
             id: string;
@@ -2487,6 +2519,26 @@ export interface operations {
             };
         };
     };
+    listConsentNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentNotice"][];
+                };
+            };
+        };
+    };
     listConsents: {
         parameters: {
             query?: never;
@@ -2520,7 +2572,10 @@ export interface operations {
             content: {
                 "application/json": {
                     granted: boolean;
+                    /** @description The version that was shown. Only checked when consent is given */
                     noticeVersion: string;
+                    /** @description The language of the notice that was shown. Needed when consent is given */
+                    locale?: components["schemas"]["Locale"];
                 };
             };
         };
@@ -2534,6 +2589,11 @@ export interface operations {
                     "application/json": components["schemas"]["Consent"];
                 };
             };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     listDataRequests: {

@@ -23,7 +23,7 @@ internal sealed class TestWorker : IAsyncDisposable
     private readonly IHost _host;
     private readonly string _name;
 
-    public TestWorker(Dependencies dependencies, string name, INotificationSender? sender = null)
+    public TestWorker(Dependencies dependencies, string name, INotificationSender? sender = null, Type? planner = null)
     {
         _name = name;
         var settings = dependencies.Settings;
@@ -34,7 +34,7 @@ internal sealed class TestWorker : IAsyncDisposable
         builder.Services.AddInfrastructure(builder.Configuration)
             .AddNotificationDelivery()
             .AddScoped<ICaller, TestDatabase.TestCaller>()
-            .AddScoped<INotificationPlanner, TestBookingPlanner>()
+            .AddScoped(typeof(INotificationPlanner), planner ?? typeof(TestBookingPlanner))
             .Configure<NotificationQueueOptions>(options =>
             {
                 options.Queue = name;
@@ -58,6 +58,8 @@ internal sealed class TestWorker : IAsyncDisposable
     private IMongoDatabase Mongo => _host.Services.GetRequiredService<IMongoDatabase>();
 
     public static string NewName() => $"test-{Guid.NewGuid():N}";
+
+    public AsyncServiceScope NewScope() => _host.Services.CreateAsyncScope();
 
     public Task StartAsync() => _host.StartAsync(Cancel);
 
