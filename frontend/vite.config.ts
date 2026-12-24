@@ -1,10 +1,11 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'crypto';
-import { readFileSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import path from 'path';
 import { defineConfig, type Plugin } from 'vite';
 import appConfig from './app.config.json';
+import { findMessageProblems } from './src/shared/i18n/checkMessages';
 
 const manifest = {
   name: appConfig.name,
@@ -59,10 +60,41 @@ function appShell(): Plugin {
   };
 }
 
+const messageFolder = path.resolve(__dirname, 'src/shared/i18n/locales');
+
+/** Leaves the texts of the demo tools and of the components page out of the build that people get. */
+function withoutDemoMessages(): Plugin {
+  return {
+    name: 'without-demo-messages',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      if (path.dirname(id) !== messageFolder) return null;
+      const kept = Object.entries(JSON.parse(code)).filter(([key]) => !/^(demo|preview)\./.test(key));
+      return { code: JSON.stringify(Object.fromEntries(kept)), map: null };
+    },
+  };
+}
+
+/** Stops the build when a language lacks a text, so that nobody sees an empty button. */
+function completeMessages(): Plugin {
+  return {
+    name: 'complete-messages',
+    apply: 'build',
+    buildStart() {
+      const { en, ...others } = Object.fromEntries(
+        readdirSync(messageFolder).map((file) => [path.parse(file).name, JSON.parse(readFileSync(path.join(messageFolder, file), 'utf8'))]),
+      );
+      const problems = findMessageProblems(en, others);
+      if (problems.length > 0) this.error(`Texts are not complete in src/shared/i18n/locales:\n${problems.join('\n')}`);
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const isDemo = mode === 'demo';
   return {
-    plugins: [react(), tailwindcss(), appShell()],
+    plugins: [react(), tailwindcss(), completeMessages(), ...(isDemo ? [] : [withoutDemoMessages()]), appShell()],
     define: { __DEMO__: JSON.stringify(isDemo) },
     build: { outDir: isDemo ? 'dist-demo/client' : 'dist/client' },
     resolve: {

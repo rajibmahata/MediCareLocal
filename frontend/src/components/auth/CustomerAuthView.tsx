@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { authService, type UserProfile } from '../../services/authService';
-import type { TranslationDict } from '../../services/i18n';
 import { validation } from '../../utils/validation';
 import { PhoneCodeStep } from '../shared/PhoneCodeStep';
+import { useI18n } from '../../shared/i18n/useI18n';
 
 interface CustomerAuthViewProps {
-  t: TranslationDict;
   onSuccess: (user: UserProfile) => void;
 }
 
@@ -13,7 +12,8 @@ const fieldClass =
   'min-h-12 w-full rounded-xl border border-slate-400 bg-white px-3 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003d9b]';
 
 /** One way in for patients: phone number, code, and a name the first time. */
-export const CustomerAuthView: React.FC<CustomerAuthViewProps> = ({ t, onSuccess }) => {
+export const CustomerAuthView: React.FC<CustomerAuthViewProps> = ({ onSuccess }) => {
+  const { t } = useI18n();
   const [phone, setPhone] = useState('');
   const [confirmedCode, setConfirmedCode] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -38,7 +38,6 @@ export const CustomerAuthView: React.FC<CustomerAuthViewProps> = ({ t, onSuccess
   return (
     <div className="space-y-4 text-sm">
       <PhoneCodeStep
-        t={t}
         phone={phone}
         onPhoneChange={(value) => {
           setPhone(value);
@@ -50,9 +49,9 @@ export const CustomerAuthView: React.FC<CustomerAuthViewProps> = ({ t, onSuccess
 
       {confirmedCode && (
         <form onSubmit={handleRegister} noValidate className="space-y-3">
-          <p>{t.newHere}</p>
+          <p>{t('auth.signIn.newHere')}</p>
           <div>
-            <label htmlFor="register-name" className="mb-1 block font-bold">{t.fullName}</label>
+            <label htmlFor="register-name" className="mb-1 block font-bold">{t('common.field.fullName')}</label>
             <input
               id="register-name"
               type="text"
@@ -66,7 +65,7 @@ export const CustomerAuthView: React.FC<CustomerAuthViewProps> = ({ t, onSuccess
             {errors.name && <p id="register-name-error" role="alert" className="mt-1 font-semibold text-rose-700">{errors.name}</p>}
           </div>
           <div>
-            <label htmlFor="register-email" className="mb-1 block font-bold">{t.emailOptional}</label>
+            <label htmlFor="register-email" className="mb-1 block font-bold">{t('common.field.emailOptional')}</label>
             <input
               id="register-email"
               type="email"
@@ -83,7 +82,7 @@ export const CustomerAuthView: React.FC<CustomerAuthViewProps> = ({ t, onSuccess
             type="submit"
             className="min-h-12 w-full rounded-xl bg-[#003d9b] font-bold text-white hover:bg-[#002f78] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003d9b]"
           >
-            {t.createAccount}
+            {t('auth.signIn.createAccount')}
           </button>
         </form>
       )}

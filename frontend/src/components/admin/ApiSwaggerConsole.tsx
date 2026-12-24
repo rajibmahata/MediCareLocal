@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { APP_NAME } from '../../config';
 import { nativeFeedback } from '../../services/nativeFeedback';
+import type { MessageKey } from '../../shared/i18n/languages';
+import { useI18n } from '../../shared/i18n/useI18n';
 
 interface ValidationIssue {
   field: string;
@@ -42,33 +44,35 @@ interface SpecValidationReport {
 }
 
 interface Preset {
-  name: string;
+  name: MessageKey;
   endpoint: string;
   method: 'POST' | 'PATCH';
-  description: string;
+  description: MessageKey;
   payload: any;
+  shouldFail?: boolean;
 }
 
 const PRESETS: Preset[] = [
   {
-    name: 'OTP Request (Valid 10-digit Indian Mobile)',
+    name: 'admin.api.otpValid',
     endpoint: '/api/auth/otp/request',
     method: 'POST',
-    description: 'Validates standard 10-digit Indian mobile number format',
+    description: 'admin.api.otpValidAbout',
     payload: { phone: '0000000001' },
   },
   {
-    name: 'OTP Request (Invalid Mobile - Error Trigger)',
+    name: 'admin.api.otpInvalid',
+    shouldFail: true,
     endpoint: '/api/auth/otp/request',
     method: 'POST',
-    description: 'Triggers phone regex validation failure',
+    description: 'admin.api.otpInvalidAbout',
     payload: { phone: '12345' },
   },
   {
-    name: 'Doctor Registration (Valid NMC / Medical Council)',
+    name: 'admin.api.doctorValid',
     endpoint: '/api/auth/doctor/register',
     method: 'POST',
-    description: 'Validates Indian State Medical Council credentials and consultation fee limits',
+    description: 'admin.api.doctorValidAbout',
     payload: {
       name: 'Dr. Asha Demo',
       phone: '0000000201',
@@ -84,10 +88,11 @@ const PRESETS: Preset[] = [
     },
   },
   {
-    name: 'Doctor Registration (Excessive Fee - Error Trigger)',
+    name: 'admin.api.doctorFee',
+    shouldFail: true,
     endpoint: '/api/auth/doctor/register',
     method: 'POST',
-    description: 'Rejects fees above regulatory platform cap (₹25,000)',
+    description: 'admin.api.doctorFeeAbout',
     payload: {
       name: 'Dr. Asha Demo',
       phone: '0000000201',
@@ -102,10 +107,10 @@ const PRESETS: Preset[] = [
     },
   },
   {
-    name: 'Create Booking with DPDP Act 2025 Consent (Valid)',
+    name: 'admin.api.bookingValid',
     endpoint: '/api/bookings',
     method: 'POST',
-    description: 'Validates complete booking payload with explicit DPDP consent',
+    description: 'admin.api.bookingValidAbout',
     payload: {
       slotId: 's101',
       holdToken: 'hold_99a8b7c6d5',
@@ -115,10 +120,11 @@ const PRESETS: Preset[] = [
     },
   },
   {
-    name: 'Create Booking (Missing DPDP Consent - Error Trigger)',
+    name: 'admin.api.bookingNoConsent',
+    shouldFail: true,
     endpoint: '/api/bookings',
     method: 'POST',
-    description: 'Enforces statutory requirement for explicit data processing consent',
+    description: 'admin.api.bookingNoConsentAbout',
     payload: {
       slotId: 's101',
       holdToken: 'hold_99a8b7c6d5',
@@ -128,10 +134,11 @@ const PRESETS: Preset[] = [
     },
   },
   {
-    name: 'Patient Review (Invalid Rating > 5 - Error Trigger)',
+    name: 'admin.api.reviewInvalid',
+    shouldFail: true,
     endpoint: '/api/reviews',
     method: 'POST',
-    description: 'Enforces bounded rating constraint (1.0 to 5.0)',
+    description: 'admin.api.reviewInvalidAbout',
     payload: {
       doctorId: 'doc-1',
       patientName: 'Demo Patient One',
@@ -143,6 +150,7 @@ const PRESETS: Preset[] = [
 ];
 
 export const ApiSwaggerConsole: React.FC = () => {
+  const { t, format } = useI18n();
   const [selectedPreset, setSelectedPreset] = useState<Preset>(PRESETS[0]);
   const [endpoint, setEndpoint] = useState<string>(PRESETS[0].endpoint);
   const [method, setMethod] = useState<'POST' | 'PATCH'>(PRESETS[0].method);
@@ -189,12 +197,12 @@ export const ApiSwaggerConsole: React.FC = () => {
       let parsed = {};
       try {
         parsed = JSON.parse(jsonPayload);
-      } catch (err: any) {
+      } catch {
         setValidationResult({
           valid: false,
           endpoint,
           method,
-          errors: [{ field: 'JSON Syntax', message: 'Malformed JSON payload: ' + err.message }],
+          errors: [{ field: t('admin.api.body'), message: t('admin.api.badJson') }],
         });
         setIsValidating(false);
         return;
@@ -212,12 +220,12 @@ export const ApiSwaggerConsole: React.FC = () => {
 
       const data = await res.json();
       setValidationResult(data);
-    } catch (err: any) {
+    } catch {
       setValidationResult({
         valid: false,
         endpoint,
         method,
-        errors: [{ field: 'Network', message: err.message || 'Validation request failed' }],
+        errors: [{ field: t('admin.api.network'), message: t('admin.api.noAnswer') }],
       });
     } finally {
       setIsValidating(false);
@@ -243,16 +251,16 @@ export const ApiSwaggerConsole: React.FC = () => {
             <div className="flex items-center gap-2 mb-1">
               <span className="bg-sky-500/20 text-sky-400 font-mono text-xs px-2.5 py-0.5 rounded-full border border-sky-500/30 flex items-center gap-1.5">
                 <FileCode2 className="w-3.5 h-3.5" />
-                OpenAPI 3.0.3 Spec
+                {t('admin.api.spec')}
               </span>
               <span className="bg-emerald-500/20 text-emerald-400 font-mono text-xs px-2.5 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                DPDP Act 2025 Compliant
+                {t('admin.api.badge')}
               </span>
             </div>
-            <h2 className="text-xl font-bold tracking-tight">API Schema Validation & Swagger Explorer</h2>
+            <h2 className="text-xl font-bold tracking-tight">{t('admin.api.title')}</h2>
             <p className="text-slate-400 text-xs mt-1">
-              Runtime contract validation, automated schema enforcement, and interactive Swagger UI console.
+              {t('admin.api.about')}
             </p>
           </div>
 
@@ -262,20 +270,20 @@ export const ApiSwaggerConsole: React.FC = () => {
               onClick={fetchSpecValidation}
               disabled={isLoadingSpec}
               className="px-3 py-2 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg flex items-center gap-1.5 border border-slate-700 transition"
-              title="Re-validate OpenAPI specification"
+              title={t('admin.api.verify')}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoadingSpec ? 'animate-spin' : ''}`} />
-              Verify Spec
+              {t('admin.api.verify')}
             </button>
             <a
               id="btn-open-swagger-ui"
               href="/api/docs"
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white rounded-lg flex items-center gap-1.5 shadow-sm transition"
+              className="px-4 py-2 text-xs font-semibold bg-sky-700 hover:bg-sky-800 text-white rounded-lg flex items-center gap-1.5 shadow-sm transition"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              Open Swagger UI
+              {t('admin.api.open')}
             </a>
           </div>
         </div>
@@ -284,23 +292,23 @@ export const ApiSwaggerConsole: React.FC = () => {
         {specValidation && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-800/80">
             <div className="bg-slate-800/60 p-3 rounded-xl border border-slate-700/50">
-              <div className="text-slate-400 text-[11px] font-medium">Spec Status</div>
+              <div className="text-slate-400 text-[11px] font-medium">{t('admin.api.status')}</div>
               <div className="text-emerald-400 text-sm font-semibold flex items-center gap-1.5 mt-0.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                {specValidation.valid ? '100% Valid' : 'Issues Found'}
+                {specValidation.valid ? t('admin.api.valid') : t('admin.api.invalid')}
               </div>
             </div>
             <div className="bg-slate-800/60 p-3 rounded-xl border border-slate-700/50">
-              <div className="text-slate-400 text-[11px] font-medium">Documented Paths</div>
-              <div className="text-slate-100 text-sm font-semibold mt-0.5">{specValidation.pathCount} Endpoints</div>
+              <div className="text-slate-400 text-[11px] font-medium">{t('admin.api.paths')}</div>
+              <div className="text-slate-100 text-sm font-semibold mt-0.5">{format.number(specValidation.pathCount)}</div>
             </div>
             <div className="bg-slate-800/60 p-3 rounded-xl border border-slate-700/50">
-              <div className="text-slate-400 text-[11px] font-medium">Total Operations</div>
-              <div className="text-slate-100 text-sm font-semibold mt-0.5">{specValidation.operationCount} Operations</div>
+              <div className="text-slate-400 text-[11px] font-medium">{t('admin.api.operations')}</div>
+              <div className="text-slate-100 text-sm font-semibold mt-0.5">{format.number(specValidation.operationCount)}</div>
             </div>
             <div className="bg-slate-800/60 p-3 rounded-xl border border-slate-700/50">
-              <div className="text-slate-400 text-[11px] font-medium">Zod / Schema Objects</div>
-              <div className="text-slate-100 text-sm font-semibold mt-0.5">{specValidation.schemaCount} Schemas</div>
+              <div className="text-slate-400 text-[11px] font-medium">{t('admin.api.schemas')}</div>
+              <div className="text-slate-100 text-sm font-semibold mt-0.5">{format.number(specValidation.schemaCount)}</div>
             </div>
           </div>
         )}
@@ -313,15 +321,15 @@ export const ApiSwaggerConsole: React.FC = () => {
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
               <ListFilter className="w-4 h-4 text-sky-600" />
-              Validation Test Cases
+              {t('admin.api.cases')}
             </h3>
-            <span className="text-[11px] text-slate-500 font-medium">{PRESETS.length} scenarios</span>
+            <span className="text-[11px] text-slate-600 font-medium">{t('admin.api.caseCount', { count: format.number(PRESETS.length) })}</span>
           </div>
 
           <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
             {PRESETS.map((preset, idx) => {
               const isSelected = selectedPreset.name === preset.name;
-              const isErrorTrigger = preset.name.includes('Error Trigger');
+              const isErrorTrigger = preset.shouldFail;
               return (
                 <button
                   key={idx}
@@ -334,7 +342,7 @@ export const ApiSwaggerConsole: React.FC = () => {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-800 leading-tight">
-                      {preset.name}
+                      {t(preset.name)}
                     </span>
                     <span
                       className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
@@ -343,14 +351,14 @@ export const ApiSwaggerConsole: React.FC = () => {
                           : 'bg-emerald-100 text-emerald-800'
                       }`}
                     >
-                      {isErrorTrigger ? 'Fail Test' : 'Pass Test'}
+                      {isErrorTrigger ? t('admin.api.shouldFail') : t('admin.api.shouldPass')}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-mono">
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-600 font-mono">
                     <span className="text-sky-700 font-bold">{preset.method}</span>
                     <span className="truncate">{preset.endpoint}</span>
                   </div>
-                  <p className="text-[11px] text-slate-600 line-clamp-2">{preset.description}</p>
+                  <p className="text-[11px] text-slate-600 line-clamp-2">{t(preset.description)}</p>
                 </button>
               );
             })}
@@ -377,16 +385,16 @@ export const ApiSwaggerConsole: React.FC = () => {
                   className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center gap-1.5 transition"
                 >
                   {copiedCurl ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedCurl ? 'Copied cURL' : 'Copy cURL'}
+                  {copiedCurl ? t('admin.api.copied') : t('admin.api.copy')}
                 </button>
                 <button
                   id="btn-run-validation"
                   onClick={handleRunValidation}
                   disabled={isValidating}
-                  className="px-4 py-1.5 text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 active:scale-95 disabled:opacity-50 rounded-lg flex items-center gap-1.5 shadow-sm transition"
+                  className="px-4 py-1.5 text-xs font-bold text-white bg-sky-700 hover:bg-sky-800 active:scale-95 disabled:opacity-50 rounded-lg flex items-center gap-1.5 shadow-sm transition"
                 >
                   <Play className={`w-3.5 h-3.5 ${isValidating ? 'animate-spin' : ''}`} />
-                  {isValidating ? 'Validating...' : 'Validate Schema'}
+                  {isValidating ? t('admin.api.checking') : t('admin.api.check')}
                 </button>
               </div>
             </div>
@@ -395,13 +403,14 @@ export const ApiSwaggerConsole: React.FC = () => {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs text-slate-600 font-medium">
                 <span className="flex items-center gap-1">
-                  <Braces className="w-3.5 h-3.5 text-slate-500" />
-                  Request Body Payload (JSON)
+                  <Braces className="w-3.5 h-3.5 text-slate-600" />
+                  {t('admin.api.body')}
                 </span>
-                <span className="text-[11px] text-slate-400">Editable Live</span>
+                <span className="text-[11px] text-slate-600">{t('admin.api.editable')}</span>
               </div>
               <textarea
                 id="swagger-payload-editor"
+                aria-label={t('admin.api.body')}
                 value={jsonPayload}
                 onChange={(e) => setJsonPayload(e.target.value)}
                 rows={9}
@@ -430,25 +439,25 @@ export const ApiSwaggerConsole: React.FC = () => {
                     <div>
                       <h4 className="font-bold text-sm">
                         {validationResult.valid
-                          ? 'Schema Validation Passed'
-                          : 'Schema Validation Failed (Payload Rejected)'}
+                          ? t('admin.api.passed')
+                          : t('admin.api.failed')}
                       </h4>
                       <p className="text-xs opacity-80">
                         {validationResult.valid
-                          ? 'The payload strictly conforms to the OpenAPI specification and Zod contract.'
-                          : `Identified ${validationResult.errors?.length || 1} schema validation issue(s).`}
+                          ? t('admin.api.passedAbout')
+                          : t('admin.api.failedAbout', { count: format.number(validationResult.errors?.length || 1) })}
                       </p>
                     </div>
                   </div>
                   <span className="text-[10px] font-mono opacity-70">
-                    {validationResult.timestamp ? new Date(validationResult.timestamp).toLocaleTimeString() : ''}
+                    {validationResult.timestamp ? format.clock(validationResult.timestamp) : ''}
                   </span>
                 </div>
 
                 {/* Field-level error diagnostics */}
                 {validationResult.errors && validationResult.errors.length > 0 && (
                   <div className="mt-3 space-y-1.5 border-t border-rose-200 pt-3">
-                    <div className="text-xs font-semibold text-rose-900">Violations Identified:</div>
+                    <div className="text-xs font-semibold text-rose-900">{t('admin.api.problems')}</div>
                     <div className="space-y-1">
                       {validationResult.errors.map((err, i) => (
                         <div key={i} className="flex items-start gap-2 text-xs bg-white/70 p-2 rounded-lg border border-rose-200">
@@ -465,7 +474,7 @@ export const ApiSwaggerConsole: React.FC = () => {
                 {/* Validated sanitized output */}
                 {validationResult.valid && validationResult.validatedData && (
                   <div className="mt-3 border-t border-emerald-200 pt-3">
-                    <div className="text-xs font-semibold text-emerald-900 mb-1">Sanitized & Validated Model:</div>
+                    <div className="text-xs font-semibold text-emerald-900 mb-1">{t('admin.api.result')}</div>
                     <pre className="text-[11px] font-mono bg-white/80 p-2.5 rounded-lg border border-emerald-200 text-emerald-950 overflow-x-auto">
                       {JSON.stringify(validationResult.validatedData, null, 2)}
                     </pre>
@@ -479,15 +488,15 @@ export const ApiSwaggerConsole: React.FC = () => {
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-600 space-y-2">
             <div className="font-bold text-slate-800 flex items-center gap-1.5">
               <Terminal className="w-4 h-4 text-sky-600" />
-              API Developer Integration Quick-Reference
+              {t('admin.api.guide')}
             </div>
             <p>
-              {APP_NAME} exposes full OpenAPI 3.0.3 documentation with interactive request testing at{' '}
-              <a href="/api/docs" target="_blank" rel="noopener noreferrer" className="font-mono text-sky-600 underline font-semibold">
+              {t('admin.api.guideDocs', { app: APP_NAME })}{' '}
+              <a href="/api/docs" target="_blank" rel="noopener noreferrer" className="font-mono text-sky-800 underline font-semibold">
                 /api/docs
               </a>{' '}
-              and machine-readable specification at{' '}
-              <a href="/api/docs/spec.json" target="_blank" rel="noopener noreferrer" className="font-mono text-sky-600 underline font-semibold">
+              {t('admin.api.guideSpec')}{' '}
+              <a href="/api/docs/spec.json" target="_blank" rel="noopener noreferrer" className="font-mono text-sky-800 underline font-semibold">
                 /api/docs/spec.json
               </a>.
             </p>

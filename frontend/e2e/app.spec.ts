@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { outsideTheScreen } from './screens';
 import appConfig from '../app.config.json' with { type: 'json' };
 
 const CLINIC = 'Demo Family Clinic';
 const searchBox = (page: Page) => page.getByPlaceholder(/6-digit PIN code/);
 
 test.beforeEach(async ({ page }) => {
-  // Fonts come from another site. The test must not depend on them.
-  await page.route(/^https:\/\//, (route) => route.abort());
   await page.goto('/');
 });
 
@@ -46,26 +45,26 @@ test('a visitor books from an empty form and then sees only that booking', async
   await expect(page.getByText('Sign in to see your bookings.')).toBeVisible();
   await page.getByRole('button', { name: 'Find a doctor' }).click();
 
-  await page.getByRole('button', { name: 'Book Token' }).first().click();
-  await page.locator('button:enabled', { hasText: /\d{2}:\d{2} [AP]M/ }).first().click();
+  await page.getByRole('button', { name: 'Book', exact: true }).first().click();
+  await page.locator('button:enabled', { hasText: /\d{2}:\d{2} [ap]m/i }).first().click();
 
   await expect(page.getByLabel('Full name')).toHaveValue('');
-  await expect(page.getByLabel(/Mobile Number/)).toHaveValue('');
+  await expect(page.getByLabel('10-digit mobile number')).toHaveValue('');
   await expect(page.getByLabel('Email (optional)')).toHaveValue('');
   await expect(page.getByLabel('6-digit code')).toHaveCount(0);
   await expect(page.getByRole('checkbox')).not.toBeChecked();
 
   await page.getByLabel('Full name').fill('Test Person');
-  await page.getByLabel(/Mobile Number/).fill('0000000099');
+  await page.getByLabel('10-digit mobile number').fill('0000000099');
   await page.getByRole('button', { name: 'Send code' }).click();
   await page.getByLabel('6-digit code').fill('123456');
   await page.getByRole('button', { name: 'Check code' }).click();
   await page.getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Confirm Booking' }).click();
-  await expect(page.getByRole('heading', { name: 'Booking Confirmed!' })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm booking' }).click();
+  await expect(page.getByRole('heading', { name: 'Booking confirmed' })).toBeVisible();
 
   await page.getByRole('button', { name: 'My bookings', exact: true }).click();
-  await expect(page.getByText('SERIAL NUMBER')).toHaveCount(1);
+  await expect(page.getByText('Serial number')).toHaveCount(1);
 });
 
 test('the specialty helper shows 112 for a warning sign and sends nothing', async ({ page }) => {
@@ -82,8 +81,7 @@ test('no page is wider than the screen', async ({ page }) => {
   await page.getByText('Demo tools').click();
   for (const person of ['Demo Patient One', 'Dr. Asha Demo', CLINIC, 'Demo Admin']) {
     await page.getByLabel('View as').selectOption({ label: person });
-    const extra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(extra, person).toBeLessThanOrEqual(0);
+    expect(await outsideTheScreen(page), person).toEqual([]);
   }
 });
 

@@ -18,26 +18,31 @@ import {
 import { SyncQueueItem } from '../../types';
 import { DB_NAME, STORAGE_PREFIX, dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
+import { useI18n } from '../../shared/i18n/useI18n';
+
+const STORES = ['clinics', 'doctors', 'bookings', 'reviews', 'consents', 'audit', 'pending'] as const;
+type StoreName = (typeof STORES)[number];
 
 interface OfflineDiagnosticsModalProps {
   onClose: () => void;
 }
 
 export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = ({ onClose }) => {
+  const { t, format } = useI18n();
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
   const [syncQueue, setSyncQueue] = useState<SyncQueueItem[]>([]);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
-  const [storeCounts, setStoreCounts] = useState<Record<string, number>>({});
-  const [swStatus, setSwStatus] = useState<string>('Checking...');
+  const [storeCounts, setStoreCounts] = useState<Partial<Record<StoreName, number>>>({});
+  const [swStatus, setSwStatus] = useState<'checking' | 'active' | 'standby'>('checking');
   const [showResetConfirm, setShowResetConfirm] = useState<boolean>(false);
 
   useEffect(() => {
     loadDiagnosticsData();
 
     if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-      setSwStatus('Active & Controlling Shell (Cache-First)');
+      setSwStatus('active');
     } else {
-      setSwStatus('Registered & Standby');
+      setSwStatus('standby');
     }
 
     const handleOnline = () => setIsOnline(true);
@@ -65,13 +70,13 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
     ]);
 
     setStoreCounts({
-      Clinics: clinics.length,
-      Doctors: doctors.length,
-      Appointments: bookings.length,
-      Reviews: reviews.length,
-      Consents: consents.length,
-      AuditLogs: logs.length,
-      PendingSync: queue.filter((i) => i.status === 'pending').length,
+      clinics: clinics.length,
+      doctors: doctors.length,
+      bookings: bookings.length,
+      reviews: reviews.length,
+      consents: consents.length,
+      audit: logs.length,
+      pending: queue.filter((i) => i.status === 'pending').length,
     });
 
     setSyncQueue(queue);
@@ -108,15 +113,15 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
           className="flex items-center space-x-2 text-slate-700 hover:text-[#003d9b] font-bold text-xs transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4 text-[#003d9b]" />
-          <span>Back</span>
+          <span>{t('common.action.back')}</span>
         </button>
 
         <h2 className="text-sm font-extrabold text-[#0b1c30]">
-          PWA Offline Engine &amp; Storage Inspector
+          {t('demo.storage.title')}
         </h2>
 
         <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-          IndexedDB Active
+          {t('demo.storage.badge')}
         </span>
       </div>
 
@@ -124,25 +129,25 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
         {/* Network & Service Worker Status */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1">
-            <span className="text-[10px] text-slate-400 uppercase font-mono font-bold">CONNECTION STATE</span>
+            <span className="text-[10px] text-slate-600 uppercase font-mono font-bold">{t('demo.storage.connection')}</span>
             <div className="flex items-center space-x-2">
               {isOnline ? (
                 <>
-                  <Wifi className="w-4 h-4 text-emerald-600" />
-                  <span className="font-bold text-emerald-800">Online (Cloud Gateway Active)</span>
+                  <Wifi className="w-4 h-4 text-emerald-700" />
+                  <span className="font-bold text-emerald-800">{t('demo.storage.online')}</span>
                 </>
               ) : (
                 <>
-                  <WifiOff className="w-4 h-4 text-amber-600" />
-                  <span className="font-bold text-amber-800">Offline Mode Active</span>
+                  <WifiOff className="w-4 h-4 text-amber-800" />
+                  <span className="font-bold text-amber-800">{t('demo.storage.offline')}</span>
                 </>
               )}
             </div>
           </div>
 
           <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1">
-            <span className="text-[10px] text-slate-400 uppercase font-mono font-bold">SERVICE WORKER CACHE</span>
-            <p className="font-bold text-[#003d9b] text-xs truncate">{swStatus}</p>
+            <span className="text-[10px] text-slate-600 uppercase font-mono font-bold">{t('demo.storage.copy')}</span>
+            <p className="font-bold text-[#003d9b] text-xs truncate">{t(`demo.storage.${swStatus}`)}</p>
           </div>
         </div>
 
@@ -150,14 +155,14 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
         <div className="space-y-2">
           <span className="text-xs font-extrabold text-[#0b1c30] flex items-center space-x-1.5">
             <HardDrive className="w-4 h-4 text-[#003d9b]" />
-            <span>IndexedDB Object Stores (Schema v1)</span>
+            <span>{t('demo.storage.saved')}</span>
           </span>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            {Object.entries(storeCounts).map(([storeName, count]) => (
+            {STORES.map((storeName) => (
               <div key={storeName} className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <span className="text-[11px] text-slate-500 block truncate">{storeName}</span>
-                <span className="text-base font-extrabold text-[#003d9b] font-mono">{count}</span>
+                <span className="text-[11px] text-slate-600 block truncate">{t(`demo.storage.${storeName}`)}</span>
+                <span className="text-base font-extrabold text-[#003d9b] font-mono">{format.number(storeCounts[storeName] ?? 0)}</span>
               </div>
             ))}
           </div>
@@ -168,7 +173,7 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold text-[#0b1c30] flex items-center space-x-1.5">
               <Layers className="w-4 h-4 text-[#003d9b]" />
-              <span>Background Outbox Queue ({syncQueue.length})</span>
+              <span>{t('demo.storage.outbox', { count: format.number(syncQueue.length) })}</span>
             </span>
 
             <button
@@ -177,15 +182,15 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
               className="bg-[#003d9b] hover:bg-[#002d73] text-white text-xs font-bold px-3 py-1.5 rounded-xl flex items-center space-x-1.5 shadow-xs cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-              <span>{isSyncing ? 'Syncing...' : 'Force Sync'}</span>
+              <span>{isSyncing ? t('demo.storage.sending') : t('demo.storage.send')}</span>
             </button>
           </div>
 
           <div className="bg-slate-50 rounded-2xl border border-slate-200 overflow-hidden max-h-48 overflow-y-auto">
             {syncQueue.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-500 flex flex-col items-center justify-center space-y-1">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                <p className="font-semibold">Outbox is clear. All transactions synced.</p>
+              <div className="p-6 text-center text-xs text-slate-600 flex flex-col items-center justify-center space-y-1">
+                <CheckCircle2 className="w-5 h-5 text-emerald-700" />
+                <p className="font-semibold">{t('demo.storage.outboxEmpty')}</p>
               </div>
             ) : (
               <div className="divide-y divide-slate-200 text-xs">
@@ -193,13 +198,11 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
                   <div key={item.id} className="p-3 flex items-center justify-between">
                     <div>
                       <span className="font-mono text-[11px] text-[#003d9b] uppercase font-bold">{item.action}</span>
-                      <p className="text-[10px] text-slate-500">{item.id}</p>
+                      <p className="text-[10px] text-slate-600">{item.id}</p>
                     </div>
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                       item.status === 'synced' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
-                    }`}>
-                      {item.status}
-                    </span>
+                    }`}>{t(`common.status.${item.status}`)}</span>
                   </div>
                 ))}
               </div>
@@ -209,24 +212,24 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
 
         {/* Database Reset Action */}
         <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs text-slate-500">
-            Storage Engine complies with offline-first PWA requirements.
+          <p className="text-xs text-slate-600">
+            {t('demo.storage.about')}
           </p>
 
           {showResetConfirm ? (
             <div className="flex items-center space-x-2">
-              <span className="text-xs text-rose-600 font-bold">Are you sure?</span>
+              <span className="text-xs text-rose-700 font-bold">{t('common.label.areYouSure')}</span>
               <button
                 onClick={executeResetData}
                 className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer"
               >
-                Yes, Reset All
+                {t('demo.storage.resetYes')}
               </button>
               <button
                 onClick={() => setShowResetConfirm(false)}
                 className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer"
               >
-                Cancel
+                {t('common.action.cancel')}
               </button>
             </div>
           ) : (
@@ -235,7 +238,7 @@ export const OfflineDiagnosticsModal: React.FC<OfflineDiagnosticsModalProps> = (
               className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center space-x-1.5 cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Purge &amp; Re-seed IndexedDB</span>
+              <span>{t('demo.storage.reset')}</span>
             </button>
           )}
         </div>

@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, CheckCircle2, Download, Lock, LogIn, Search, Stethoscope, Ticket, User, Volume2, VolumeX, WifiOff, X } from 'lucide-react';
-import type { LanguageCode } from '../../types';
 import { APP_NAME } from '../../config';
 import { applyUpdate, onUpdateReady } from '../../pwa/registerServiceWorker';
 import type { UserProfile } from '../../services/authService';
 import { dbService } from '../../services/db';
-import { SUPPORTED_LANGUAGES, TRANSLATIONS } from '../../services/i18n';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { notificationService } from '../../services/notificationService';
 import { AuthModal } from '../auth/AuthModal';
 import { DemoBar } from '../demo/DemoBar';
 import { NotificationDrawer } from '../notifications/NotificationDrawer';
+import { LanguageSwitch } from '../../shared/components/LanguageSwitch';
+import { focusRing } from '../../shared/components/styles';
+import { useI18n } from '../../shared/i18n/useI18n';
 
 export type PatientTab = 'home' | 'my_bookings' | 'account';
 
@@ -21,15 +22,12 @@ interface NativeAppShellProps {
   onPatientTab: (tab: PatientTab) => void;
   /** True during a booking. The update notice waits until it is finished. */
   isBooking: boolean;
-  currentLanguage: LanguageCode;
-  onLanguageChange: (lang: LanguageCode) => void;
   onOpenPrivacy: () => void;
   isSignInOpen: boolean;
   onSignInOpenChange: (open: boolean) => void;
   children: React.ReactNode;
 }
 
-const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003d9b]';
 const iconButton = `relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 ${focusRing}`;
 
 export const NativeAppShell: React.FC<NativeAppShellProps> = ({
@@ -37,14 +35,12 @@ export const NativeAppShell: React.FC<NativeAppShellProps> = ({
   patientTab,
   onPatientTab,
   isBooking,
-  currentLanguage,
-  onLanguageChange,
   onOpenPrivacy,
   isSignInOpen,
   onSignInOpenChange,
   children,
 }) => {
-  const t = TRANSLATIONS[currentLanguage];
+  const { t } = useI18n();
   const isPatient = !user || user.role === 'patient';
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [updateReady, setUpdateReady] = useState(false);
@@ -58,9 +54,6 @@ export const NativeAppShell: React.FC<NativeAppShellProps> = ({
     () => notificationService.subscribe((list) => setUnreadCount(list.filter((m) => m.status !== 'read').length)),
     [],
   );
-  useEffect(() => {
-    document.documentElement.lang = currentLanguage;
-  }, [currentLanguage]);
 
   useEffect(() => {
     const handleOnline = () => {
@@ -77,28 +70,28 @@ export const NativeAppShell: React.FC<NativeAppShellProps> = ({
   }, []);
 
   const menu: { id: PatientTab; label: string; Icon: typeof Search }[] = [
-    { id: 'home', label: t.findCare, Icon: Search },
-    { id: 'my_bookings', label: t.myBookings, Icon: Ticket },
-    { id: 'account', label: t.myAccount, Icon: User },
+    { id: 'home', label: t('app.menu.findCare'), Icon: Search },
+    { id: 'my_bookings', label: t('app.menu.myBookings'), Icon: Ticket },
+    { id: 'account', label: t('app.menu.myAccount'), Icon: User },
   ];
 
   return (
     <div className="flex min-h-screen flex-col items-center bg-slate-100 text-slate-800">
       <div className={`flex min-h-screen w-full flex-col bg-white ${isPatient ? 'max-w-md' : 'max-w-6xl'}`}>
-        {__DEMO__ && <DemoBar t={t} />}
+        {__DEMO__ && <DemoBar />}
 
         {!isOnline && (
           <p role="status" className="flex items-center gap-2 bg-slate-800 p-3 text-sm font-semibold text-white">
             <WifiOff className="h-5 w-5 shrink-0" aria-hidden="true" />
-            {t.offlineNotice}
+            {t('app.shell.offline')}
           </p>
         )}
 
         {updateReady && !isBooking && (
-          <div role="status" className="flex items-center justify-between gap-2 bg-[#eff4ff] px-3 py-1 text-sm font-semibold text-[#003d9b]">
-            <span>{t.updateReady}</span>
+          <div role="status" className="flex items-center justify-between gap-2 bg-surface-container-low px-3 py-1 text-sm font-semibold text-primary">
+            <span>{t('app.shell.updateReady')}</span>
             <button type="button" onClick={applyUpdate} className={`min-h-12 rounded-xl px-3 font-bold underline ${focusRing}`}>
-              {t.updateNow}
+              {t('app.shell.updateNow')}
             </button>
           </div>
         )}
@@ -114,44 +107,32 @@ export const NativeAppShell: React.FC<NativeAppShellProps> = ({
             <button
               type="button"
               onClick={() => onSignInOpenChange(true)}
-              className={`flex min-h-12 min-w-0 shrink-0 items-center gap-2 rounded-xl bg-[#003d9b] px-3 text-sm font-bold text-white hover:bg-[#002f78] ${focusRing}`}
+              className={`flex min-h-12 min-w-0 shrink-0 items-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-white hover:bg-primary-hover ${focusRing}`}
             >
-              {user ? <User className="h-5 w-5" aria-hidden="true" /> : <LogIn className="h-5 w-5" aria-hidden="true" />}
-              <span>{user ? t.myAccount : t.signIn}</span>
+              {user ? <User className="hidden h-5 w-5 min-[360px]:block" aria-hidden="true" /> : <LogIn className="hidden h-5 w-5 min-[360px]:block" aria-hidden="true" />}
+              <span>{user ? t('app.menu.myAccount') : t('auth.signIn.button')}</span>
             </button>
           </div>
 
-          <div className="mt-1 flex items-center justify-between">
-            <select
-              aria-label={t.language}
-              value={currentLanguage}
-              onChange={(e) => {
-                const language = SUPPORTED_LANGUAGES.find((l) => l.code === e.target.value);
-                if (language) onLanguageChange(language.code);
-              }}
-              className={`min-h-12 rounded-xl border border-slate-400 bg-white px-2 text-sm font-semibold ${focusRing}`}
-            >
-              {SUPPORTED_LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>{lang.nativeName}</option>
-              ))}
-            </select>
+          <div className="mt-1 flex flex-wrap items-center justify-between">
+            <LanguageSwitch />
 
             <div className="flex">
               <button
                 type="button"
                 onClick={() => setIsSoundOn(nativeFeedback.toggleSound())}
-                aria-label={isSoundOn ? t.soundOff : t.soundOn}
+                aria-label={isSoundOn ? t('app.shell.soundOff') : t('app.shell.soundOn')}
                 className={iconButton}
               >
                 {isSoundOn ? <Volume2 className="h-5 w-5" aria-hidden="true" /> : <VolumeX className="h-5 w-5" aria-hidden="true" />}
               </button>
-              <button type="button" onClick={() => setShowInstall(true)} aria-label={t.installApp} className={iconButton}>
+              <button type="button" onClick={() => setShowInstall(true)} aria-label={t('app.install.button')} className={iconButton}>
                 <Download className="h-5 w-5" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => setShowNotifications(true)}
-                aria-label={unreadCount > 0 ? `${t.messages} (${unreadCount})` : t.messages}
+                aria-label={unreadCount > 0 ? t('app.menu.openMessages', { count: unreadCount }) : t('app.menu.messages')}
                 className={iconButton}
               >
                 <Bell className="h-5 w-5" aria-hidden="true" />
@@ -161,7 +142,7 @@ export const NativeAppShell: React.FC<NativeAppShellProps> = ({
                   </span>
                 )}
               </button>
-              <button type="button" onClick={onOpenPrivacy} aria-label={t.privacy} className={iconButton}>
+              <button type="button" onClick={onOpenPrivacy} aria-label={t('app.menu.privacy')} className={iconButton}>
                 <Lock className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
@@ -171,7 +152,7 @@ export const NativeAppShell: React.FC<NativeAppShellProps> = ({
         <main className="flex-1 bg-slate-50 p-3 pb-6 sm:p-4">{children}</main>
 
         {isPatient && (
-          <nav aria-label={t.mainMenu} className="sticky bottom-0 z-20 flex border-t border-slate-200 bg-white">
+          <nav aria-label={t('app.menu.label')} className="sticky bottom-0 z-20 flex border-t border-slate-200 bg-white">
             {menu.map(({ id, label, Icon }) => (
               <button
                 key={id}
@@ -201,16 +182,16 @@ export const NativeAppShell: React.FC<NativeAppShellProps> = ({
           >
             <div className="w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 text-sm sm:rounded-3xl">
               <div className="flex items-start justify-between gap-2">
-                <h2 id="install-title" className="text-lg font-extrabold text-slate-900">{t.installGuideTitle}</h2>
-                <button type="button" onClick={() => setShowInstall(false)} aria-label={t.close} className={iconButton}>
+                <h2 id="install-title" className="text-lg font-extrabold text-slate-900">{t('app.install.title')}</h2>
+                <button type="button" onClick={() => setShowInstall(false)} aria-label={t('common.action.close')} className={iconButton}>
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
-              <p>{t.installGuideDesc}</p>
+              <p>{t('app.install.about')}</p>
               <ul className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <li><strong>iPhone (Safari):</strong> Share &gt; &quot;Add to Home Screen&quot;</li>
-                <li><strong>Android (Chrome):</strong> &#8942; &gt; &quot;Install app&quot;</li>
-                <li><strong>Chrome / Edge:</strong> &quot;Install&quot; in the address bar</li>
+                <li><strong>{t('app.install.iphoneName')}</strong> {t('app.install.iphoneSteps')}</li>
+                <li><strong>{t('app.install.androidName')}</strong> {t('app.install.androidSteps')}</li>
+                <li><strong>{t('app.install.computerName')}</strong> {t('app.install.computerSteps')}</li>
               </ul>
               <button
                 type="button"
@@ -218,14 +199,14 @@ export const NativeAppShell: React.FC<NativeAppShellProps> = ({
                 className={`flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-teal-700 font-bold text-white hover:bg-teal-800 ${focusRing}`}
               >
                 <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-                {t.close}
+                {t('common.action.close')}
               </button>
             </div>
           </div>
         )}
 
         <NotificationDrawer isOpen={showNotifications} onClose={() => setShowNotifications(false)} />
-        {isSignInOpen && <AuthModal t={t} user={user} onClose={() => onSignInOpenChange(false)} />}
+        {isSignInOpen && <AuthModal user={user} onClose={() => onSignInOpenChange(false)} />}
       </div>
     </div>
   );
