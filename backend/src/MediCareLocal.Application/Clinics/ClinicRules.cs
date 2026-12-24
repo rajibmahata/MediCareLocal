@@ -32,6 +32,7 @@ internal static class ClinicRules
     private const int LongestLine = 200;
     private const int LongestPlace = 80;
     private const int LongestRegistrationNumber = 60;
+    private const int LongestReason = 500;
     private const int LongestListText = 60;
     private const int LongestList = 30;
 
@@ -56,6 +57,10 @@ internal static class ClinicRules
     public static void MustBeRegistrationNumber<T>(this IRuleBuilderInitial<T, string> rule) =>
         rule.Must(number => number.Trim().Length <= LongestRegistrationNumber && IsOneLine(number))
             .WithMessage($"Up to {LongestRegistrationNumber} characters on one line.");
+
+    public static void MustBeReason<T>(this IRuleBuilderInitial<T, string> rule) =>
+        rule.Must(reason => reason.Trim().Length <= LongestReason && IsOneLine(reason))
+            .WithMessage($"Up to {LongestReason} characters on one line.");
 
     public static void MustBeShortTexts<T>(this IRuleBuilderInitial<T, IReadOnlyList<string>> rule) =>
         rule.Must(texts => texts.Count <= LongestList && texts.All(text => IsText(text, LongestListText)))

@@ -5,6 +5,7 @@ using MediCareLocal.Application.Results;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Domain;
 using MediCareLocal.Domain.Auth;
+using MediCareLocal.Domain.Clinics;
 using MediCareLocal.Domain.Privacy;
 
 namespace MediCareLocal.Application.Privacy;
@@ -14,7 +15,13 @@ namespace MediCareLocal.Application.Privacy;
 /// the clinic in the same transaction, so the listing ends at once. Giving it again sends it back to the admins.
 /// </summary>
 public sealed class StaffConsent(
-    IConsentRepository consents, IStaffUserRepository staff, IClinicRepository clinics, IDoctorRepository doctors, TimeProvider time)
+    IConsentRepository consents,
+    IStaffUserRepository staff,
+    IClinicRepository clinics,
+    IDoctorRepository doctors,
+    IOtpRepository sendLimits,
+    ISecrets secrets,
+    TimeProvider time)
 {
     internal async Task<Result<Consent>> SetAsync(
         ITransaction transaction, string staffUserId, SetConsent request, CancellationToken cancellationToken)
@@ -56,12 +63,12 @@ public sealed class StaffConsent(
         if (role == UserRole.Doctor)
         {
             return await doctors.FindOwnAsync(cancellationToken) is { } doctor
-                ? new Listing("DOCTOR", "doctor", doctor.Id, "verificationStatus", doctor.Close, doctor.Reopen, cancel => doctors.SaveAsync(doctor, cancel))
+                ? new Listing("DOCTOR", "doctor", doctor.Id, "verificationStatus", doctor.Close, doctor.Reopen, cancel => doctors.SaveAsync(doctor, cancel), Clinic: null)
                 : null;
         }
 
         return await clinics.FindOwnAsync(cancellationToken) is { } clinic
-            ? new Listing("CLINIC", "clinic", clinic.Id, "status", clinic.Close, clinic.Reopen, cancel => clinics.SaveAsync(clinic, cancel))
+            ? new Listing("CLINIC", "clinic", clinic.Id, "status", clinic.Close, clinic.Reopen, cancel => clinics.SaveAsync(clinic, cancel), clinic)
             : null;
     }
 
@@ -80,14 +87,32 @@ public sealed class StaffConsent(
         }
 
         var added = await AddAsync(transaction, staffUserId, request.NoticeVersion, request.Locale!.Value, cancellationToken);
-        if (listing.Reopen())
+        var isReopened = listing.Reopen();
+        if (isReopened)
         {
             transaction.Audit(listing.Changed("REOPENED"));
+        }
+
+        // Also the first consent of the owner of a clinic that an admin created: from now on it can be approved.
+        if (listing.Clinic is { Status: ClinicStatus.Pending } clinic && (isReopened || granted.Count == 0))
+        {
+            await PublishSubmittedAsync(transaction, clinic, cancellationToken);
         }
 
         // Every change of consent also writes the listing. So a grant and a withdrawal at the same time collide, and one runs again.
         await listing.SaveAsync(cancellationToken);
         return added;
+    }
+
+    // Every event writes to all admins, so an owner who gives and withdraws the consent all day must not flood them.
+    private async Task PublishSubmittedAsync(ITransaction transaction, Clinic clinic, CancellationToken cancellationToken)
+    {
+        var limit = await sendLimits.GetSendLimitAsync(secrets.Hash(StaffSecrets.SubmittedClinic, clinic.Id), cancellationToken);
+        if (limit.TrySend(time.GetUtcNow().UtcDateTime, out _))
+        {
+            await sendLimits.SaveSendLimitAsync(limit, cancellationToken);
+            transaction.Publish(ClinicEvents.Submitted(clinic));
+        }
     }
 
     private async Task<Result<Consent>> WithdrawAsync(
@@ -122,7 +147,14 @@ public sealed class StaffConsent(
 
     /// <summary>The clinic or the doctor that the public sees while there is a consent.</summary>
     private sealed record Listing(
-        string Name, string EntityType, string Id, string StatusField, Func<bool> Close, Func<bool> Reopen, Func<CancellationToken, Task> SaveAsync)
+        string Name,
+        string EntityType,
+        string Id,
+        string StatusField,
+        Func<bool> Close,
+        Func<bool> Reopen,
+        Func<CancellationToken, Task> SaveAsync,
+        Clinic? Clinic)
     {
         public AuditEntry Changed(string how) => new($"{Name}_{how}", EntityType, Id, StatusField);
     }

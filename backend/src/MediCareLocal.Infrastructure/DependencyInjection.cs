@@ -115,6 +115,8 @@ public static class DependencyInjection
         services.AddSingleton<OutboxStore>();
         services.AddSingleton<INotificationLog, MongoNotificationLog>();
         services.AddScoped<DeliverEvent>();
+        services.AddScoped<INotificationPlanner, ClinicSubmittedPlanner>();
+        services.AddScoped<INotificationPlanner, ClinicDecidedPlanner>();
         services.AddScoped<INotificationPlanner, AffiliationRequestedPlanner>();
         services.AddHostedService<OutboxPublisher>();
         services.AddHostedService<EventConsumer>();

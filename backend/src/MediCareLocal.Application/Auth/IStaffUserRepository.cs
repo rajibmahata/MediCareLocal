@@ -2,7 +2,10 @@ using MediCareLocal.Domain.Auth;
 
 namespace MediCareLocal.Application.Auth;
 
-/// <summary>Everything here takes part in the transaction of the unit of work.</summary>
+/// <summary>
+/// Everything here takes part in the transaction of the unit of work, apart from
+/// <see cref="ReadApproversAsync"/> and <see cref="HasAcceptedInvitationAsync"/>, which are for messages.
+/// </summary>
 public interface IStaffUserRepository
 {
     /// <param name="email">As <see cref="StaffEmail.Normalize"/> writes it.</param>
@@ -24,4 +27,21 @@ public interface IStaffUserRepository
     /// person at the same moment collide and run one after the other.
     /// </summary>
     Task SaveAsync(StaffUser user, CancellationToken cancellationToken);
+
+    /// <summary>Only for an account that nobody ever used.</summary>
+    Task RemoveAsync(StaffUser user, CancellationToken cancellationToken);
+
+    /// <summary>The root admins, and the admins who may approve. Only those who can log in.</summary>
+    Task<IReadOnlyList<StaffContact>> ReadApproversAsync(CancellationToken cancellationToken);
+
+    /// <summary>Whether the person with this email has opened the invitation to this clinic.</summary>
+    Task<bool> HasAcceptedInvitationAsync(string email, string clinicId, CancellationToken cancellationToken);
+}
+
+/// <summary>A class and not a record, because a record prints its values.</summary>
+public sealed class StaffContact(string id, string email)
+{
+    public string Id { get; } = id;
+
+    public string Email { get; } = email;
 }

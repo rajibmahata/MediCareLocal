@@ -174,5 +174,46 @@ public sealed class ClinicTests
         Assert.Empty(other.DifferencesFrom(other with { Languages = ["Bengali"] }));
     }
 
+    [Fact]
+    public void Decide_FollowsTheArrowsOfTheWorkflowAndNoOthers()
+    {
+        var arrows = new Dictionary<(ClinicStatus, ClinicAction), ClinicStatus>
+        {
+            [(ClinicStatus.Pending, ClinicAction.Approve)] = ClinicStatus.Active,
+            [(ClinicStatus.Pending, ClinicAction.Reject)] = ClinicStatus.Rejected,
+            [(ClinicStatus.Active, ClinicAction.Suspend)] = ClinicStatus.Suspended,
+            [(ClinicStatus.Suspended, ClinicAction.Restore)] = ClinicStatus.Active,
+        };
+        foreach (var status in Enum.GetValues<ClinicStatus>())
+        {
+            foreach (var action in Enum.GetValues<ClinicAction>())
+            {
+                var clinic = Of(status);
+                var isArrow = arrows.TryGetValue((status, action), out var next);
+
+                Assert.Equal(isArrow, clinic.Decide(Decision(action), "A new reason"));
+
+                Assert.Equal(isArrow ? next : status, clinic.Status);
+                Assert.Equal(isArrow, clinic.LastDecision is not null);
+                Assert.Equal(
+                    !isArrow ? "An old reason" : Clinic.NeedsReason(action) ? "A new reason" : null, clinic.StatusReason);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(ClinicStatus.Pending, ClinicAction.Reject)]
+    [InlineData(ClinicStatus.Active, ClinicAction.Suspend)]
+    public void Decide_WithoutTheReasonThatItNeeds_Throws(ClinicStatus status, ClinicAction action)
+    {
+        var clinic = Of(status);
+
+        Assert.Throws<ArgumentException>(() => clinic.Decide(Decision(action), " "));
+        Assert.Equal(status, clinic.Status);
+    }
+
+    private static ClinicDecision Decision(ClinicAction action) =>
+        new("65f0c0ffee65f0c0ffee65e1", action, "65f0c0ffee65f0c0ffee65f1", new DateTime(2026, 12, 24, 10, 0, 0, DateTimeKind.Utc));
+
     private static Clinic Of(ClinicStatus status) => new(Id, "sen-clinic", "sen@example.com", Profile, null, status, "An old reason");
 }

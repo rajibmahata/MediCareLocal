@@ -29,6 +29,9 @@ stateDiagram-v2
 - The admin sees a warning when the map pin is more than 10 km from the centre of the PIN code, or when we do not know that centre. The centre is the median of the areas of the PIN code.
 - The clinic can change its name and PIN code only while it is PENDING or REJECTED. After that, a new map pin must be within 10 km of the centre of the PIN code (decision D-19). Everything else can change until it is CLOSED, and is public at once when the clinic is ACTIVE.
 - Only an ACTIVE clinic can invite the front desk, because an invited email cannot register a clinic of its own.
+- An admin can approve only after the owner has opened the invitation and given the consent `staff_account`. Before that the answer is `OWNER_NOT_CONFIRMED`, because anyone can type an email at the registration. A clinic that an admin creates has no consent yet: the owner gives it after the first login (decision D-21).
+- An invitation to a clinic that nobody accepted within 72 hours gives its email back at the next invitation, unless a link for a new password is still open. The clinic of the old invitation stays, and cannot be approved. The email of a clinic that an admin created is given back to an admin only. Its owner can still ask for a new password link after the 72 hours.
+- The staff of a suspended clinic can still log in, so the owner can read the reason, correct details or withdraw the consent.
 - CLOSED is decision D-18. An old reason stays visible after a clinic comes back, so a suspended clinic cannot hide it.
 
 **Example.** Sen Clinic in 700091 registers at 9 pm. The admin sees that the map pin is 14 km from the PIN centre and rejects with the reason "Map location does not match PIN". Dr Sen moves the pin and resubmits. It is approved the next morning.
