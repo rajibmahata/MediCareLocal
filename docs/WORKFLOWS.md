@@ -107,7 +107,7 @@ stateDiagram-v2
   HELD --> OPEN: released or expired
   HELD --> HELD: expired hold taken by someone else
   HELD --> BOOKED: confirmed with a valid token
-  BOOKED --> OPEN: patient cancels
+  BOOKED --> OPEN: booking cancelled or moved
   OPEN --> BLOCKED: session changed
   HELD --> BLOCKED: session changed
   BOOKED --> BLOCKED: session changed, booking flagged
@@ -142,7 +142,12 @@ stateDiagram-v2
 - Refused: an expired hold (`HOLD_EXPIRED`), a token that does not hold the slot (`HOLD_INVALID`, also some time after the hold has expired), a visit that has started or a doctor who is no longer visible (`SLOT_UNAVAILABLE`), and an account that is not ACTIVE (`FORBIDDEN`).
 - A patient can have at most 5 upcoming bookings, which are CONFIRMED ones in the future (`BOOKING_LIMIT_REACHED`).
 - When a patient withdraws the consent `account_booking`, every booking that has not started is cancelled and its time is free again. The clinic is told.
-- RESCHEDULED closes the old booking and creates a new CONFIRMED one with a new serial number, in one transaction.
+- The patient can cancel or move a booking until the visit starts. The clinic can also cancel later, such as for a patient who leaves while WAITING. Cancelling twice gives the same answer and tells people once.
+- RESCHEDULED closes the old booking and creates a new CONFIRMED one with a new serial number, in one transaction. It needs a hold on the new time. If anything fails, the old booking stays as it was.
+- The new time must be of the same doctor at the same clinic, because one message tells the clinic about both times. For another doctor, the patient cancels and books again.
+- Moving a booking is possible with 5 upcoming bookings too.
+- One phone can make at most 10 new bookings in 24 hours (`RATE_LIMITED`), and moving a booking counts as one. This stops somebody who books and cancels again and again, because each time sends paid messages to the clinic. A patient can always cancel, and can always move a booking that is NEEDS_RESCHEDULE.
+- The link in a message to the patient opens that booking after a login with an OTP. The link alone shows nothing.
 - At day end, IN_PROGRESS becomes DONE. CONFIRMED and WAITING become NO_SHOW. The front desk can correct a wrong NO_SHOW to DONE until the end of the next day.
 - Serial numbers are given in booking order and are never reused. The queue is sorted by time, then by serial number.
 

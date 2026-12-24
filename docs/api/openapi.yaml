@@ -516,27 +516,48 @@ paths:
         '409': { description: 'HOLD_INVALID when the token does not hold this slot, also some time after the hold has expired. SLOT_UNAVAILABLE when the visit has started or can no longer be booked. BOOKING_LIMIT_REACHED when the patient has too many upcoming bookings', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '410': { description: HOLD_EXPIRED, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: 'The Idempotency-Key is missing, or was used for another booking', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '429': { $ref: '#/components/responses/Error' }
+        '429': { description: 'Too many requests from this address, or too many new bookings with this phone in 24 hours', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /bookings/by-link:
+    get:
+      tags: [bookings]
+      operationId: getBookingByLink
+      summary: The booking of a link in a message. The link alone shows nothing, because the patient of the booking must log in with an OTP
+      x-policy: patient
+      parameters:
+        - { name: X-Booking-Link, in: header, required: true, description: 'The part of the address after #token=', schema: { type: string } }
+      responses:
+        '200': { description: The booking, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } } }
+        '400': { description: 'LINK_INVALID: the link was not made here, or is not complete', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: The booking belongs to another patient, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: The header is missing, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /bookings/{bookingId}/cancel:
     post:
       tags: [bookings]
       operationId: cancelBooking
+      summary: Cancels a booking and frees its time. A patient can do it until the visit starts. Cancelling again gives the same answer and changes nothing
       x-policy: patientOrClinicStaff
       parameters: [{ $ref: '#/components/parameters/BookingId' }]
       responses:
         '200': { description: Cancelled, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } } }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the visit has started, is over or was moved', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /bookings/{bookingId}/reschedule:
     post:
       tags: [bookings]
       operationId: rescheduleBooking
+      summary: Moves a booking to another time of the same doctor at the same clinic. Needs a hold on the new time. The answer is a new booking with a new serial number, and the old one is RESCHEDULED
       x-policy: patient
       parameters: [{ $ref: '#/components/parameters/BookingId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [slotId, holdToken], properties: { slotId: { type: string }, holdToken: { type: string } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [slotId, holdToken], properties: { slotId: { type: string }, holdToken: { type: string } } } } } }
       responses:
         '201': { description: New booking, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '400': { description: 'The request cannot be read, or has a field that is not in the contract', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: The account of this patient is closed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the old visit has started, is over, or was cancelled or moved. HOLD_INVALID and SLOT_UNAVAILABLE as in confirmBooking. The old booking stays as it was', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '410': { description: HOLD_EXPIRED, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'The Idempotency-Key is missing or was used for another booking, or the new time is not of the same doctor and clinic', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: 'Too many requests from this address, or too many new bookings with this phone in 24 hours', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /sessions/{sessionId}/queue:
     get:
       tags: [bookings]

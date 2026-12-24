@@ -29,6 +29,25 @@ public sealed class BookingTests
 
     [Theory]
     [InlineData(BookingStatus.Confirmed, true)]
+    [InlineData(BookingStatus.NeedsReschedule, true)]
+    [InlineData(BookingStatus.Waiting, false)]
+    [InlineData(BookingStatus.InProgress, false)]
+    [InlineData(BookingStatus.Done, false)]
+    [InlineData(BookingStatus.NoShow, false)]
+    [InlineData(BookingStatus.Cancelled, false)]
+    [InlineData(BookingStatus.Rescheduled, false)]
+    public void Reschedule_FollowsTheArrowsOfTheWorkflow(BookingStatus status, bool allowed)
+    {
+        var booking = With(status);
+
+        Assert.Equal(allowed, booking.Reschedule(Now));
+
+        Assert.Equal(allowed ? BookingStatus.Rescheduled : status, booking.Status);
+        Assert.Equal(allowed ? 2 : 1, booking.History.Count);
+    }
+
+    [Theory]
+    [InlineData(BookingStatus.Confirmed, true)]
     [InlineData(BookingStatus.Waiting, true)]
     [InlineData(BookingStatus.InProgress, true)]
     [InlineData(BookingStatus.Done, true)]

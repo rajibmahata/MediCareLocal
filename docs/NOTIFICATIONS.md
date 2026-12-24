@@ -42,6 +42,8 @@ DOCTOR_DECIDED goes to the doctor and to the ACTIVE clinics with an ACTIVE link.
 About the booking events:
 
 - They are told only while the booking still has that status, and never to a patient whose account is closed. A clinic that has closed gets nothing.
+- A booking that was moved sends one BOOKING_CONFIRMED, for the new booking. Its texts name the old and the new time (`booking_rescheduled`, `booking_rescheduled_clinic`), and nobody gets a BOOKING_CANCELLED for the old one.
+- The link to the patient opens the booking after a login: `/bookings#token=...` (`BookingLink`).
 - The messages to the clinic do not name the patient. The clinic sees the name after the login.
 
 ## 3. Starter templates in English
@@ -69,6 +71,19 @@ Hindi and Bengali versions need a native reader before approval.
 
 **schedule_changed, WhatsApp and SMS**
 > {doctorName} has changed the session on {date} at {clinicName}. Your {time} booking needs a new time. Choose one or cancel: {link}
+
+**booking_rescheduled, WhatsApp and SMS**
+> Your booking with {doctorName} on {oldDate} {oldTime} is moved to {date} {time}. New serial number {serialNumber}. View or cancel: {link}
+
+**booking_rescheduled, email**
+> Subject: Your visit is moved to {date}, serial number {serialNumber}
+>
+> The same as booking_confirmed, but it starts with: Your booking on {oldDate}, {oldTime} is moved to a new time.
+
+**booking_rescheduled_clinic, email and SMS to the clinic**
+> Subject: Booking moved to {date}, serial number {serialNumber}
+>
+> Booking moved for {doctorName}: {oldDate} {oldTime}, number {oldSerialNumber}, is now {date} {time}, number {serialNumber}. See it here: {link}
 
 **booking_cancelled, WhatsApp and SMS**
 > Your booking with {doctorName} on {date} {time} is cancelled. Book again: {link}

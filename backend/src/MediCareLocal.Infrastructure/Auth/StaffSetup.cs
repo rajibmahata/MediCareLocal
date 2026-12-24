@@ -1,5 +1,6 @@
 using MediCareLocal.Application;
 using MediCareLocal.Application.Auth;
+using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Notifications;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,7 @@ public static class StaffSetup
         services.AddSingleton<ISecrets, Secrets>();
         services.AddSingleton<IAppInfo, AppInfo>();
         services.AddSingleton<StaffLinkToken>();
+        services.AddSingleton<BookingLink>();
         services.AddScoped<IStaffUserRepository, StaffUserRepository>();
         services.AddScoped<IStaffLinkRepository, StaffLinkRepository>();
         services.AddScoped<StaffInvitations>();

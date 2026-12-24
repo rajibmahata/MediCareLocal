@@ -30,6 +30,19 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
+    public async Task<Booking?> FindAsync(string bookingId, CancellationToken cancellationToken)
+    {
+        if (!ObjectId.TryParse(bookingId, out var id))
+        {
+            return null;
+        }
+
+        var found = await _bookings
+            .Find(session.ForRead(), Builders<BookingDocument>.Filter.Eq(booking => booking.Id, id) & tenant.Of(Owners))
+            .FirstOrDefaultAsync(cancellationToken);
+        return found is null ? null : ToBooking(found);
+    }
+
     public async Task<Booking?> FindByKeyAsync(string patientId, string idempotencyKey, CancellationToken cancellationToken)
     {
         var owner = ObjectId.Parse(patientId);
@@ -96,6 +109,7 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
                 StatusHistory = booking.History,
                 SlotActive = booking.KeepsSlot,
                 IdempotencyKey = booking.IdempotencyKey,
+                RescheduledFrom = booking.RescheduledFrom is { } old ? ObjectId.Parse(old) : null,
                 CreatedAt = now,
                 UpdatedAt = now,
             },
@@ -106,9 +120,10 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
     {
         var id = ObjectId.Parse(booking.Id);
         var before = booking.History[^2].Status;
+        var filter = Builders<BookingDocument>.Filter;
         var saved = await _bookings.UpdateOneAsync(
             session.ForWrite(),
-            stored => stored.Id == id && stored.Status == before,
+            filter.Eq(stored => stored.Id, id) & filter.Eq(stored => stored.Status, before) & tenant.Of(Owners),
             Builders<BookingDocument>.Update
                 .Set(stored => stored.Status, booking.Status)
                 .Set(stored => stored.StatusHistory, booking.History)
@@ -164,7 +179,8 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
         stored.SerialNumber,
         stored.BookingFor,
         stored.IdempotencyKey,
-        stored.StatusHistory);
+        stored.StatusHistory,
+        stored.RescheduledFrom?.ToString());
 
     /// <summary>The names are not stored in the booking, so a corrected name counts for old bookings too.</summary>
     private async Task<IReadOnlyList<BookingView>> WithNamesAsync(List<BookingDocument> found, CancellationToken cancellationToken)
