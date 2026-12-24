@@ -7,7 +7,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddApiDescription();
 
-var app = builder.Build();
+var   app = builder.Build( );
 
 // Live: the process answers. Ready: MongoDB and RabbitMQ answer too, otherwise 503.
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
