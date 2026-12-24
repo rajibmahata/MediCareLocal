@@ -47,6 +47,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Log in with email and password. TOTP_REQUIRED asks for the code too, TOTP_SETUP_REQUIRED for /auth/staff/totp first. LOGIN_FAILED is also the answer for a locked account */
         post: operations["staffLogin"];
         delete?: never;
         options?: never;
@@ -63,7 +64,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start or confirm second factor setup */
+        /** Start (no code) or confirm (with a code) the second factor. It asks for the password, because a role that needs a second factor gets no token before this is done */
         post: operations["enrolTotp"];
         delete?: never;
         options?: never;
@@ -80,6 +81,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Set the password with the link of an invitation (72 hours) or of a password reset (1 hour). A link works once */
         post: operations["acceptInvitation"];
         delete?: never;
         options?: never;
@@ -96,6 +98,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Send a link for a new password. The answer is the same for known and unknown emails */
         post: operations["requestPasswordReset"];
         delete?: never;
         options?: never;
@@ -963,7 +966,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "RATE_LIMITED" | "PROFILE_REQUIRED" | "OTP_INVALID" | "LOGIN_FAILED" | "TOTP_REQUIRED" | "REGISTRATION_NUMBER_REQUIRED" | "REASON_REQUIRED" | "INVALID_STATE_CHANGE" | "SCHEDULE_OVERLAP" | "SESSION_IN_USE" | "SLOT_UNAVAILABLE" | "HOLD_INVALID" | "HOLD_EXPIRED" | "HOLD_LIMIT_REACHED" | "BOOKING_LIMIT_REACHED" | "REVIEW_NOT_ALLOWED" | "HIDE_LIMIT_REACHED" | "IN_USE" | "LAST_ROOT_ADMIN" | "FILE_NOT_ACCEPTED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "RATE_LIMITED" | "PROFILE_REQUIRED" | "OTP_INVALID" | "LOGIN_FAILED" | "TOTP_REQUIRED" | "TOTP_SETUP_REQUIRED" | "LINK_INVALID" | "PASSWORD_LEAKED" | "REGISTRATION_NUMBER_REQUIRED" | "REASON_REQUIRED" | "INVALID_STATE_CHANGE" | "SCHEDULE_OVERLAP" | "SESSION_IN_USE" | "SLOT_UNAVAILABLE" | "HOLD_INVALID" | "HOLD_EXPIRED" | "HOLD_LIMIT_REACHED" | "BOOKING_LIMIT_REACHED" | "REVIEW_NOT_ALLOWED" | "HIDE_LIMIT_REACHED" | "IN_USE" | "LAST_ROOT_ADMIN" | "FILE_NOT_ACCEPTED" | "INTERNAL_ERROR";
         Phone: string;
         PinCode: string;
         /** @enum {string} */
@@ -1437,7 +1440,9 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["Error"];
         };
     };
@@ -1451,6 +1456,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** Format: email */
+                    email: string;
+                    password: string;
                     code?: string;
                 };
             };
@@ -1463,12 +1471,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        otpauthUri?: string;
-                        confirmed?: boolean;
+                        otpauthUri?: string | null;
+                        confirmed: boolean;
                     };
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     acceptInvitation: {
@@ -1495,6 +1507,8 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     requestPasswordReset: {
@@ -1520,6 +1534,9 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     refreshSession: {

@@ -6,7 +6,7 @@ namespace MediCareLocal.IntegrationTests;
 /// <summary>Runs the worker the way the container does: one process that works, and one that asks for its health.</summary>
 public sealed class WorkerHealthTests : IDisposable
 {
-    private static readonly string WorkerPath = typeof(WorkerHealthTests).Assembly
+    public static readonly string WorkerPath = typeof(WorkerHealthTests).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "WorkerPath").Value!;
 
     private readonly string _readinessFile = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

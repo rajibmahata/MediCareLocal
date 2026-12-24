@@ -11,5 +11,10 @@ public static class UseCaseSetup
         services
             .AddScoped<RequestOtpHandler>()
             .AddScoped<VerifyOtpHandler>()
-            .AddScoped<SetConsentHandler>();
+            .AddScoped<SetConsentHandler>()
+            .AddScoped<StaffPasswordCheck>()
+            .AddScoped<StaffLoginHandler>()
+            .AddScoped<EnrolTotpHandler>()
+            .AddScoped<AcceptInvitationHandler>()
+            .AddScoped<RequestPasswordResetHandler>();
 }

@@ -13,12 +13,11 @@ public static class LoginSetup
             .Bind(configuration.GetSection(JwtOptions.Section))
             .Validate(o => KeyRules.IsGood(o.SigningKey, isProduction), $"Jwt:SigningKey {KeyRules.Message}")
             .ValidateOnStart();
-        services.AddOptions<FieldOptions>()
-            .Bind(configuration.GetSection(FieldOptions.Section))
-            .Validate(o => KeyRules.IsGood(o.EncryptionKey, isProduction), $"Fields:EncryptionKey {KeyRules.Message}")
-            .ValidateOnStart();
+        services.AddStaffAccounts(configuration, isProduction);
 
-        services.AddSingleton<ISecrets, Secrets>();
+        services.AddSingleton<IPasswords, Passwords>();
+        services.AddSingleton<ILeakedPasswords>(provider =>
+            ActivatorUtilities.CreateInstance<LeakedPasswords>(provider, LeakedPasswords.NewClient()));
         services.AddSingleton<IAccessTokens, AccessTokens>();
         services.AddScoped<IOtpRepository, OtpRepository>();
         services.AddScoped<IPatientRepository, PatientRepository>();

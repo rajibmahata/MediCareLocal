@@ -87,6 +87,10 @@ The rules behind this are in the `booking-integrity` skill and in `WORKFLOWS.md`
 | Platform admin, root admin | Email and password | Required |
 
 - Access token lives 15 minutes, in memory in the browser. Refresh token lives 7 days, in an HttpOnly, Secure, SameSite=Strict cookie, and changes on every use. Reuse of an old one ends the whole session family.
+- The staff login answers `TOTP_SETUP_REQUIRED` or `TOTP_REQUIRED` until the second factor is there, and no token is given before. So the setup asks for the password again and not for a token. A second factor that is set up cannot be replaced with a password.
+- `LOGIN_FAILED` is the one answer for an unknown email, a wrong password, a wrong code and a locked account.
+- An invitation and a password reset are links to `/set-password#token=...`. The token is calculated from the id of the link and the field key, so it is stored nowhere. After `#` it reaches no server log.
+- The access token holds the id, the role, `clinicId`, `doctorId` and the permissions of an admin. A change counts at the next token, 15 minutes later at most.
 - Every endpoint names its policy. The default policy denies access.
 - Tenant filters are applied in the repository layer from the token. Another clinic gets 404, not 403, so that ids do not leak.
 
@@ -98,7 +102,8 @@ The rules behind this are in the `booking-integrity` skill and in `WORKFLOWS.md`
 | Validation | FluentValidation | |
 | API document | `Microsoft.AspNetCore.OpenApi` | Compared with `openapi.yaml` in CI |
 | Mongo | Official `MongoDB.Driver` | |
-| Password hash | ASP.NET Core Identity `PasswordHasher` | |
+| Password hash | ASP.NET Core Identity `PasswordHasher` | 210,000 rounds |
+| Leaked passwords | Pwned Passwords range API | Gets 5 characters of a hash, never the password |
 | Logs | Serilog JSON to console | No personal data |
 | Backend tests | xUnit, Testcontainers | Plain xUnit asserts |
 | Frontend data | TanStack Query, generated API types | |

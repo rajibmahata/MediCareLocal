@@ -7,9 +7,10 @@ internal static class ErrorStatus
 {
     public static int Of(ErrorCode code) => code switch
     {
-        ErrorCode.OtpInvalid => StatusCodes.Status400BadRequest,
+        ErrorCode.OtpInvalid or ErrorCode.LinkInvalid => StatusCodes.Status400BadRequest,
 
-        ErrorCode.Unauthenticated or ErrorCode.LoginFailed or ErrorCode.TotpRequired => StatusCodes.Status401Unauthorized,
+        ErrorCode.Unauthenticated or ErrorCode.LoginFailed or ErrorCode.TotpRequired or ErrorCode.TotpSetupRequired
+            => StatusCodes.Status401Unauthorized,
 
         ErrorCode.Forbidden => StatusCodes.Status403Forbidden,
 
@@ -23,7 +24,7 @@ internal static class ErrorStatus
         ErrorCode.HoldExpired => StatusCodes.Status410Gone,
 
         ErrorCode.ValidationFailed or ErrorCode.ProfileRequired or ErrorCode.RegistrationNumberRequired
-            or ErrorCode.ReasonRequired or ErrorCode.FileNotAccepted
+            or ErrorCode.ReasonRequired or ErrorCode.FileNotAccepted or ErrorCode.PasswordLeaked
             => StatusCodes.Status422UnprocessableEntity,
 
         ErrorCode.RateLimited => StatusCodes.Status429TooManyRequests,
