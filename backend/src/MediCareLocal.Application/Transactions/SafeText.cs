@@ -20,8 +20,9 @@ internal static partial class SafeText
     private static string Check(Regex pattern, string value, string expected) =>
         pattern.IsMatch(value) ? value : throw new ArgumentException($"The value is not {expected}.", nameof(value));
 
-    // An ObjectId, the key of a counter, or the key of a setting, such as booking.maxUpcoming.
-    [GeneratedRegex(@"\A(?=.{1,100}\z)(?:[0-9a-f]{24}|serial:[0-9a-f]{24}:[0-9a-f]{24}:\d{4}-\d{2}-\d{2}|[a-z][A-Za-z]*(?:\.[a-z][A-Za-z]*)+)\z")]
+    // An ObjectId, the key of a counter, the first digits of a group of PIN codes, or the key of a
+    // setting, such as booking.maxUpcoming.
+    [GeneratedRegex(@"\A(?=.{1,100}\z)(?:[0-9a-f]{24}|serial:[0-9a-f]{24}:[0-9a-f]{24}:\d{4}-\d{2}-\d{2}|pinCodes:\d{3}|[a-z][A-Za-z]*(?:\.[a-z][A-Za-z]*)+)\z")]
     private static partial Regex IdPattern();
 
     [GeneratedRegex(@"\A[0-9a-f]{24}\z")]

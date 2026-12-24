@@ -1,5 +1,6 @@
 using System.Text;
 using MediCareLocal.Application.Notifications;
+using MediCareLocal.Domain;
 using MediCareLocal.Infrastructure.Messaging;
 
 namespace MediCareLocal.IntegrationTests.Notifications;
@@ -16,7 +17,7 @@ public sealed class NotificationDeliveryTests(SharedDependencies shared)
         await first.StartAsync();
         await second.StartAsync();
 
-        var bookings = Enumerable.Range(1, 40).Select(number => $"b{number}").ToList();
+        var bookings = Enumerable.Range(1, 40).Select(_ => EntityId.New()).ToList();
         foreach (var booking in bookings)
         {
             await first.Confirm(booking);
@@ -51,11 +52,11 @@ public sealed class NotificationDeliveryTests(SharedDependencies shared)
         await dependencies.InitializeAsync();
         await using var worker = new TestWorker(dependencies, TestWorker.NewName());
         await worker.StartAsync();
-        await worker.Confirm("before");
+        await worker.Confirm(EntityId.New());
         await Eventually.IsTrue(async () => (await worker.All("fakeMessages")).Count == 2);
 
         await RabbitControl(dependencies, "stop_app");
-        await worker.Confirm("during");
+        await worker.Confirm(EntityId.New());
         await Eventually.IsTrue(async () => (await worker.All("outbox")).Any(record => record["attempts"].AsInt32 > 1));
         Assert.Equal(2, (await worker.All("fakeMessages")).Count);
 
@@ -71,7 +72,7 @@ public sealed class NotificationDeliveryTests(SharedDependencies shared)
         await worker.StartAsync();
 
         // Many, so that one worker handles several at the same time.
-        var bookings = Enumerable.Range(1, 20).Select(number => $"b{number}").ToList();
+        var bookings = Enumerable.Range(1, 20).Select(_ => EntityId.New()).ToList();
         foreach (var booking in bookings)
         {
             await worker.Confirm(booking);
@@ -94,7 +95,7 @@ public sealed class NotificationDeliveryTests(SharedDependencies shared)
         await using var worker = new TestWorker(shared, TestWorker.NewName());
         await worker.StartAsync();
 
-        await worker.Confirm("b1", "UNKNOWN_EVENT");
+        await worker.Confirm(EntityId.New(), "UNKNOWN_EVENT");
         await Eventually.IsTrue(() => worker.OutboxIsAll("FAILED"));
         Assert.NotNull(await worker.TakeDead());
 

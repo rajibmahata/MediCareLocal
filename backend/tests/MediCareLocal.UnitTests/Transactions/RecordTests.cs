@@ -15,6 +15,7 @@ public sealed class RecordTests
     [InlineData("Asha.Rao")]
     [InlineData("otp:9876543210")]
     [InlineData("p9876543210")]
+    [InlineData("pinCodes:9876543210")]
     [InlineData("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln")]
     [InlineData("")]
     public void Ids_ThatLookLikePersonalData_AreRefusedAndNotRepeated(string value)
@@ -41,6 +42,7 @@ public sealed class RecordTests
     [InlineData(Id)]
     [InlineData("serial:65f0c0ffee65f0c0ffee65f0:65f0c0ffee65f0c0ffee65f1:2026-12-24")]
     [InlineData("booking.maxUpcoming")]
+    [InlineData("pinCodes:700")]
     public void Ids_OfOurCollections_AreAccepted(string id)
     {
         var entry = new AuditEntry("SETTING_UPDATED", "setting", id, "value", "address.pinCode");

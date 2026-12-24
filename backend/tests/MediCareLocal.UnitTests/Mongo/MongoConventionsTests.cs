@@ -1,3 +1,4 @@
+using MediCareLocal.Domain;
 using MediCareLocal.Infrastructure.Mongo;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
@@ -27,6 +28,22 @@ public sealed class MongoConventionsTests
         Assert.Equal(VisitStatus.InProgress, read.Status);
         Assert.Equal([VisitStatus.InProgress], read.History);
         Assert.Null(read.After);
+    }
+
+    [Fact]
+    public void Locale_IsStoredAsInTheApi()
+    {
+        MongoConventions.Register();
+
+        var stored = new Notice { Locale = Locale.Bn }.ToBsonDocument();
+
+        Assert.Equal(new BsonDocument("locale", "bn"), stored);
+        Assert.Equal(Locale.Bn, BsonSerializer.Deserialize<Notice>(stored).Locale);
+    }
+
+    public sealed class Notice
+    {
+        public Locale Locale { get; init; }
     }
 
     public sealed class Visit

@@ -15,7 +15,7 @@ internal static class MongoConventions
 {
     private static readonly Lazy<bool> Registration = new(() =>
     {
-        BsonSerializer.RegisterSerializationProvider(new EnumsAsUpperSnakeCase());
+        BsonSerializer.RegisterSerializationProvider(new EnumsAsText());
         ConventionRegistry.Register(
             "MediCareLocal",
             new ConventionPack
@@ -33,11 +33,11 @@ internal static class MongoConventions
         type.FullName?.StartsWith("MediCareLocal.", StringComparison.Ordinal) == true;
 
     // Asked for every type, so it also covers an enum in a list.
-    private sealed class EnumsAsUpperSnakeCase : IBsonSerializationProvider
+    private sealed class EnumsAsText : IBsonSerializationProvider
     {
         public IBsonSerializer? GetSerializer(Type type) =>
             type.IsEnum && IsOurs(type)
-                ? (IBsonSerializer)Activator.CreateInstance(typeof(UpperSnakeCaseSerializer<>).MakeGenericType(type))!
+                ? (IBsonSerializer)Activator.CreateInstance(typeof(EnumSerializer<>).MakeGenericType(type))!
                 : null;
     }
 
