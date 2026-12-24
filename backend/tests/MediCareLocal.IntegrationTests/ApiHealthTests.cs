@@ -8,7 +8,7 @@ public sealed class ApiHealthTests(SharedDependencies shared)
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Live_and_ready_answer_200_when_everything_runs()
+    public async Task Health_WhenEverythingRuns_LiveAndReadyAre200()
     {
         await using var api = new ApiFactory(shared.Settings);
         using var client = api.CreateClient();
@@ -18,10 +18,10 @@ public sealed class ApiHealthTests(SharedDependencies shared)
     }
 
     [Fact]
-    public Task Without_MongoDB_ready_is_503_and_live_is_200() => ReadyFollows(d => d.Mongo);
+    public Task Health_WhenMongoDbIsDown_ReadyIs503AndLiveIs200() => ReadyFollows(d => d.Mongo);
 
     [Fact]
-    public Task Without_RabbitMQ_ready_is_503_and_live_is_200() => ReadyFollows(d => d.Rabbit);
+    public Task Health_WhenRabbitMqIsDown_ReadyIs503AndLiveIs200() => ReadyFollows(d => d.Rabbit);
 
     [Theory]
     [InlineData("Mongo:ConnectionString", null)]
@@ -29,7 +29,7 @@ public sealed class ApiHealthTests(SharedDependencies shared)
     [InlineData("Mongo:Database", null)]
     [InlineData("Rabbit:Uri", null)]
     [InlineData("Rabbit:Uri", "http://user:top-secret@host")]
-    public async Task A_wrong_setting_stops_startup_and_names_the_setting_only(string key, string? value)
+    public async Task Startup_WhenASettingIsWrong_FailsAndNamesTheSettingOnly(string key, string? value)
     {
         var settings = shared.Settings;
         settings[key] = value;
