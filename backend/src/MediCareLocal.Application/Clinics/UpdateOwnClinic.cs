@@ -56,7 +56,7 @@ public sealed class UpdateOwnClinicHandler(IUnitOfWork unitOfWork, IClinicReposi
 {
     private static readonly UpdateOwnClinicValidator Validator = new();
 
-    private static readonly Error Approved = new(ErrorCode.InvalidStateChange, "The name and the PIN code were approved, so they cannot change.");
+    private static readonly Error Approved = new(ErrorCode.InvalidStateChange, "An approved clinic keeps its name and PIN code, and its map pin stays within 10 km of the PIN code.");
 
     public async Task<Result<Clinic>> HandleAsync(UpdateOwnClinic request, CancellationToken cancellationToken)
     {

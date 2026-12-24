@@ -158,6 +158,8 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Reject and suspend need a reason
 - [ ] Admin can create a clinic and invite its owner
 - [ ] Events are saved in the outbox, also CLINIC_SUBMITTED when a clinic registers or sends itself again
+- [ ] Approval is refused until the owner has opened the invitation, because anyone can type an email at the registration
+- [ ] An invitation that nobody accepted does not block its email for ever
 
 ### DOC-01: Doctor categories
 
@@ -296,6 +298,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] A test fails when a new personal field is missing from export or erasure
 - [ ] Erasure list can be applied after a restore
 - [ ] Retention jobs of DATA_MODEL section 5
+- [ ] A period, set by the owner and the lawyer, after which closed clinics, registrations and invitations that nobody accepted are erased
 
 ### PRIV-03: Practise the breach runbook
 

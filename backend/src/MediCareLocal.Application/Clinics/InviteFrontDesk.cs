@@ -43,9 +43,10 @@ public sealed class InviteFrontDeskHandler(
             return ClinicErrors.NotFound;
         }
 
-        if (clinic.Status == ClinicStatus.Closed)
+        // An invited email cannot register a clinic, so a clinic that nobody has checked may not invite.
+        if (clinic.Status != ClinicStatus.Active)
         {
-            return ClinicErrors.Closed;
+            return ClinicErrors.NotActive;
         }
 
         // The same limit as for a password reset, so that nobody can fill the mailbox of another person.

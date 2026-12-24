@@ -58,13 +58,16 @@ public sealed class Clinic(
 
     /// <summary>
     /// Changes the profile. An admin approves the name and the PIN code, so those stay as they are after
-    /// the approval. Returns false, and changes nothing, when the status does not allow it.
+    /// the approval, and the map pin stays near the PIN code. Otherwise an approved clinic could move to
+    /// another city. Returns false, and changes nothing, when the status does not allow it.
     /// </summary>
     public bool Change(ClinicProfile profile, Location? pinCentre)
     {
         var isInReview = Status is ClinicStatus.Pending or ClinicStatus.Rejected;
         var changesIdentity = profile.Name != Profile.Name || profile.PinCode != Profile.PinCode;
-        if (Status == ClinicStatus.Closed || (changesIdentity && !isInReview))
+        var distanceKm = DistanceKm(profile, pinCentre);
+        var movesAway = profile.Location != Profile.Location && distanceKm > FarFromPinCentreKm;
+        if (Status == ClinicStatus.Closed || (!isInReview && (changesIdentity || movesAway)))
         {
             return false;
         }
@@ -75,7 +78,7 @@ public sealed class Clinic(
         }
 
         Profile = profile;
-        PinDistanceKm = DistanceKm(profile, pinCentre);
+        PinDistanceKm = distanceKm;
         return true;
     }
 

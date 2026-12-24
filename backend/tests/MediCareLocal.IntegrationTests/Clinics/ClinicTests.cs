@@ -254,17 +254,19 @@ public sealed class ClinicTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Update_OfNameOrPinCodeAfterTheApproval_IsRefused()
+    public async Task Update_OfNamePinCodeOrCityAfterTheApproval_IsRefused()
     {
         var clinic = await RegisterClinic();
         await SetStatus("ACTIVE");
 
         using var name = await Send(HttpMethod.Patch, "/clinic", OwnerToken(clinic), new { name = "Roy Clinic" });
         using var pinCode = await Send(HttpMethod.Patch, "/clinic", OwnerToken(clinic), new { pinCode = "700092" });
+        using var location = await Send(HttpMethod.Patch, "/clinic", OwnerToken(clinic), new { location = new { lat = 28.61, lng = 77.2 } });
         var radius = await Read(await Send(HttpMethod.Patch, "/clinic", OwnerToken(clinic), new { name = "Sen Clinic", serviceRadiusKm = 9 }));
 
         await ApiErrorTests.ReadError(name, HttpStatusCode.Conflict, "INVALID_STATE_CHANGE");
         await ApiErrorTests.ReadError(pinCode, HttpStatusCode.Conflict, "INVALID_STATE_CHANGE");
+        await ApiErrorTests.ReadError(location, HttpStatusCode.Conflict, "INVALID_STATE_CHANGE");
         Assert.Equal("ACTIVE", radius.GetProperty("status").GetString());
     }
 
@@ -332,6 +334,7 @@ public sealed class ClinicTests : IAsyncLifetime
     public async Task InviteFrontDesk_CreatesAnAccountOfThisClinicOnly()
     {
         var clinic = await RegisterClinic();
+        await SetStatus("ACTIVE");
 
         using var response = await Send(HttpMethod.Post, "/clinic/staff", OwnerToken(clinic), new { email = "Desk@example.com" });
 
@@ -342,11 +345,27 @@ public sealed class ClinicTests : IAsyncLifetime
         Assert.Equal(2, (await All("outbox")).Count(record => record["type"] == "STAFF_INVITED"));
     }
 
+    [Theory]
+    [InlineData("PENDING")]
+    [InlineData("REJECTED")]
+    [InlineData("SUSPENDED")]
+    public async Task InviteFrontDesk_BeforeTheApproval_IsRefusedAndBlocksNobody(string status)
+    {
+        var token = OwnerToken(await RegisterClinic());
+        await SetStatus(status);
+
+        using var response = await Send(HttpMethod.Post, "/clinic/staff", token, new { email = "roy@example.com" });
+
+        await ApiErrorTests.ReadError(response, HttpStatusCode.Conflict, "INVALID_STATE_CHANGE");
+        await RegisterClinic(email: "roy@example.com");
+    }
+
     [Fact]
     public async Task InviteFrontDesk_WithTheEmailOfAnotherAccount_IsRefused()
     {
         var clinic = await RegisterClinic();
         await RegisterClinic(email: "roy@example.com");
+        await SetStatus("ACTIVE");
 
         using var response = await Send(HttpMethod.Post, "/clinic/staff", OwnerToken(clinic), new { email = "roy@example.com" });
 
@@ -357,6 +376,7 @@ public sealed class ClinicTests : IAsyncLifetime
     public async Task InviteFrontDesk_ManyTimes_StopsAfterThree()
     {
         var token = OwnerToken(await RegisterClinic());
+        await SetStatus("ACTIVE");
         for (var i = 0; i < 3; i++)
         {
             using var sent = await Send(HttpMethod.Post, "/clinic/staff", token, new { email = "desk@example.com" });
@@ -526,7 +546,7 @@ public sealed class ClinicTests : IAsyncLifetime
     }
 
     // CLINIC-02 builds the decisions of an admin.
-    private Task SetStatus(string status, string? reason = null) => _database.GetCollection<BsonDocument>("clinics").UpdateOneAsync(
+    private Task SetStatus(string status, string? reason = null) => _database.GetCollection<BsonDocument>("clinics").UpdateManyAsync(
         FilterDefinition<BsonDocument>.Empty,
         Builders<BsonDocument>.Update.Set("status", status).Set("statusReason", reason),
         cancellationToken: Cancel);

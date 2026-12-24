@@ -252,7 +252,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Changes the fields that are sent. Name and PIN code only while the clinic is PENDING or REJECTED. A CLOSED clinic cannot be changed */
+        /** Changes the fields that are sent. Name and PIN code only while the clinic is PENDING or REJECTED, and later the map pin stays within 10 km of the PIN code. A CLOSED clinic cannot be changed */
         patch: operations["updateOwnClinic"];
         trace?: never;
     };
@@ -1049,6 +1049,7 @@ export interface components {
             /** @description An empty text removes it */
             registrationNumber?: string;
             facilities?: string[];
+            /** @description Closes later on the same day. Two times of one day do not overlap */
             openingHours?: components["schemas"]["OpeningHours"][];
             languages?: string[];
         };
@@ -1852,7 +1853,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            /** @description IN_USE when the email belongs to another account, INVALID_STATE_CHANGE when the clinic is CLOSED */
+            /** @description IN_USE when the email belongs to another account, INVALID_STATE_CHANGE when the clinic is not ACTIVE */
             409: {
                 headers: {
                     [name: string]: unknown;

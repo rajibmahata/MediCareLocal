@@ -22,6 +22,7 @@ ACCEPTED means settled. PROPOSED means a working default that the owner has not 
 | D-16 | Keep bun as package manager for the frontend | ACCEPTED |
 | D-17 | No booking while offline | ACCEPTED |
 | D-18 | A clinic that withdraws its consent is CLOSED, and needs a new approval to come back | PROPOSED |
+| D-19 | An approved clinic can change its address, phone and map pin without a new approval, but the pin stays within 10 km of the PIN code | PROPOSED |
 
 ## D-01 Booking mode
 Many small clinics give walk-in tokens and do not use times. The `mode` field (`SLOT` or `TOKEN`) exists on every session from the first release, so adding tokens later needs no migration. Phase 1 builds `SLOT` only.
@@ -63,6 +64,9 @@ The prototype can save a booking offline and send it later. Two people could the
 
 ## D-18 Closed clinics
 The privacy notice promises that a withdrawal ends the listing. Search shows only ACTIVE clinics, so a status of its own ends it at once. When the clinic gives the consent again it becomes PENDING, and an admin decides, also when it was suspended before. **To reverse:** let `Clinic.Reopen` return to the earlier status.
+
+## D-19 Changes after the approval
+FR-CLN-4 lets a clinic edit its own profile, and an admin has approved the address against the PIN code. So small corrections are public at once, and a move to another area is refused. When the centre of the PIN code is unknown, the distance cannot be checked and the change is accepted. **To make it stricter:** send the clinic back to PENDING in `Clinic.Change`.
 
 ## D-12 Children
 The DPDP Act needs verifiable consent from a parent for a child. The account belongs to an adult and the booking stores only a self or family flag. Confirm with a lawyer.

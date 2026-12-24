@@ -72,7 +72,7 @@ internal static class TenantCases
 
         new("inviteFrontDesk", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
         {
-            await SaveClinic(database, owner);
+            await SaveClinic(database, owner, ClinicStatus.Active);
             var invitation = new HttpRequestMessage(HttpMethod.Post, "/api/v1/clinic/staff")
             {
                 Content = JsonContent.Create(new { email = $"{EntityId.New()}@example.com" }),
@@ -135,7 +135,8 @@ internal static class TenantCases
         }
     }
 
-    private static async Task<ClinicDocument> SaveClinic(IMongoDatabase database, TenantOwner owner)
+    private static async Task<ClinicDocument> SaveClinic(
+        IMongoDatabase database, TenantOwner owner, ClinicStatus status = ClinicStatus.Rejected)
     {
         var clinics = database.GetCollection<ClinicDocument>(ClinicDocument.Collection);
         var id = ObjectId.Parse(owner.ClinicId);
@@ -159,7 +160,7 @@ internal static class TenantCases
             OpeningHours = [],
             Languages = [],
             Facilities = [],
-            Status = ClinicStatus.Rejected,
+            Status = status,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
         };

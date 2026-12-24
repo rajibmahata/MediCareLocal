@@ -49,11 +49,31 @@ public sealed class ClinicTests
     [Fact]
     public void Change_MeasuresTheDistanceAgain()
     {
-        var clinic = Of(ClinicStatus.Active);
+        var clinic = Of(ClinicStatus.Rejected);
 
         Assert.True(clinic.Change(Profile with { Location = Far }, Centre));
 
         Assert.True(clinic.IsFarFromPinCentre);
+    }
+
+    [Theory]
+    [InlineData(ClinicStatus.Active)]
+    [InlineData(ClinicStatus.Suspended)]
+    public void Change_OfTheMapPinAfterTheApproval_StaysNearThePinCode(ClinicStatus status)
+    {
+        var clinic = Of(status);
+
+        Assert.False(clinic.Change(Profile with { Location = Far }, Centre));
+        Assert.Equal(Near, clinic.Profile.Location);
+        Assert.True(clinic.Change(Profile with { Location = Centre }, Centre));
+    }
+
+    [Fact]
+    public void Change_OfTheRest_WorksForAClinicThatWasApprovedFarAway()
+    {
+        var clinic = new Clinic(Id, "sen-clinic", "sen@example.com", Profile with { Location = Far }, null, ClinicStatus.Active, null);
+
+        Assert.True(clinic.Change(clinic.Profile with { ServiceRadiusKm = 8 }, Centre));
     }
 
     [Theory]
@@ -127,9 +147,9 @@ public sealed class ClinicTests
     }
 
     [Theory]
-    [InlineData("Sen Clinic", "sen-clinic-65f0c0")]
-    [InlineData("  Dr. Séñ's  Clinic & Lab ", "dr-sen-s-clinic-lab-65f0c0")]
-    [InlineData("সেন ক্লিনিক", "clinic-65f0c0")]
+    [InlineData("Sen Clinic", "sen-clinic-65f0c0ffee")]
+    [InlineData("  Dr. Séñ's  Clinic & Lab ", "dr-sen-s-clinic-lab-65f0c0ffee")]
+    [InlineData("সেন ক্লিনিক", "clinic-65f0c0ffee")]
     public void Slug_IsReadableAndHasAPartOfTheId(string name, string slug)
     {
         Assert.Equal(slug, Clinic.Register(Id, "sen@example.com", Profile with { Name = name }, Centre).Slug);
@@ -142,7 +162,7 @@ public sealed class ClinicTests
 
         clinic.Change(Profile with { Name = new string('a', 120) }, Centre);
 
-        Assert.Equal(new string('a', 60) + "-65f0c0", clinic.Slug);
+        Assert.Equal(new string('a', 60) + "-65f0c0ffee", clinic.Slug);
     }
 
     [Fact]
