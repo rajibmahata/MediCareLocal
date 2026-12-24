@@ -5,7 +5,8 @@ using MediCareLocal.Domain.Schedules;
 namespace MediCareLocal.Application.Schedules;
 
 /// <summary>
-/// Adds or removes a day off of a doctor at one clinic. A day off cancels every session there on that date.
+/// Adds or removes a day off of a doctor at one clinic. A day off cancels every session there on that date,
+/// also one that is going on, because a doctor can fall ill during it.
 /// Removing it brings back the sessions of the weekly pattern, and not those that were added for one date.
 /// </summary>
 public sealed class SetDayOffHandler(
@@ -40,7 +41,7 @@ public sealed class SetDayOffHandler(
             transaction,
             schedule,
             pattern with { DaysOff = (isOff ? days.Append(date) : days).ToHashSet() },
-            isOff ? [.. schedule.Upcoming.Where(session => session.Link == link && session.ServiceDate == date)] : [],
+            isOff ? [.. schedule.Remaining(link).Where(session => session.ServiceDate == date)] : [],
             CancelReason.DayOff,
             cancellationToken);
         if (!replanned.IsSuccess)

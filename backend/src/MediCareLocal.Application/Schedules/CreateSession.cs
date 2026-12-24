@@ -40,9 +40,15 @@ public sealed class CreateSessionHandler(
             request.EndAt,
             request.SlotMinutes!.Value,
             FromPattern: false);
-        if ((await schedules.FindScheduleAsync(link.DoctorId, cancellationToken)).IsBusyDuring(session))
+        var schedule = await schedules.FindScheduleAsync(link.DoctorId, cancellationToken);
+        if (schedule.IsBusyDuring(session))
         {
             return ScheduleErrors.Overlap;
+        }
+
+        if (schedule.Upcoming.Count(other => other.Link == link && other.ServiceDate == session.ServiceDate) >= ScheduleRules.MostSessionsADay)
+        {
+            return ScheduleErrors.TooMany;
         }
 
         await schedules.AddSessionsAsync([session], cancellationToken);
@@ -63,12 +69,18 @@ public sealed class CreateSessionHandler(
             return ("slotMinutes", ScheduleRules.SlotLength);
         }
 
-        if (request.StartAt <= time.GetUtcNow().UtcDateTime || !IsWholeMinute(request.StartAt) || !time.CanPlanOn(IndiaTime.DateOf(request.StartAt)))
+        // The moments are limited first, because the last hours of the year 9999 have no date in India.
+        var now = time.GetUtcNow().UtcDateTime;
+        if (request.StartAt <= now
+            || request.StartAt > now.AddDays(ScheduleRules.MostDaysAhead + 1)
+            || !IsWholeMinute(request.StartAt)
+            || !time.CanPlanOn(IndiaTime.DateOf(request.StartAt)))
         {
             return ("startAt", $"A whole minute in the future, up to {ScheduleRules.MostDaysAhead} days ahead.");
         }
 
         return request.EndAt - request.StartAt < TimeSpan.FromMinutes(minutes)
+            || request.EndAt - request.StartAt > TimeSpan.FromDays(1)
             || !IsWholeMinute(request.EndAt)
             || IndiaTime.DateOf(request.EndAt) != IndiaTime.DateOf(request.StartAt)
                 ? ("endAt", "A whole minute, later on the same day in India, with room for one visit.")

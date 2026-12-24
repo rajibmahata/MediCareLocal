@@ -304,6 +304,8 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] A test fails when a new personal field is missing from export or erasure
 - [ ] Erasure list can be applied after a restore
 - [ ] Retention jobs of DATA_MODEL section 5
+- [ ] Slots and sessions that are over or cancelled and never had a booking are deleted, after a period that the owner sets
+- [ ] sessionTemplates and daysOff of a doctor are part of export and erasure
 - [ ] A period, set by the owner and the lawyer, after which closed clinics, registrations and invitations that nobody accepted are erased
 
 ### PRIV-03: Practise the breach runbook

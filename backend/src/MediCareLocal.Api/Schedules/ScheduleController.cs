@@ -1,9 +1,11 @@
 using MediCareLocal.Api.Auth;
 using MediCareLocal.Api.Errors;
+using MediCareLocal.Api.RateLimiting;
 using MediCareLocal.Application.Schedules;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace MediCareLocal.Api.Schedules;
 
@@ -26,11 +28,13 @@ public sealed class ScheduleController : ControllerBase
 
     [HttpPut("affiliations/{affiliationId}/templates", Name = "setWeeklyPattern")]
     [Authorize(Policies.DoctorOrClinicAdmin)]
+    [EnableRateLimiting(RateLimitPolicies.Schedule)]
     [ProducesResponseType<SessionTemplateModel[]>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<SessionTemplateModel[]>> SetPattern(
         string affiliationId,
         SessionTemplateModel[] templates,
@@ -54,20 +58,24 @@ public sealed class ScheduleController : ControllerBase
 
     [HttpPut("affiliations/{affiliationId}/days-off/{date}", Name = "addDayOff")]
     [Authorize(Policies.DoctorOrClinicAdmin)]
+    [EnableRateLimiting(RateLimitPolicies.Schedule)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
     public Task<IActionResult> AddDayOff(
         string affiliationId, DateOnly date, [FromServices] SetDayOffHandler handler, CancellationToken cancellationToken) =>
         SetDayOff(affiliationId, date, isOff: true, handler, cancellationToken);
 
     [HttpDelete("affiliations/{affiliationId}/days-off/{date}", Name = "removeDayOff")]
     [Authorize(Policies.DoctorOrClinicAdmin)]
+    [EnableRateLimiting(RateLimitPolicies.Schedule)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
     public Task<IActionResult> RemoveDayOff(
         string affiliationId, DateOnly date, [FromServices] SetDayOffHandler handler, CancellationToken cancellationToken) =>
         SetDayOff(affiliationId, date, isOff: false, handler, cancellationToken);
@@ -88,11 +96,13 @@ public sealed class ScheduleController : ControllerBase
 
     [HttpPost("sessions", Name = "createSession")]
     [Authorize(Policies.DoctorOrClinicAdmin)]
+    [EnableRateLimiting(RateLimitPolicies.Schedule)]
     [ProducesResponseType<VisitSessionResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<VisitSessionResponse>> Create(
         CreateSessionRequest request, [FromServices] CreateSessionHandler handler, CancellationToken cancellationToken)
     {

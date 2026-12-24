@@ -194,6 +194,7 @@ Confirm these with a lawyer before launch.
 | Certificate image | 30 days after the decision |
 | OTP challenge | 10 minutes |
 | Bookings | 24 months, then made anonymous |
+| Sessions and slots without a booking | Not decided. PRIV-02 deletes them |
 | Patient with no activity | 24 months, with a warning 48 hours before erasure |
 | Consent records and data requests | Kept after erasure as proof, with ids only. The lawyer sets the period |
 | Notification records | 12 months |

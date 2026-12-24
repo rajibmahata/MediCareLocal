@@ -15,6 +15,9 @@ public static class RateLimitPolicies
     /// <summary>Invitations by an admin, who adds many clinics of a new area at once.</summary>
     public const string AdminInvitation = "adminInvitation";
 
+    /// <summary>Changes of a schedule. One of them can create and block thousands of slots.</summary>
+    public const string Schedule = "schedule";
+
     /// <summary>
     /// Requests from one address. Mobile networks in India put many people behind one address, so
     /// these stop floods only. Limits for one phone or account belong to the use cases.
@@ -28,6 +31,7 @@ public static class RateLimitPolicies
         [Hold] = new() { Requests = 30, Window = TimeSpan.FromMinutes(1) },
         [Support] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
         [Invitation] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
+        [Schedule] = new() { Requests = 60, Window = TimeSpan.FromMinutes(15) },
         [AdminInvitation] = new() { Requests = 60, Window = TimeSpan.FromMinutes(15) },
     };
 }

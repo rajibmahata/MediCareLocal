@@ -16,7 +16,7 @@ public sealed record TemplateInput(
 public sealed class SetWeeklyPatternHandler(
     IUnitOfWork unitOfWork, IScheduleRepository schedules, ScheduleChanges changes, TimeProvider time)
 {
-    // Seven each day. More than this is a mistake.
+    // Seven each day, or fewer with a change from a later date on. More than this is a mistake.
     private const int MostTemplates = 49;
 
     public async Task<Result<IReadOnlyList<WeeklyTemplate>>> HandleAsync(

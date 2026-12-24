@@ -355,6 +355,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else, or two lines overlap. SESSION_IN_USE when a session that ends has bookings', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /affiliations/{affiliationId}/days-off:
     get:
       tags: [schedule]
@@ -378,6 +379,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SESSION_IN_USE when a session of that date has bookings', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
     delete:
       tags: [schedule]
       operationId: removeDayOff
@@ -388,6 +390,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else by now', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /sessions:
     get:
       tags: [schedule]
@@ -412,6 +415,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /sessions/{sessionId}/change-preview:
     get:
       tags: [schedule]

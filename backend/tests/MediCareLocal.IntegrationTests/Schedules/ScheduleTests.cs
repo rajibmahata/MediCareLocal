@@ -44,6 +44,7 @@ public sealed class ScheduleTests : IAsyncLifetime
     {
         var settings = shared.Settings;
         settings["Mongo:Database"] = $"test-{Guid.NewGuid():N}";
+        settings["RateLimits:schedule:Requests"] = "1000";
         _api = new ApiFactory(settings);
         _worker = new ServiceCollection()
             .AddSingleton<TimeProvider>(_time)
@@ -154,6 +155,8 @@ public sealed class ScheduleTests : IAsyncLifetime
     [InlineData("startAt", "2990-01-01T10:00:00Z")]
     [InlineData("endAt", "2020-01-01T10:00:00Z")]
     [InlineData("endAt", "2990-01-01T10:00:00Z")]
+    [InlineData("startAt", "9999-12-31T23:00:00Z")]
+    [InlineData("endAt", "9999-12-31T23:00:00Z")]
     public async Task Create_WithAWrongField_NamesItAndSavesNothing(string field, object? value)
     {
         var input = SessionInput(_first, Today.AddDays(3), "18:00", "21:00");
@@ -389,6 +392,62 @@ public sealed class ScheduleTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Create_ManySessionsOnOneDate_StopsAfterTen()
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            using var saved = await Create(_first, Today.AddDays(3), $"{10 + i}:00", $"{10 + i}:15");
+            Assert.Equal(HttpStatusCode.Created, saved.StatusCode);
+        }
+
+        using var response = await Create(_first, Today.AddDays(3), "21:00", "21:15");
+
+        await AssertField(response, "startAt");
+        using var elsewhere = await Create(_second, Today.AddDays(3), "21:00", "21:15");
+        Assert.Equal(HttpStatusCode.Created, elsewhere.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Stopping_DuringASession_CancelsItAndBlocksItsSlots(bool byDayOff)
+    {
+        await SaveRunningSession();
+
+        using var response = byDayOff
+            ? await DayOff(_first, HttpMethod.Put, Today)
+            : await Send(HttpMethod.Post, $"/doctor/affiliations/{_first.LinkId}/decision", _doctor, new { accept = false });
+
+        Assert.True(response.IsSuccessStatusCode);
+        Assert.Equal("CANCELLED", Assert.Single(await All("sessions"))["status"].AsString);
+        Assert.Equal("BLOCKED", Assert.Single(await All("slots"))["status"].AsString);
+    }
+
+    [Fact]
+    public async Task DayOff_WhileAPatientBooks_NeverCancelsABookedSession()
+    {
+        for (var round = 0; round < 10; round++)
+        {
+            var date = Today.AddDays(3 + round);
+            using var saved = await Create(_first, date, "18:00", "21:00");
+            var session = Assert.Single(await All("sessions"), session => session["serviceDate"] == Text(date));
+            var slot = (await All("slots")).First(slot => slot["sessionId"] == session["_id"]);
+
+            // The condition and the change in one command, as a booking does it.
+            var booking = _database.GetCollection<BsonDocument>("slots").UpdateOneAsync(
+                new BsonDocument { ["_id"] = slot["_id"], ["status"] = "OPEN" },
+                Builders<BsonDocument>.Update.Set("status", "BOOKED"),
+                cancellationToken: Cancel);
+            using var dayOff = await DayOff(_first, HttpMethod.Put, date);
+            var isBooked = (await booking).ModifiedCount == 1;
+
+            Assert.Equal(isBooked ? HttpStatusCode.Conflict : HttpStatusCode.NoContent, dayOff.StatusCode);
+            session = Assert.Single(await All("sessions"), session => session["serviceDate"] == Text(date));
+            Assert.Equal(isBooked ? "OPEN" : "CANCELLED", session["status"].AsString);
+        }
+    }
+
+    [Fact]
     public async Task Worker_LeavesOutASuspendedClinicAndAnEndedLink()
     {
         using var first = await SetPattern(_first, EveryDay("18:00", "19:00"));
@@ -402,6 +461,13 @@ public sealed class ScheduleTests : IAsyncLifetime
 
         var added = Assert.Single(await All("sessions"), session => before.All(old => old["_id"] != session["_id"]));
         Assert.Equal(_second.Id, added["clinicId"].ToString());
+        await _database.GetCollection<BsonDocument>("affiliations").UpdateOneAsync(
+            new BsonDocument("_id", ObjectId.Parse(_second.LinkId)), Builders<BsonDocument>.Update.Set("status", "ENDED"), cancellationToken: Cancel);
+
+        _time.Shift = TimeSpan.FromDays(2);
+        await Fill();
+
+        Assert.Equal(before.Count + 1, (await All("sessions")).Count);
     }
 
     [Fact]
@@ -435,6 +501,7 @@ public sealed class ScheduleTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, left.StatusCode);
         Assert.Empty(await All("sessionTemplates"));
         Assert.Empty(await All("daysOff"));
+        Assert.Contains(await All("auditLogs"), entry => entry["action"] == "SCHEDULE_ENDED" && entry["entityId"].ToString() == _first.LinkId);
         Assert.Equal(booked["_id"], Assert.Single(await All("sessions"), session => session["status"] == "OPEN" && DateOf(session) > Today)["_id"]);
         using var elsewhere = await Create(_second, DateOf(booked).AddDays(1), "18:00", "21:00");
         Assert.Equal(HttpStatusCode.Created, elsewhere.StatusCode);
@@ -558,6 +625,18 @@ public sealed class ScheduleTests : IAsyncLifetime
 
     private Task<HttpResponseMessage> DayOff(Clinic clinic, HttpMethod method, DateOnly date) =>
         Send(method, $"/affiliations/{clinic.LinkId}/days-off/{Text(date)}", _doctor);
+
+    /// <summary>A session of the first clinic with one slot, that is on now.</summary>
+    private async Task SaveRunningSession()
+    {
+        using var saved = await Create(_first, Today.AddDays(1), "18:00", "18:15");
+        Assert.Equal(HttpStatusCode.Created, saved.StatusCode);
+        var start = IndiaTime.ToUtc(Today, TimeOnly.MinValue);
+        var move = Builders<BsonDocument>.Update
+            .Set("serviceDate", Text(Today)).Set("startAt", start).Set("endAt", start.AddDays(1));
+        await _database.GetCollection<BsonDocument>("sessions").UpdateOneAsync(FilterDefinition<BsonDocument>.Empty, move, cancellationToken: Cancel);
+        await _database.GetCollection<BsonDocument>("slots").UpdateOneAsync(FilterDefinition<BsonDocument>.Empty, move, cancellationToken: Cancel);
+    }
 
     /// <summary>One round of the worker.</summary>
     private async Task Fill()

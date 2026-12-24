@@ -8,6 +8,9 @@ internal static class ScheduleRules
     public const int LongestSlot = 120;
     public const int MostDaysAhead = 365;
 
+    /// <summary>Of one doctor at one clinic. More than this is a mistake, and every change of a schedule reads them all.</summary>
+    public const int MostSessionsADay = 10;
+
     public static readonly string SlotLength = $"{ShortestSlot} to {LongestSlot} minutes.";
     public static readonly string DateRange = $"From today up to {MostDaysAhead} days ahead.";
 

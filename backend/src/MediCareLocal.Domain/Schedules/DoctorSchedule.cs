@@ -23,6 +23,10 @@ public sealed class DoctorSchedule(IReadOnlyList<WeeklyPattern> patterns, IReadO
     /// <summary>The open sessions that have not started yet.</summary>
     public IEnumerable<VisitSession> Upcoming => sessions.Where(session => session.IsOpen && session.StartAt > now);
 
+    /// <summary>The open sessions at one clinic that are not over, also the one that is going on now.</summary>
+    public IEnumerable<VisitSession> Remaining(ScheduleLink link) =>
+        sessions.Where(session => session.Link == link && session.IsOpen && session.EndAt > now);
+
     public WeeklyPattern PatternOf(ScheduleLink link) =>
         Patterns.FirstOrDefault(pattern => pattern.Link == link) ?? new WeeklyPattern(link, [], new HashSet<DateOnly>());
 

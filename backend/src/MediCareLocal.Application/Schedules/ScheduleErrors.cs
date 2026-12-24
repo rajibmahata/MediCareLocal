@@ -14,6 +14,11 @@ internal static class ScheduleErrors
 
     public static readonly Error InUse = new(ErrorCode.SessionInUse, "A session that this would cancel has bookings.");
 
+    public static readonly Error TooMany = new(ErrorCode.ValidationFailed, "One or more fields are not valid.")
+    {
+        Fields = new Dictionary<string, string> { ["startAt"] = $"Up to {ScheduleRules.MostSessionsADay} sessions on one date at one clinic." },
+    };
+
     public static Error Invalid(string field, string problem) => new(ErrorCode.ValidationFailed, "One or more fields are not valid.")
     {
         Fields = new Dictionary<string, string> { [field] = problem },

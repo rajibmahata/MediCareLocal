@@ -2234,6 +2234,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     listDaysOff: {
@@ -2289,6 +2290,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     removeDayOff: {
@@ -2321,6 +2323,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     listSessions: {
@@ -2381,6 +2384,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     previewSessionChange: {

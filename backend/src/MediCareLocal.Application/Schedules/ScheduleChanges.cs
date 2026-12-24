@@ -70,11 +70,15 @@ public sealed class ScheduleChanges(IScheduleRepository schedules)
         var schedule = await schedules.FindScheduleAsync(link.DoctorId, cancellationToken);
         await schedules.ReplaceTemplatesAsync(link, [], cancellationToken);
         await schedules.RemoveDaysOffAsync(link, date: null, cancellationToken);
+        if (schedule.PatternOf(link) is { Templates.Count: > 0 } or { DaysOff.Count: > 0 })
+        {
+            transaction.Audit(new AuditEntry("SCHEDULE_ENDED", "affiliation", link.AffiliationId, "templates", "daysOff"));
+        }
 
-        var upcoming = schedule.Upcoming.Where(session => session.Link == link).ToList();
-        var booked = await schedules.FindBookedAsync([.. upcoming.Select(session => session.Id)], cancellationToken);
+        var remaining = schedule.Remaining(link).ToList();
+        var booked = await schedules.FindBookedAsync([.. remaining.Select(session => session.Id)], cancellationToken);
         await CancelAsync(
-            transaction, [.. upcoming.Where(session => !booked.Contains(session.Id))], CancelReason.LinkEnded, cancellationToken);
+            transaction, [.. remaining.Where(session => !booked.Contains(session.Id))], CancelReason.LinkEnded, cancellationToken);
     }
 
     private async Task CancelAsync(
