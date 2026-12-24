@@ -20,7 +20,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | CLINIC-02 | Clinic approval, suspension and admin creation | backend-engineer | CLINIC-01 | QA-CLINIC-02 | Done |
 | DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | Done |
 | DOC-02 | Add doctor and link to clinics | backend-engineer | CLINIC-01, DOC-01 | QA-DOC-02, QA-DOC-04 | Done |
-| DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | In progress |
+| DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | Done |
 | SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | To do |
 | SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | To do |
 | BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | To do |
@@ -177,13 +177,13 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### DOC-03: Certificate upload and verification
 
-- [ ] Type checked by content, 5 MB limit, encrypted, random name
-- [ ] Admin only view, with an audit record
-- [ ] Verify or reject with reason
-- [ ] Deleted 30 days after the decision
-- [ ] Changing the registration number returns the doctor to PENDING
-- [ ] Verification is refused until the doctor has given the consent staff_account (D-20)
-- [ ] The admin sees other doctors with the same registration number, because a clinic can write the name of a council in another way
+- [x] Type checked by content, 5 MB limit, encrypted, random name
+- [x] Admin only view, with an audit record
+- [x] Verify or reject with reason
+- [x] Deleted 30 days after the decision
+- [x] Changing the registration number returns the doctor to PENDING
+- [x] Verification is refused until the doctor has given the consent staff_account (D-20)
+- [x] The admin sees other doctors with the same registration number, because a clinic can write the name of a council in another way
 
 ### SEARCH-01: Search by PIN, area or location
 
