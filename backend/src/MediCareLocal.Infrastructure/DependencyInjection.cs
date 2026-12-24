@@ -1,11 +1,14 @@
+using MediCareLocal.Application.Notifications;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure.Messaging;
 using MediCareLocal.Infrastructure.Mongo;
 using MediCareLocal.Infrastructure.Mongo.Migrations;
 using MediCareLocal.Infrastructure.Mongo.Transactions;
+using MediCareLocal.Infrastructure.Notifications;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MongoDB.Driver;
 
@@ -19,8 +22,8 @@ public static class DependencyInjection
     private static readonly TimeSpan HealthCheckTimeout = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    /// Adds MongoDB with its transactions and migrations, RabbitMQ, and their health checks. The
-    /// process itself adds an <see cref="ICaller"/>, which says who does the work. Missing or wrong settings stop the
+    /// Adds MongoDB with its transactions and migrations, RabbitMQ, their health checks, and the senders of
+    /// messages. The process itself adds an <see cref="ICaller"/>, which says who does the work. Missing or wrong settings stop the
     /// process at startup, with a message that names the setting and never its value.
     /// </summary>
     public static IServiceCollection AddInfrastructure(
@@ -35,6 +38,18 @@ public static class DependencyInjection
         services.AddOptions<RabbitOptions>()
             .Bind(configuration.GetSection(RabbitOptions.Section))
             .Validate(o => o.HasValidUri(), "Rabbit:Uri is missing or is not an amqp address.")
+            .ValidateOnStart();
+
+        services.AddOptions<MessagingOptions>()
+            .Bind(configuration.GetSection(MessagingOptions.Section))
+            .PostConfigure<IServiceProvider>((options, provider) =>
+            {
+                if (options.Provider.Length == 0 && provider.GetService<IHostEnvironment>()?.IsProduction() == false)
+                {
+                    options.Provider = MessagingOptions.Fake;
+                }
+            })
+            .Validate(o => o.HasKnownProvider(), "Messaging:Provider is missing or unknown. The only one so far is fake.")
             .ValidateOnStart();
 
         services.AddSingleton<IMongoClient>(provider =>
@@ -55,6 +70,12 @@ public static class DependencyInjection
         }
 
         services.AddHostedService<MigrationRunner>();
+
+        foreach (var channel in Enum.GetValues<NotificationChannel>())
+        {
+            services.AddSingleton<INotificationSender>(provider =>
+                ActivatorUtilities.CreateInstance<FakeNotificationSender>(provider, channel));
+        }
 
         services.AddHealthChecks()
             .AddCheck<MongoHealthCheck>("mongodb", tags: [ReadyTag], timeout: HealthCheckTimeout)

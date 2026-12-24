@@ -22,6 +22,7 @@ public class Dependencies : IAsyncLifetime
         ["Mongo:ConnectionString"] = _mongo.GetConnectionString(),
         ["Mongo:Database"] = "medicarelocal",
         ["Rabbit:Uri"] = _rabbit.GetConnectionString(),
+        ["Messaging:Provider"] = "fake",
     };
 
     public async ValueTask InitializeAsync() => await Task.WhenAll(_mongo.StartAsync(), _rabbit.StartAsync());
