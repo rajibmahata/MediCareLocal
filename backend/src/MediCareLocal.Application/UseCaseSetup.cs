@@ -5,6 +5,7 @@ using MediCareLocal.Application.Doctors;
 using MediCareLocal.Application.Privacy;
 using MediCareLocal.Application.Reviews;
 using MediCareLocal.Application.Schedules;
+using MediCareLocal.Application.Search;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediCareLocal.Application;
@@ -21,6 +22,11 @@ public static class UseCaseSetup
             .AddScoped<CreateCategoryHandler>()
             .AddScoped<UpdateCategoryHandler>()
             .AddScoped<DeleteCategoryHandler>()
+            .AddScoped<SearchClinicsHandler>()
+            .AddScoped<SuggestAreasHandler>()
+            .AddScoped<GetPublicClinicHandler>()
+            .AddScoped<GetPublicDoctorHandler>()
+            .AddScoped<ListFreeSlotsHandler>()
             .AddScoped<StaffPasswordCheck>()
             .AddScoped<StaffLoginHandler>()
             .AddScoped<EnrolTotpHandler>()
@@ -66,5 +72,6 @@ public static class UseCaseSetup
             .AddScoped<ScheduleChanges>()
             .AddScoped<FillScheduleHandler>()
             .AddScoped<FreeExpiredHoldsHandler>()
-            .AddScoped<CloseDayHandler>();
+            .AddScoped<CloseDayHandler>()
+            .AddScoped<RefreshRankingHandler>();
 }

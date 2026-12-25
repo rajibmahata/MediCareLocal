@@ -147,7 +147,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Give pinCode, or area, or lat with lng */
+        /** Active clinics around one place, nearest first. Give exactly one of pinCode, area, or lat with lng. A clinic is found inside its own service radius, and always by its own PIN code. With filters, a clinic is found when one of its doctors matches all of them */
         get: operations["searchClinics"];
         put?: never;
         post?: never;
@@ -164,6 +164,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** At most 10 areas whose name or PIN code starts with q, then areas that have its words in their name or district */
         get: operations["suggestAreas"];
         put?: never;
         post?: never;
@@ -180,6 +181,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** An ACTIVE clinic with its verified doctors, the best ranked first */
         get: operations["getPublicClinic"];
         put?: never;
         post?: never;
@@ -196,6 +198,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** A verified doctor. nextFreeAt of the doctor is at any clinic, and nextFreeAt of a clinic is of this doctor there */
         get: operations["getPublicDoctor"];
         put?: never;
         post?: never;
@@ -503,6 +506,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The times of one day in India that can be booked now, in order. Not found when the doctor does not work at this clinic */
         get: operations["listFreeSlots"];
         put?: never;
         post?: never;
@@ -1080,6 +1084,7 @@ export interface components {
             pinCode: components["schemas"]["PinCode"];
             area: string;
             district: string;
+            /** @description Only for nearest areas, and only when we know where the search was */
             distanceKm?: number;
         };
         Address: {
@@ -1179,10 +1184,15 @@ export interface components {
             id: string;
             slug: string;
             name: string;
-            distanceKm: number;
+            /** @description In a straight line. Empty when we do not know where the PIN code is */
+            distanceKm: number | null;
+            /** @description All verified doctors, also with filters */
             doctorCount: number;
             specialties?: components["schemas"]["LocalText"][];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Of the doctors who match the filters
+             */
             nextFreeAt?: string | null;
         };
         PublicClinic: {
@@ -1199,7 +1209,9 @@ export interface components {
             id: string;
             slug: string;
             name: string;
-            category: components["schemas"]["LocalText"];
+            /** @description Empty when the category is hidden */
+            category: components["schemas"]["LocalText"] | null;
+            /** @description With one decimal */
             ratingAverage?: number | null;
             ratingCount?: number;
             /** Format: date-time */
@@ -1207,17 +1219,19 @@ export interface components {
         };
         PublicDoctor: components["schemas"]["DoctorCard"] & {
             qualification: string;
-            specialisation?: string;
+            specialisation?: string | null;
             experienceYears?: number;
             registrationNumber: string;
             registrationCouncil: string;
+            /** @description Only when the doctor allows it */
             contactNumber?: string | null;
             /** @description Rupees */
             consultationFee?: number | null;
-            bio?: string;
+            bio?: string | null;
             education?: string[];
             awards?: string[];
             links?: components["schemas"]["WebLink"][];
+            languages?: string[];
             hiddenReviewCount: number;
             clinics?: components["schemas"]["ClinicCard"][];
         };
@@ -1778,11 +1792,16 @@ export interface operations {
             query?: {
                 pinCode?: components["schemas"]["PinCode"];
                 area?: string;
+                /** @description Send lat and lng with at most 3 decimals, which is 100 metres. The API uses no more */
                 lat?: number;
                 lng?: number;
+                /** @description With its subcategories */
                 categoryId?: string;
+                /** @description With a free time today, or today and the six days after it. Days are days in India */
                 available?: "today" | "week";
+                /** @description Rupees. Doctors who do not say their fee are left out */
                 maxFee?: number;
+                /** @description Compared with ratingAverage. Doctors without a rating are left out */
                 minRating?: number;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
@@ -1793,7 +1812,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Clinics, or the nearest areas when there are none */
+            /** @description Clinics, or the nearest areas that have clinics when there are none here. When only the filters leave nothing, both lists are empty. With filters, a page can have fewer items than the limit, or none, while nextCursor says that there is more to look at */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1802,11 +1821,14 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["ClinicCard"][];
                         nearestAreas: components["schemas"]["Area"][];
+                        /** @description The area that was searched when area was given. Several places share a name, so show it. Empty when no area has this name */
+                        matchedArea?: components["schemas"]["Area"] | null;
                         nextCursor?: string | null;
                     };
                 };
             };
-            400: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     suggestAreas: {
@@ -1829,6 +1851,8 @@ export interface operations {
                     "application/json": components["schemas"]["Area"][];
                 };
             };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     getPublicClinic: {
@@ -1852,6 +1876,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     getPublicDoctor: {
@@ -1875,6 +1900,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     listCategories: {
@@ -2596,6 +2622,9 @@ export interface operations {
                     "application/json": components["schemas"]["Slot"][];
                 };
             };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     holdSlot: {

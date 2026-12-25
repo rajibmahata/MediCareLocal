@@ -52,7 +52,7 @@ internal static class ClinicRules
         rule.Must(pin => pin?.ToLocation() is not null).WithMessage("A point in India.");
 
     public static void MustBeServiceRadius<T>(this IRuleBuilderInitial<T, double?> rule) =>
-        rule.InclusiveBetween(1, 50).WithMessage("1 to 50 km.");
+        rule.InclusiveBetween(1, ClinicProfile.MostServiceRadiusKm).WithMessage($"1 to {ClinicProfile.MostServiceRadiusKm} km.");
 
     public static void MustBeRegistrationNumber<T>(this IRuleBuilderInitial<T, string> rule) =>
         rule.Must(number => number.Trim().Length <= LongestRegistrationNumber && IsOneLine(number))
