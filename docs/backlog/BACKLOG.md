@@ -21,13 +21,13 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | Done |
 | DOC-02 | Add doctor and link to clinics | backend-engineer | CLINIC-01, DOC-01 | QA-DOC-02, QA-DOC-04 | Done |
 | DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | Done |
-| SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | To do |
+| SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | Done |
 | SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | To do |
 | BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | Done |
 | BOOK-02 | Hold a slot | backend-engineer | BOOK-01, AUTH-01 | QA-BOOK-02 | Done |
 | BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | Done |
-| BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | To do |
-| BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | To do |
+| BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | Done |
+| BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | Done |
 | BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | To do |
 | BOOK-07 | Suspension flags future bookings | backend-engineer | BOOK-06, CLINIC-02 | QA-CLINIC-04 | To do |
 | NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | Done |
@@ -38,7 +38,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | Done |
 | PRIV-02 | Export and erasure | backend-engineer | PRIV-01, REV-01, NOTIF-01 | QA-PRIV-03, QA-PRIV-04 | To do |
 | PRIV-03 | Practise the breach runbook | security-privacy-reviewer | OPS-01 | QA-PRIV-05 | To do |
-| ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | To do |
+| ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | Done |
 | ADMIN-02 | Audit search and failed messages | backend-engineer | ADMIN-01, NOTIF-02 | QA-ADMIN-04 | To do |
 | MIG-01 | Remove medical data and demo shortcuts | frontend-engineer | INFRA-02 | QA-MIG-02 | Done |
 | MIG-02 | Data layer that can use the real API | frontend-engineer | MIG-01, AUTH-03 | QA-MIG-03 | To do |
@@ -187,15 +187,16 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### SEARCH-01: Search by PIN, area or location
 
-- [ ] Only ACTIVE clinics and VERIFIED doctors
-- [ ] Distance and doctor count for each clinic
-- [ ] Empty result returns the nearest areas
-- [ ] explain() shows that an index is used
-- [ ] An approved clinic is found within 5 seconds, and a suspended or closed one is gone (rest of QA-CLINIC-02)
+- [x] Only ACTIVE clinics and VERIFIED doctors
+- [x] Distance and doctor count for each clinic
+- [x] Empty result returns the nearest areas
+- [x] explain() shows that an index is used
+- [x] An approved clinic is found within 5 seconds, and a suspended or closed one is gone (rest of QA-CLINIC-02)
 
 ### SEARCH-02: Filters and ranking
 
-- [ ] Filters of FR-SRC-4 for Phase 1: specialty, availability, rating, fee
+- [ ] Filters of FR-SRC-4 for Phase 1: specialty, availability, rating, fee. Add categoryId, available, maxFee and minRating to searchClinics, and nextFreeAt to ClinicCard
+- [ ] Public pages of a clinic and a doctor, and the free slots of a doctor (FR-SRC-3): getPublicClinic, getPublicDoctor, listFreeSlots
 - [ ] Ranking formula BR-9, stored in rankScore
 - [ ] Next free time for each doctor, using the India date
 
@@ -227,17 +228,17 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-04: Cancel and reschedule
 
-- [ ] Cancel frees the slot in the same transaction
-- [ ] Reschedule needs a hold on the new slot and is all or nothing
-- [ ] A signed link from a message opens the booking after an OTP
-- [ ] A limit stops one phone from booking and cancelling again and again, because each time sends paid messages to the clinic
+- [x] Cancel frees the slot in the same transaction
+- [x] Reschedule needs a hold on the new slot and is all or nothing
+- [x] A signed link from a message opens the booking after an OTP
+- [x] A limit stops one phone from booking and cancelling again and again, because each time sends paid messages to the clinic
 
 ### BOOK-05: Day queue and day end job
 
-- [ ] Queue for one session, sorted by time and serial number
-- [ ] Only allowed status changes, with undo for 10 seconds
-- [ ] Day end job uses the India date and can run twice
-- [ ] queueVersion of the session (booking-integrity skill) is raised by every status change, also in BookingCancellation of BOOK-03
+- [x] Queue for one session, sorted by time and serial number
+- [x] Only allowed status changes, with undo for 10 seconds
+- [x] Day end job uses the India date and can run twice
+- [x] queueVersion of the session (booking-integrity skill) is raised by every status change, also in BookingCancellation of BOOK-03
 
 ### BOOK-06: Doctor changes a session
 
@@ -285,6 +286,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 ### REV-01: Submit a review
 
 - [ ] Own DONE booking, once, within 30 days
+- [ ] The review link (REVIEW_REQUEST) is sent for every way to DONE: the tap, the correction of a no-show and the day end. It waits until the 10 seconds to undo are over, and is not sent when the booking is no longer DONE
 - [ ] Rating totals and rankScore change in the same transaction
 - [ ] Public name is first name and last initial
 - [ ] Withdrawing the consent public_review removes the text and keeps the rating, in SetConsentHandler
@@ -324,15 +326,17 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### ADMIN-01: Admin queues, settings and admins
 
-- [ ] Queue with age
-- [ ] The queue shows which clinics cannot be approved yet, because their owner has not opened the invitation or accepted the notice
-- [ ] Settings with limits, read by the features
-- [ ] Admins with permissions, last root admin protected
+- [x] Queue with age
+- [x] The queue shows which clinics cannot be approved yet, because their owner has not opened the invitation or accepted the notice
+- [x] Settings with limits, read by the features
+- [x] Admins with permissions, last root admin protected
 
 ### ADMIN-02: Audit search and failed messages
 
 - [ ] Filter by actor, entity and date with cursor paging
 - [ ] Failed messages can be sent again
+- [ ] The log says which permission of an admin was given or taken away, not only that the list changed
+- [ ] Admins can list and search clinics and doctors in every status (screen A3). No endpoint does that yet
 
 ### MIG-01: Remove medical data and demo shortcuts
 
@@ -364,7 +368,8 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 - [ ] Screens P1 to P4 with all states
 - [ ] Location refused still works by PIN
-- [ ] Filters are kept in the address
+- [ ] Filters are kept in the address, but never the location of the person. A location is sent with at most 3 decimals
+- [ ] The area that a name was matched with is shown (matchedArea)
 
 ### UI-03: Connect booking, my bookings and review screens
 
@@ -372,11 +377,13 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Hold timer uses the server time
 - [ ] Time taken and hold expired both offer the next times
 - [ ] Playwright test from PIN to serial number
+- [ ] The link of a message, /bookings#token=..., opens the booking after the login (getBookingByLink)
 
 ### UI-04: Connect the clinic portal
 
 - [ ] Screens C1 to C7
 - [ ] Day screen refreshes at least every 15 seconds and shows when it is out of date
+- [ ] In for a patient who was not marked as waiting: the API needs WAITING before IN_PROGRESS, so decide how one tap does both and how undo works then
 
 ### UI-05: Connect the doctor portal
 
@@ -389,6 +396,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 - [ ] Screens A1 to A6 and A8
 - [ ] Data requests part of A7. Support comes with SUP-01
+- [ ] The language picker of all portals offers only the languages of GET /public/settings
 
 ### UI-07: Privacy screens and PWA
 

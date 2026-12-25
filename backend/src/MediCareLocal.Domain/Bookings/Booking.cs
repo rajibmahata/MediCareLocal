@@ -41,8 +41,37 @@ public sealed record BookedSlot(
 
 /// <summary>A visit of a patient. There is no medical field here, and there must never be one.</summary>
 public sealed class Booking(
-    string id, string patientId, BookedSlot slot, int serialNumber, BookingFor bookingFor, string idempotencyKey, IReadOnlyList<StatusChange> history)
+    string id,
+    string patientId,
+    BookedSlot slot,
+    int serialNumber,
+    BookingFor bookingFor,
+    string idempotencyKey,
+    IReadOnlyList<StatusChange> history,
+    string? rescheduledFrom = null)
 {
+    /// <summary>What becomes of a booking that is still open when its day is over.</summary>
+    public static readonly IReadOnlyDictionary<BookingStatus, BookingStatus> AtDayEnd = new Dictionary<BookingStatus, BookingStatus>
+    {
+        [BookingStatus.Confirmed] = BookingStatus.NoShow,
+        [BookingStatus.Waiting] = BookingStatus.NoShow,
+        [BookingStatus.InProgress] = BookingStatus.Done,
+        [BookingStatus.NeedsReschedule] = BookingStatus.Cancelled,
+    };
+
+    /// <summary>The arrows that the front desk follows. The last one corrects a wrong no-show.</summary>
+    private static readonly HashSet<(BookingStatus From, BookingStatus To)> QueueArrows =
+    [
+        (BookingStatus.Confirmed, BookingStatus.Waiting),
+        (BookingStatus.Confirmed, BookingStatus.NoShow),
+        (BookingStatus.Waiting, BookingStatus.InProgress),
+        (BookingStatus.Waiting, BookingStatus.NoShow),
+        (BookingStatus.InProgress, BookingStatus.Done),
+        (BookingStatus.NoShow, BookingStatus.Done),
+    ];
+
+    private static readonly TimeSpan UndoTime = TimeSpan.FromSeconds(10);
+
     public string Id { get; } = id;
 
     public string PatientId { get; } = patientId;
@@ -57,17 +86,30 @@ public sealed class Booking(
     /// <summary>Chosen by the app of the patient, so that a repeated request does not book twice.</summary>
     public string IdempotencyKey { get; } = idempotencyKey;
 
+    /// <summary>The booking whose place this one took. Empty when there is none.</summary>
+    public string? RescheduledFrom { get; } = rescheduledFrom;
+
     /// <summary>Every status with its time. The last one counts.</summary>
     public IReadOnlyList<StatusChange> History { get; private set; } = history;
 
     public BookingStatus Status => History[^1].Status;
 
+    /// <summary>The status that the booking was loaded with. A change is saved only while the booking still has it.</summary>
+    public BookingStatus LoadedStatus { get; } = history[^1].Status;
+
     /// <summary>The slot belongs to this booking, so nobody else can book it.</summary>
     public bool KeepsSlot => Status is BookingStatus.Confirmed or BookingStatus.Waiting or BookingStatus.InProgress or BookingStatus.Done;
 
     public static Booking Confirm(
-        string id, string patientId, BookedSlot slot, int serialNumber, BookingFor bookingFor, string idempotencyKey, DateTime now) =>
-        new(id, patientId, slot, serialNumber, bookingFor, idempotencyKey, [new StatusChange(BookingStatus.Confirmed, now)]);
+        string id,
+        string patientId,
+        BookedSlot slot,
+        int serialNumber,
+        BookingFor bookingFor,
+        string idempotencyKey,
+        DateTime now,
+        string? rescheduledFrom = null) =>
+        new(id, patientId, slot, serialNumber, bookingFor, idempotencyKey, [new StatusChange(BookingStatus.Confirmed, now)], rescheduledFrom);
 
     /// <returns>False when the status does not allow it. Then nothing has changed.</returns>
     public bool Cancel(DateTime now)
@@ -77,7 +119,78 @@ public sealed class Booking(
             return false;
         }
 
-        History = [.. History, new StatusChange(BookingStatus.Cancelled, now)];
+        Add(BookingStatus.Cancelled, now);
         return true;
     }
+
+    /// <summary>Closes the booking, because a new one takes its place.</summary>
+    /// <returns>False when the status does not allow it. Then nothing has changed.</returns>
+    public bool Reschedule(DateTime now)
+    {
+        if (Status is not (BookingStatus.Confirmed or BookingStatus.NeedsReschedule))
+        {
+            return false;
+        }
+
+        Add(BookingStatus.Rescheduled, now);
+        return true;
+    }
+
+    /// <summary>
+    /// The front desk moves the booking on the day of the visit. A no-show needs a visit that should have started,
+    /// and can be corrected to done until the end of the next day.
+    /// </summary>
+    /// <returns>False when the status or the time does not allow it. Then nothing has changed.</returns>
+    public bool MoveInQueue(BookingStatus next, DateTime now)
+    {
+        var today = IndiaTime.DateOf(now);
+        var isInTime = Status == BookingStatus.NoShow ? today <= Slot.ServiceDate.AddDays(1) : today == Slot.ServiceDate;
+        if (!QueueArrows.Contains((Status, next)) || !isInTime || (next == BookingStatus.NoShow && now < Slot.StartAt))
+        {
+            return false;
+        }
+
+        Add(next, now);
+        return true;
+    }
+
+    /// <summary>
+    /// Takes back a wrong tap of the front desk within 10 seconds, as if it had not happened. A booking never opens
+    /// again after its day, so what the day end did cannot be taken back.
+    /// </summary>
+    /// <param name="change">The change to take back. It must be the latest one.</param>
+    /// <param name="now">In UTC.</param>
+    /// <returns>False when it is another change, or too late. Then nothing has changed.</returns>
+    public bool UndoInQueue(BookingStatus change, DateTime now)
+    {
+        if (Status != change || History.Count < 2 || now - History[^1].At > UndoTime)
+        {
+            return false;
+        }
+
+        var before = History[^2].Status;
+        var staysClosed = before == BookingStatus.NoShow;
+        if (!QueueArrows.Contains((before, change)) || (!staysClosed && IndiaTime.DateOf(now) != Slot.ServiceDate))
+        {
+            return false;
+        }
+
+        History = [.. History.SkipLast(1)];
+        return true;
+    }
+
+    /// <summary>Closes a booking that is still open after its date in India.</summary>
+    /// <returns>False when its day is not over, or it is closed already. Then nothing has changed.</returns>
+    public bool CloseAtDayEnd(DateTime now)
+    {
+        if (IndiaTime.DateOf(now) <= Slot.ServiceDate || !AtDayEnd.TryGetValue(Status, out var end))
+        {
+            return false;
+        }
+
+        Add(end, now);
+        return true;
+    }
+
+    private void Add(BookingStatus status, DateTime now) => History = [.. History, new StatusChange(status, now)];
 }

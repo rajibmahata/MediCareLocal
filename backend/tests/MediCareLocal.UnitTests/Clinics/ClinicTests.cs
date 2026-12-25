@@ -7,6 +7,8 @@ public sealed class ClinicTests
 {
     private const string Id = "65f0c0ffee65f0c0ffee65c1";
 
+    private static readonly DateTime Now = new(2026, 12, 24, 10, 0, 0, DateTimeKind.Utc);
+
     // One degree of latitude is 111.2 km.
     private static readonly Location Centre = Location.InIndia(22.58, 88.41)!;
     private static readonly Location Near = Location.InIndia(22.58 + (9.9 / 111.2), 88.41)!;
@@ -24,7 +26,7 @@ public sealed class ClinicTests
     [Fact]
     public void Register_IsPending()
     {
-        var clinic = Clinic.Register(Id, "sen@example.com", Profile, Centre);
+        var clinic = Clinic.Register(Id, "sen@example.com", Profile, Centre, Now);
 
         Assert.Equal(ClinicStatus.Pending, clinic.Status);
         Assert.Equal(9.9, clinic.PinDistanceKm!.Value, 0.05);
@@ -34,13 +36,13 @@ public sealed class ClinicTests
     [Fact]
     public void MapPin_MoreThan10KmFromTheCentre_IsFar()
     {
-        Assert.True(Clinic.Register(Id, "sen@example.com", Profile with { Location = Far }, Centre).IsFarFromPinCentre);
+        Assert.True(Clinic.Register(Id, "sen@example.com", Profile with { Location = Far }, Centre, Now).IsFarFromPinCentre);
     }
 
     [Fact]
     public void MapPin_WhenTheCentreIsUnknown_HasNoDistance()
     {
-        var clinic = Clinic.Register(Id, "sen@example.com", Profile, pinCentre: null);
+        var clinic = Clinic.Register(Id, "sen@example.com", Profile, pinCentre: null, Now);
 
         Assert.Null(clinic.PinDistanceKm);
         Assert.False(clinic.IsFarFromPinCentre);
@@ -111,7 +113,7 @@ public sealed class ClinicTests
     {
         var clinic = Of(status);
 
-        Assert.False(clinic.Resubmit(Centre));
+        Assert.False(clinic.Resubmit(Centre, Now));
 
         Assert.Equal(status, clinic.Status);
     }
@@ -121,7 +123,7 @@ public sealed class ClinicTests
     {
         var clinic = Of(ClinicStatus.Rejected);
 
-        Assert.True(clinic.Resubmit(Centre));
+        Assert.True(clinic.Resubmit(Centre, Now));
 
         Assert.Equal(ClinicStatus.Pending, clinic.Status);
         Assert.Null(clinic.StatusReason);
@@ -136,14 +138,31 @@ public sealed class ClinicTests
     {
         var clinic = Of(status);
 
-        Assert.False(clinic.Reopen());
+        Assert.False(clinic.Reopen(Now));
         Assert.True(clinic.Close());
         Assert.Equal(ClinicStatus.Closed, clinic.Status);
         Assert.False(clinic.Close());
-        Assert.True(clinic.Reopen());
+        Assert.True(clinic.Reopen(Now));
 
         Assert.Equal(ClinicStatus.Pending, clinic.Status);
         Assert.Equal("An old reason", clinic.StatusReason);
+    }
+
+    [Fact]
+    public void SubmittedAt_IsWhenTheLatestWaitStarted()
+    {
+        var clinic = Clinic.Register(Id, "sen@example.com", Profile, Centre, Now);
+        Assert.Equal(Now, clinic.SubmittedAt);
+
+        clinic.Change(Profile with { ServiceRadiusKm = 8 }, Centre);
+        clinic.Decide(new ClinicDecision(Id, ClinicAction.Reject, Id, Now.AddHours(1)), "A reason");
+        Assert.Equal(Now, clinic.SubmittedAt);
+
+        clinic.Resubmit(Centre, Now.AddHours(2));
+        Assert.Equal(Now.AddHours(2), clinic.SubmittedAt);
+        clinic.Close();
+        clinic.Reopen(Now.AddHours(3));
+        Assert.Equal(Now.AddHours(3), clinic.SubmittedAt);
     }
 
     [Theory]
@@ -152,7 +171,7 @@ public sealed class ClinicTests
     [InlineData("সেন ক্লিনিক", "clinic-65f0c0ffee")]
     public void Slug_IsReadableAndHasAPartOfTheId(string name, string slug)
     {
-        Assert.Equal(slug, Clinic.Register(Id, "sen@example.com", Profile with { Name = name }, Centre).Slug);
+        Assert.Equal(slug, Clinic.Register(Id, "sen@example.com", Profile with { Name = name }, Centre, Now).Slug);
     }
 
     [Fact]

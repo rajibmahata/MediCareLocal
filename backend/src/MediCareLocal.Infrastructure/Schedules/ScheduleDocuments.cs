@@ -88,6 +88,9 @@ internal sealed class SessionDocument
 
     public CancelReason? CancelReason { get; init; }
 
+    /// <summary>Raised by every change of the status of a booking in this session.</summary>
+    public int QueueVersion { get; init; }
+
     public required DateTime CreatedAt { get; init; }
 
     public required DateTime UpdatedAt { get; init; }

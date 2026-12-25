@@ -1,9 +1,12 @@
+using MediCareLocal.Application.Admin;
 using MediCareLocal.Application.Auth;
 using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Doctors;
 using MediCareLocal.Application.Privacy;
 using MediCareLocal.Application.Schedules;
+using MediCareLocal.Application.Search;
+using MediCareLocal.Application.Settings;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediCareLocal.Application;
@@ -20,6 +23,8 @@ public static class UseCaseSetup
             .AddScoped<CreateCategoryHandler>()
             .AddScoped<UpdateCategoryHandler>()
             .AddScoped<DeleteCategoryHandler>()
+            .AddScoped<SearchClinicsHandler>()
+            .AddScoped<SuggestAreasHandler>()
             .AddScoped<StaffPasswordCheck>()
             .AddScoped<StaffLoginHandler>()
             .AddScoped<EnrolTotpHandler>()
@@ -50,8 +55,21 @@ public static class UseCaseSetup
             .AddScoped<HoldSlotHandler>()
             .AddScoped<ReleaseHoldHandler>()
             .AddScoped<ConfirmBookingHandler>()
+            .AddScoped<HeldSlotBooking>()
+            .AddScoped<BookingLimit>()
             .AddScoped<ListMyBookingsHandler>()
+            .AddScoped<CancelBookingHandler>()
+            .AddScoped<RescheduleBookingHandler>()
+            .AddScoped<OpenBookingLinkHandler>()
             .AddScoped<BookingCancellation>()
+            .AddScoped<ChangeBookingStatusHandler>()
+            .AddScoped<ReadApprovalQueueHandler>()
+            .AddScoped<ReviewClinicHandler>()
+            .AddScoped<UpdateSettingsHandler>()
+            .AddScoped<RootAdmins>()
+            .AddScoped<CreateAdminHandler>()
+            .AddScoped<UpdateAdminHandler>()
+            .AddScoped<ResetTotpHandler>()
             .AddScoped<UserSessions>()
             .AddScoped<StaffSuspension>()
             .AddScoped<RefreshSessionHandler>()
@@ -62,5 +80,6 @@ public static class UseCaseSetup
         services
             .AddScoped<ScheduleChanges>()
             .AddScoped<FillScheduleHandler>()
-            .AddScoped<FreeExpiredHoldsHandler>();
+            .AddScoped<FreeExpiredHoldsHandler>()
+            .AddScoped<CloseDayHandler>();
 }

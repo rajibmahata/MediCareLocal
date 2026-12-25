@@ -29,6 +29,7 @@
 | DATA_REQUEST_DONE | Yes | Yes | Yes | | Email |
 | STAFF_INVITED | | Yes | Yes | Yes | Email, to the invited person only |
 | PASSWORD_RESET_REQUESTED | | Yes | Yes | Yes | Email, to that person only. Nothing is sent for an unknown email |
+| STAFF_TOTP_RESET | | Yes | Yes | Yes | Email, to the person whose authenticator app an admin removed |
 | OTP_CODE | Yes | | | | SMS. Sent directly, not through the outbox, because it must arrive in seconds |
 
 About the clinic events:
@@ -42,6 +43,10 @@ DOCTOR_DECIDED goes to the doctor and to the ACTIVE clinics with an ACTIVE link.
 About the booking events:
 
 - They are told only while the booking still has that status, and never to a patient whose account is closed. A clinic that has closed gets nothing.
+- A booking that was moved sends one BOOKING_CONFIRMED, for the new booking. Its texts name the old and the new time (`booking_rescheduled`, `booking_rescheduled_clinic`), and nobody gets a BOOKING_CANCELLED for the old one.
+- Known gap: when a moved booking is moved or cancelled again before the worker has sent the first message, that message is skipped as out of date. The next one names only the latest change, so nobody is told about the oldest time. The bookings in the app are right.
+- The link to the patient opens the booking after a login: `/bookings#token=...` (`BookingLink`).
+- The day end job sends no message, also when it cancels a booking that waited for a new time (WORKFLOWS section 5).
 - The messages to the clinic do not name the patient. The clinic sees the name after the login.
 
 ## 3. Starter templates in English
@@ -69,6 +74,19 @@ Hindi and Bengali versions need a native reader before approval.
 
 **schedule_changed, WhatsApp and SMS**
 > {doctorName} has changed the session on {date} at {clinicName}. Your {time} booking needs a new time. Choose one or cancel: {link}
+
+**booking_rescheduled, WhatsApp and SMS**
+> Your booking with {doctorName} on {oldDate} {oldTime} is moved to {date} {time}. New serial number {serialNumber}. View or cancel: {link}
+
+**booking_rescheduled, email**
+> Subject: Your visit is moved to {date}, serial number {serialNumber}
+>
+> The same as booking_confirmed, but it starts with: Your booking on {oldDate}, {oldTime} is moved to a new time.
+
+**booking_rescheduled_clinic, email and SMS to the clinic**
+> Subject: Booking moved to {date}, serial number {serialNumber}
+>
+> Booking moved for {doctorName}: {oldDate} {oldTime}, number {oldSerialNumber}, is now {date} {time}, number {serialNumber}. See it here: {link}
 
 **booking_cancelled, WhatsApp and SMS**
 > Your booking with {doctorName} on {date} {time} is cancelled. Book again: {link}
@@ -163,6 +181,11 @@ Hindi and Bengali versions need a native reader before approval.
 > Subject: A new password for {productName}
 >
 > Hello, choose a new password here: {link}. The link works once, for 1 hour. If you did not ask for it, ignore this email.
+
+**totp_reset, email**
+> Subject: Set up your {productName} login again
+>
+> Hello, an admin has removed the authenticator app from your account. Your old password has ended too. Choose a new one here: {link}. After that, log in and set up the authenticator app again. The link works once, for 1 hour. If it is too old, ask for a new password on the login page. If you did not ask for this, choose a new password anyway and tell us.
 
 **otp_code, SMS**
 > {code} is your {productName} code. It is valid for 5 minutes. Do not share it.

@@ -50,6 +50,7 @@ internal sealed class ClinicRepository(IMongoDatabase database, MongoSession ses
                 RegistrationNumber = profile.RegistrationNumber,
                 Status = clinic.Status,
                 StatusReason = clinic.StatusReason,
+                SubmittedAt = clinic.SubmittedAt,
                 CreatedAt = now,
                 UpdatedAt = now,
             },
@@ -94,6 +95,7 @@ internal sealed class ClinicRepository(IMongoDatabase database, MongoSession ses
                 .Set(stored => stored.RegistrationNumber, profile.RegistrationNumber)
                 .Set(stored => stored.Status, clinic.Status)
                 .Set(stored => stored.StatusReason, clinic.StatusReason)
+                .Set(stored => stored.SubmittedAt, clinic.SubmittedAt)
                 .Set(stored => stored.DecisionId, decision is null ? null : ObjectId.Parse(decision.Id))
                 .Set(stored => stored.Decision, decision?.Action)
                 .Set(stored => stored.DecidedBy, decision is null ? null : ObjectId.Parse(decision.By))
@@ -128,14 +130,15 @@ internal sealed class ClinicRepository(IMongoDatabase database, MongoSession ses
             stored.PinDistanceKm,
             stored.Status,
             stored.StatusReason,
-            ToDecision(stored));
+            ToDecision(stored),
+            stored.SubmittedAt);
 
     private static ClinicDecision? ToDecision(ClinicDocument stored) =>
         stored is { DecisionId: { } id, Decision: { } action, DecidedBy: { } by, DecidedAt: { } at }
             ? new ClinicDecision(id.ToString(), action, by.ToString(), at)
             : null;
 
-    private static Location ToLocation(GeoJson2DGeographicCoordinates point) =>
+    internal static Location ToLocation(GeoJson2DGeographicCoordinates point) =>
         Location.InIndia(point.Latitude, point.Longitude)
         ?? throw new InvalidOperationException("A stored clinic is not in India.");
 

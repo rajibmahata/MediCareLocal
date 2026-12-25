@@ -12,7 +12,7 @@ using MongoDB.Driver;
 
 namespace MediCareLocal.IntegrationTests.Clinics;
 
-/// <summary>QA-CLINIC-02 without the search, which SEARCH-01 builds: what admins decide about clinics, and the messages about it.</summary>
+/// <summary>QA-CLINIC-02: what admins decide about clinics, and the messages about it.</summary>
 public sealed class ClinicDecisionTests : IAsyncLifetime
 {
     private const string Email = "sen@example.com";
@@ -98,6 +98,26 @@ public sealed class ClinicDecisionTests : IAsyncLifetime
 
         Assert.Equal("PENDING", Assert.Single(await All("clinics"))["status"].AsString);
         Assert.Empty(await Events("CLINIC_DECIDED"));
+    }
+
+    [Fact]
+    public async Task Search_FindsTheClinicOnlyWhileItIsActive()
+    {
+        var id = await RegisterReady();
+        var owner = Token(UserRole.ClinicAdmin, StaffScope.OfClinic(id), (await Owner())["_id"].ToString()!);
+        Assert.False(await IsInSearch(id));
+
+        // Without waiting, so well within the 5 seconds.
+        await Read(await Decide(id, "APPROVE"));
+        Assert.True(await IsInSearch(id));
+        await Read(await Decide(id, "SUSPEND", Reason));
+        Assert.False(await IsInSearch(id));
+        await Read(await Decide(id, "RESTORE"));
+        Assert.True(await IsInSearch(id));
+        await Read(await Consent(owner, granted: false));
+        Assert.False(await IsInSearch(id));
+        await Read(await Consent(owner, granted: true));
+        Assert.False(await IsInSearch(id));
     }
 
     [Fact]
@@ -537,6 +557,16 @@ public sealed class ClinicDecisionTests : IAsyncLifetime
             using var response = await Decide(id, action, Reason);
             await ApiErrorTests.ReadError(response, HttpStatusCode.Conflict, "INVALID_STATE_CHANGE");
         }
+    }
+
+    private async Task<bool> IsInSearch(string id)
+    {
+        var byPin = await Read(await Send(HttpMethod.Get, "/search/clinics?pinCode=700091", token: null));
+        var byLocation = await Read(await Send(HttpMethod.Get, "/search/clinics?lat=22.6&lng=88.4", token: null));
+        var found = new[] { byPin, byLocation }
+            .Select(answer => answer.GetProperty("items").EnumerateArray().Any(item => item.GetProperty("id").GetString() == id))
+            .ToArray();
+        return Assert.Single(found.Distinct());
     }
 
     private Task<HttpResponseMessage> Decide(string id, string action, string? reason = null) =>

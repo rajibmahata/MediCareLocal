@@ -16,10 +16,13 @@ internal sealed class OtpRepository(IMongoDatabase database, MongoSession sessio
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
-    public async Task<OtpSendLimit> GetSendLimitAsync(string phoneHash, CancellationToken cancellationToken)
+    public Task<OtpSendLimit> GetSendLimitAsync(string phoneHash, CancellationToken cancellationToken) =>
+        GetSendLimitAsync(phoneHash, OtpSendLimit.MaxSends, OtpSendLimit.Window, cancellationToken);
+
+    public async Task<OtpSendLimit> GetSendLimitAsync(string hash, int most, TimeSpan window, CancellationToken cancellationToken)
     {
-        var stored = await _limits.Find(session.ForRead(), limit => limit.Id == phoneHash).FirstOrDefaultAsync(cancellationToken);
-        return new OtpSendLimit(phoneHash, stored?.SentAt ?? []);
+        var stored = await _limits.Find(session.ForRead(), limit => limit.Id == hash).FirstOrDefaultAsync(cancellationToken);
+        return new OtpSendLimit(hash, stored?.SentAt ?? [], most, window);
     }
 
     public Task SaveSendLimitAsync(OtpSendLimit limit, CancellationToken cancellationToken) =>
@@ -28,7 +31,7 @@ internal sealed class OtpRepository(IMongoDatabase database, MongoSession sessio
             stored => stored.Id == limit.PhoneHash,
             Builders<OtpSendLimitDocument>.Update
                 .Set(stored => stored.SentAt, limit.SentAt)
-                .Set(stored => stored.ExpiresAt, limit.SentAt[^1] + OtpSendLimit.Window)
+                .Set(stored => stored.ExpiresAt, limit.EndsAt)
                 .Set(stored => stored.UpdatedAt, Now)
                 .SetOnInsert(stored => stored.CreatedAt, Now)
                 .SetOnInsert(stored => stored.SchemaVersion, 1),

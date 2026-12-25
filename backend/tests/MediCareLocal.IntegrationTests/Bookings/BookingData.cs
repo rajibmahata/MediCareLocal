@@ -25,6 +25,9 @@ internal static class BookingData
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
+    /// <summary>The part of a link in a message that comes after <c>#token=</c>.</summary>
+    public static string LinkTokenOf(string bookingId) => $"{bookingId}.{Secrets.Hash("booking.link", bookingId)[..32]}";
+
     public static Task SavePatient(IMongoDatabase database, string id, PatientStatus status = PatientStatus.Active, string? phone = null) =>
         database.GetCollection<PatientDocument>(PatientDocument.Collection).InsertOneAsync(
             new PatientDocument
@@ -85,7 +88,12 @@ internal static class BookingData
     }
 
     public static async Task<BookingDocument> SaveBooking(
-        IMongoDatabase database, TenantOwner owner, DateTime? startAt = null, BookingStatus status = BookingStatus.Confirmed)
+        IMongoDatabase database,
+        TenantOwner owner,
+        DateTime? startAt = null,
+        BookingStatus status = BookingStatus.Confirmed,
+        string? sessionId = null,
+        int? serialNumber = null)
     {
         var start = startAt ?? DateTime.UtcNow.AddDays(1);
         var booking = new BookingDocument
@@ -94,11 +102,11 @@ internal static class BookingData
             PatientId = ObjectId.Parse(owner.PatientId),
             ClinicId = ObjectId.Parse(owner.ClinicId),
             DoctorId = ObjectId.Parse(owner.DoctorId),
-            SessionId = ObjectId.Parse(EntityId.New()),
+            SessionId = ObjectId.Parse(sessionId ?? EntityId.New()),
             SlotId = ObjectId.Parse(EntityId.New()),
             ServiceDate = ScheduleText.Of(IndiaTime.DateOf(start)),
             StartAt = start,
-            SerialNumber = RandomNumberGenerator.GetInt32(1_000, int.MaxValue),
+            SerialNumber = serialNumber ?? RandomNumberGenerator.GetInt32(1_000, int.MaxValue),
             BookingFor = BookingFor.Self,
             Status = status,
             StatusHistory = [new StatusChange(status, DateTime.UtcNow)],
