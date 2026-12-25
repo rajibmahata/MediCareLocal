@@ -212,6 +212,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Active categories. Each one is followed by its subcategories, which name it in parentId */
         get: operations["listCategories"];
         put?: never;
         post?: never;
@@ -798,7 +799,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Also the inactive ones, in the same order as listCategories */
+        get: operations["listAllCategories"];
         put?: never;
         post: operations["createCategory"];
         delete?: never;
@@ -815,8 +817,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Replaces every field. An inactive category is hidden from the public, together with its subcategories */
         put: operations["updateCategory"];
         post?: never;
+        /** Refused with IN_USE while a doctor or a subcategory has it */
         delete: operations["deleteCategory"];
         options?: never;
         head?: never;
@@ -1147,11 +1151,22 @@ export interface components {
             status: "REQUESTED" | "ACTIVE" | "ENDED";
         };
         Category: {
-            id?: string;
+            id: string;
             name: components["schemas"]["LocalText"];
-            description?: components["schemas"]["LocalText"];
-            parentId?: string | null;
-            active?: boolean;
+            description: components["schemas"]["LocalText"];
+            parentId: string | null;
+            active: boolean;
+            sortOrder: number;
+        };
+        /** @description The name has at most 80 characters in each language, and the description 300 */
+        CategoryInput: {
+            name: components["schemas"]["LocalText"];
+            description: components["schemas"]["LocalText"];
+            /** @description Null for a main category. A subcategory cannot be a parent */
+            parentId: string | null;
+            active: boolean;
+            /** @description Lower comes first */
+            sortOrder: number;
         };
         SessionTemplate: {
             weekday: number;
@@ -2850,6 +2865,27 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    listAllCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tree */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Category"][];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
     createCategory: {
         parameters: {
             query?: never;
@@ -2859,7 +2895,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Category"];
+                "application/json": components["schemas"]["CategoryInput"];
             };
         };
         responses: {
@@ -2872,6 +2908,9 @@ export interface operations {
                     "application/json": components["schemas"]["Category"];
                 };
             };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     updateCategory: {
@@ -2885,7 +2924,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Category"];
+                "application/json": components["schemas"]["CategoryInput"];
             };
         };
         responses: {
@@ -2898,6 +2937,10 @@ export interface operations {
                     "application/json": components["schemas"]["Category"];
                 };
             };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     deleteCategory: {
@@ -2918,6 +2961,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             409: components["responses"]["Error"];
         };
     };
