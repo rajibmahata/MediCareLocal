@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
   ShieldCheck, 
   Building2, 
@@ -19,8 +19,10 @@ import {
   FileCode2,
   Activity
 } from 'lucide-react';
-import { Clinic, DoctorCategory, DataRequest, AuditLog } from '../../types';
-import { dbService } from '../../services/db';
+import type { Clinic } from '../../types';
+import type { AdminOverview } from '../../features/admin-portal/data';
+import { useAdminOverview, useApproveClinic, useRejectClinic } from '../../features/admin-portal/hooks';
+import { Loaded } from '../../shared/query/Loaded';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { ApiSwaggerConsole } from './ApiSwaggerConsole';
 import { ApplicationLogsConsole } from './ApplicationLogsConsole';
@@ -30,53 +32,35 @@ import { TextField } from '../../shared/components/TextField';
 import { validation } from '../../utils/validation';
 import { useI18n } from '../../shared/i18n/useI18n';
 
-interface AdminPortalProps {
-  /** The signed-in admin, written in the audit log for every decision. */
-  adminId: string;
-}
+export const AdminPortal: React.FC = () => (
+  <Loaded query={useAdminOverview()}>{(overview) => <Overview {...overview} />}</Loaded>
+);
 
-export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId }) => {
+const Overview: React.FC<AdminOverview> = ({ clinics, categories, dataRequests, auditLogs }) => {
   const { t, format } = useI18n();
+  const approveClinic = useApproveClinic();
+  const rejectClinic = useRejectClinic();
   const [activeTab, setActiveTab] = useState<'approvals' | 'categories' | 'dpdp_requests' | 'audit_logs' | 'app_logs' | 'api_swagger'>('approvals');
-  const [clinics, setClinics] = useState<Clinic[]>([]);
-  const [categories, setCategories] = useState<DoctorCategory[]>([]);
-  const [dataRequests, setDataRequests] = useState<DataRequest[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
 
   // Action status message
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    loadAdminData();
-  }, [activeTab]);
-
-  const loadAdminData = async () => {
-    const [cList, catList, dtrList, logList] = await Promise.all([
-      dbService.getClinics(),
-      dbService.getCategories(),
-      dbService.getDataRequests(),
-      dbService.getAuditLogs(),
-    ]);
-    setClinics(cList);
-    setCategories(catList);
-    setDataRequests(dtrList);
-    setAuditLogs(logList);
-  };
 
   const [rejectingClinic, setRejectingClinic] = useState<Clinic | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectError, setRejectError] = useState<string | null>(null);
 
-  const handleApproveClinic = async (clinicId: string) => {
+  const handleApproveClinic = (clinicId: string) => {
     nativeFeedback.tap();
-    await dbService.approveClinic(clinicId, adminId);
-    nativeFeedback.success();
-    setActionSuccessMsg(t('admin.approvals.approved'));
-    setTimeout(() => setActionSuccessMsg(null), 3000);
-    loadAdminData();
+    approveClinic.mutate(clinicId, {
+      onSuccess: () => {
+        nativeFeedback.success();
+        setActionSuccessMsg(t('admin.approvals.approved'));
+        setTimeout(() => setActionSuccessMsg(null), 3000);
+      },
+    });
   };
 
-  const handleRejectClinic = async () => {
+  const handleRejectClinic = () => {
     if (!rejectingClinic) return;
     const result = validation.reason(rejectReason);
     if (!result.isValid) {
@@ -84,10 +68,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ adminId }) => {
       return;
     }
     nativeFeedback.tap();
-    await dbService.rejectClinic(rejectingClinic.id, rejectReason.trim(), adminId);
-    setRejectingClinic(null);
-    nativeFeedback.warning();
-    loadAdminData();
+    rejectClinic.mutate(
+      { clinicId: rejectingClinic.id, reason: rejectReason.trim() },
+      {
+        onSuccess: () => {
+          setRejectingClinic(null);
+          nativeFeedback.warning();
+        },
+      },
+    );
   };
 
   const pendingClinics = clinics.filter((c) => c.status === 'pending');
