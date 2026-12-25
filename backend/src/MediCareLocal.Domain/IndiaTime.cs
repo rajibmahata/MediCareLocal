@@ -11,6 +11,9 @@ public static class IndiaTime
     /// <summary>The date in India at this moment. 18:30 UTC is already the next day.</summary>
     public static DateOnly DateOf(DateTime utc) => DateOnly.FromDateTime(utc + Offset);
 
+    /// <summary>Midnight in India at the start of this date, in UTC.</summary>
+    public static DateTime StartOf(DateOnly date) => ToUtc(date, TimeOnly.MinValue);
+
     /// <summary>What a clock in India shows at this moment.</summary>
     public static TimeOnly TimeOf(DateTime utc) => TimeOnly.FromDateTime(utc + Offset);
 

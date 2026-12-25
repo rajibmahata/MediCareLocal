@@ -35,7 +35,7 @@ internal static class ApiDescription
             {
                 if (AllowedValues(context) is { } allowed)
                 {
-                    schema.Enum = [.. allowed.Values.Select(value => JsonValue.Create((string)value!)!)];
+                    schema.Enum = [.. allowed.Values.OfType<string>().Select(value => JsonValue.Create(value)!)];
                 }
 
                 return Task.CompletedTask;

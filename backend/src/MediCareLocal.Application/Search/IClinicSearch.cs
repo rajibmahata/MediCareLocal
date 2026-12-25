@@ -1,3 +1,4 @@
+using MediCareLocal.Domain.Doctors;
 using MediCareLocal.Domain.Search;
 
 namespace MediCareLocal.Application.Search;
@@ -23,8 +24,8 @@ public interface IClinicSearch
     /// <summary>The nearest PIN codes that have a clinic, each with its nearest clinic, whatever the service radius is.</summary>
     Task<IReadOnlyList<NearbyClinic>> NearestPinCodesAsync(Location centre, int most, CancellationToken cancellationToken);
 
-    /// <summary>The category of every doctor of these clinics, by clinic. A clinic without doctors is missing.</summary>
-    Task<ILookup<string, string>> DoctorCategoriesAsync(IReadOnlyCollection<string> clinicIds, CancellationToken cancellationToken);
+    /// <summary>The verified doctors of these clinics, by clinic. A clinic without doctors is missing.</summary>
+    Task<ILookup<string, WorkingDoctor>> DoctorsAsync(IReadOnlyCollection<string> clinicIds, CancellationToken cancellationToken);
 }
 
 /// <param name="Id">Of the clinic.</param>
@@ -36,6 +37,13 @@ public sealed record FoundClinic(string Id, string Slug, string Name, double? Di
     /// <summary>Without a known place, all clinics are equally far.</summary>
     internal double SortDistanceKm => DistanceKm ?? 0;
 }
+
+/// <summary>As much of a doctor as the search needs.</summary>
+/// <param name="Id">Of the doctor.</param>
+/// <param name="CategoryId">A category or a subcategory.</param>
+/// <param name="Fee">In rupees. Empty when the doctor does not say it.</param>
+/// <param name="Rating">All ratings.</param>
+public sealed record WorkingDoctor(string Id, string CategoryId, int? Fee, DoctorRating Rating);
 
 /// <summary>Where a clinic is, as its own address says.</summary>
 public sealed record NearbyClinic(string PinCode, string City, string District, Location Location, double DistanceKm);

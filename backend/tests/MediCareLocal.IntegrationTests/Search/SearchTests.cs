@@ -1,17 +1,11 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using MediCareLocal.Domain;
 using MediCareLocal.Domain.Clinics;
 using MediCareLocal.Domain.Doctors;
-using MediCareLocal.Infrastructure.Clinics;
-using MediCareLocal.Infrastructure.Doctors;
-using MediCareLocal.Infrastructure.Search;
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MongoDB.Driver.GeoJsonObjectModel;
 
 namespace MediCareLocal.IntegrationTests.Search;
 
@@ -20,14 +14,10 @@ public sealed class SearchTests : IAsyncLifetime
 {
     private const string Pin = "700091";
 
-    // The centre of the PIN code. One kilometre to the north is this many degrees.
-    private const double Latitude = 22.5;
-    private const double Longitude = 88.4;
-    private const double DegreesPerKm = 1 / 111.195;
-
     private readonly ApiFactory _api;
     private HttpClient _client = null!;
     private IMongoDatabase _database = null!;
+    private SearchData _data = null!;
 
     public SearchTests(SharedDependencies shared)
     {
@@ -42,7 +32,8 @@ public sealed class SearchTests : IAsyncLifetime
     {
         _client = _api.CreateClient();
         _database = _api.Services.GetRequiredService<IMongoDatabase>();
-        await SaveArea(Pin, "Lake Town", km: 0);
+        _data = new SearchData(_database);
+        await _data.SaveArea(Pin, "Lake Town", km: 0);
     }
 
     public async ValueTask DisposeAsync()
@@ -55,13 +46,13 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task Search_ByPin_ReturnsOnlyActiveClinicsInRange_NearestFirst()
     {
-        await SaveClinic("Far But Wide", km: 9, pinCode: "700050", radiusKm: 10);
-        await SaveClinic("Near", km: 2, pinCode: "700050");
-        await SaveClinic("Out Of Range", km: 6, pinCode: "700050", radiusKm: 5);
+        await _data.SaveClinic("Far But Wide", km: 9, pinCode: "700050", radiusKm: 10);
+        await _data.SaveClinic("Near", km: 2, pinCode: "700050");
+        await _data.SaveClinic("Out Of Range", km: 6, pinCode: "700050", radiusKm: 5);
         foreach (var status in Enum.GetValues<ClinicStatus>().Where(status => status != ClinicStatus.Active))
         {
-            await SaveClinic($"Status {status}", km: 1, status: status);
-            await SaveClinic($"Neighbour {status}", km: 1, pinCode: "700050", status: status);
+            await _data.SaveClinic($"Status {status}", km: 1, status: status);
+            await _data.SaveClinic($"Neighbour {status}", km: 1, pinCode: "700050", status: status);
         }
 
         var answer = await Search($"pinCode={Pin}");
@@ -75,8 +66,8 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task Search_ByPin_FindsItsOwnClinicsAlsoOutsideTheirRadius()
     {
-        await SaveClinic("Edge Of The PIN", km: 8, radiusKm: 1);
-        await SaveClinic("Wrong Centre In The Directory", km: 300, radiusKm: 1);
+        await _data.SaveClinic("Edge Of The PIN", km: 8, radiusKm: 1);
+        await _data.SaveClinic("Wrong Centre In The Directory", km: 300, radiusKm: 1);
 
         Assert.Equal(["Edge Of The PIN", "Wrong Centre In The Directory"], Names(await Search($"pinCode={Pin}")));
     }
@@ -88,11 +79,11 @@ public sealed class SearchTests : IAsyncLifetime
     {
         if (isInDirectory)
         {
-            await SaveArea("700777", "Unlocated", km: null);
+            await _data.SaveArea("700777", "Unlocated", km: null);
         }
 
-        await SaveClinic("Own", km: 1, pinCode: "700777");
-        await SaveClinic("Other", km: 1);
+        await _data.SaveClinic("Own", km: 1, pinCode: "700777");
+        await _data.SaveClinic("Other", km: 1);
 
         var card = Assert.Single(Items(await Search("pinCode=700777")));
 
@@ -103,10 +94,10 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task Search_ByLocation_MeasuresFromThatPoint()
     {
-        await SaveClinic("South", km: -3);
-        await SaveClinic("North", km: 3);
+        await _data.SaveClinic("South", km: -3);
+        await _data.SaveClinic("North", km: 3);
 
-        var answer = await Search(At(km: 2));
+        var answer = await Search(SearchData.At(km: 2));
 
         // South is 5 km away, which is a little outside its radius.
         Assert.Equal(["North"], Names(answer));
@@ -116,25 +107,25 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task Search_CountsVerifiedDoctorsWithAnActiveLink_AndNamesVisibleSpecialtiesOnce()
     {
-        var dentist = await SaveCategory("Dentist", sortOrder: 2);
-        var childDoctor = await SaveCategory("Child doctor", sortOrder: 1);
-        var hidden = await SaveCategory("Hidden", sortOrder: 0, active: false);
-        var clinic = await SaveClinic("First", km: 1);
-        await SaveClinic("Without Doctors", km: 2);
+        var dentist = await _data.SaveCategory("Dentist", sortOrder: 2);
+        var childDoctor = await _data.SaveCategory("Child doctor", sortOrder: 1);
+        var hidden = await _data.SaveCategory("Hidden", sortOrder: 0, active: false);
+        var clinic = await _data.SaveClinic("First", km: 1);
+        await _data.SaveClinic("Without Doctors", km: 2);
         foreach (var category in new[] { dentist, dentist, childDoctor, hidden })
         {
-            await SaveDoctor(clinic, category);
+            await _data.SaveDoctor(clinic, category);
         }
 
-        var notShown = await SaveCategory("Not shown", sortOrder: 3);
+        var notShown = await _data.SaveCategory("Not shown", sortOrder: 3);
         foreach (var status in Enum.GetValues<VerificationStatus>().Where(status => status != VerificationStatus.Verified))
         {
-            await SaveDoctor(clinic, notShown, status);
+            await _data.SaveDoctor(clinic, notShown, status);
         }
 
         foreach (var link in Enum.GetValues<AffiliationStatus>().Where(status => status != AffiliationStatus.Active))
         {
-            await SaveDoctor(clinic, notShown, link: link);
+            await _data.SaveDoctor(clinic, notShown, link: link);
         }
 
         var items = Items(await Search($"pinCode={Pin}"));
@@ -149,12 +140,12 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task Search_AnswersWithNothingElseAboutAClinic()
     {
-        await SaveClinic("First", km: 1);
+        await _data.SaveClinic("First", km: 1);
 
         var card = Items(await Search($"pinCode={Pin}"))[0];
 
         Assert.Equal(
-            ["distanceKm", "doctorCount", "id", "name", "slug", "specialties"],
+            ["distanceKm", "doctorCount", "id", "name", "nextFreeAt", "slug", "specialties"],
             card.EnumerateObject().Select(field => field.Name).Order(StringComparer.Ordinal));
     }
 
@@ -170,7 +161,7 @@ public sealed class SearchTests : IAsyncLifetime
         for (var i = 0; i < 9; i++)
         {
             var isNeighbour = i % 2 == 0 && pinCode == Pin;
-            await SaveClinic($"Clinic {i}", km: 1 + (i / 4), pinCode: isNeighbour ? "700050" : pinCode);
+            await _data.SaveClinic($"Clinic {i}", km: 1 + (i / 4), pinCode: isNeighbour ? "700050" : pinCode);
             expected.Add($"Clinic {i}");
         }
 
@@ -191,7 +182,7 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task Search_ByAreaName_IgnoresCapitals_AndSaysWhichAreaItMeans()
     {
-        await SaveClinic("First", km: 1);
+        await _data.SaveClinic("First", km: 1);
 
         var answer = await Search("area=lake%20town");
 
@@ -207,13 +198,13 @@ public sealed class SearchTests : IAsyncLifetime
     {
         for (var i = 0; i < 30; i++)
         {
-            await SaveArea($"4000{i:00}", "Rampur", km: 1000 + i);
+            await _data.SaveArea($"4000{i:00}", "Rampur", km: 1000 + i);
         }
 
         // It comes first in the directory, but nobody may see its clinic yet.
-        await SaveClinic("Pending", km: 1000, pinCode: "400000", status: ClinicStatus.Pending);
-        await SaveArea("700092", "Rampur", km: 20);
-        await SaveClinic("Clinic In Rampur", km: 20, pinCode: "700092");
+        await _data.SaveClinic("Pending", km: 1000, pinCode: "400000", status: ClinicStatus.Pending);
+        await _data.SaveArea("700092", "Rampur", km: 20);
+        await _data.SaveClinic("Clinic In Rampur", km: 20, pinCode: "700092");
 
         var answer = await Search("area=Rampur");
 
@@ -224,10 +215,10 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task Search_ByPartOfAName_PrefersTheBetterNameToTheOneWithClinics()
     {
-        await SaveArea("700064", "Salt Lake City", km: 1);
-        await SaveArea("400001", "Old Salt Lake", km: 1000);
-        await SaveClinic("Near The City", km: 2);
-        await SaveClinic("Far Away", km: 1000, pinCode: "400001");
+        await _data.SaveArea("700064", "Salt Lake City", km: 1);
+        await _data.SaveArea("400001", "Old Salt Lake", km: 1000);
+        await _data.SaveClinic("Near The City", km: 2);
+        await _data.SaveClinic("Far Away", km: 1000, pinCode: "400001");
 
         Assert.Equal(["Near The City"], Names(await Search("area=Salt%20Lake")));
         Assert.Equal(["Far Away"], Names(await Search("area=old%20salt")));
@@ -237,11 +228,11 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task Search_ByAreaName_StaysAtTheSamePlaceOnTheNextPage()
     {
-        await SaveArea("700064", "Rampur", km: 0);
-        await SaveArea("700065", "Rampur", km: 500);
-        await SaveClinic("Own", km: 1, pinCode: "700064");
-        await SaveClinic("Neighbour", km: 2, pinCode: "700050");
-        await SaveClinic("Other Rampur", km: 503, pinCode: "700065");
+        await _data.SaveArea("700064", "Rampur", km: 0);
+        await _data.SaveArea("700065", "Rampur", km: 500);
+        await _data.SaveClinic("Own", km: 1, pinCode: "700064");
+        await _data.SaveClinic("Neighbour", km: 2, pinCode: "700050");
+        await _data.SaveClinic("Other Rampur", km: 503, pinCode: "700065");
         var cursor = (await Search("area=Rampur&limit=1")).GetProperty("nextCursor").GetString();
         await _database.GetCollection<BsonDocument>("clinics").UpdateOneAsync(
             new BsonDocument("name", "Own"), Builders<BsonDocument>.Update.Set("status", "SUSPENDED"), cancellationToken: Cancel);
@@ -266,7 +257,7 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task Search_ByAnUnknownArea_FindsNothingAndNoAreas()
     {
-        await SaveClinic("First", km: 1);
+        await _data.SaveClinic("First", km: 1);
 
         var answer = await Search("area=Atlantis");
 
@@ -278,18 +269,18 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task Search_WithoutClinics_OffersTheNearestAreasThatHaveSome()
     {
-        await SaveArea("700060", "Second Area", km: 40);
-        await SaveArea("700060", "Second Area Old Post Office", km: 47);
-        await SaveArea("700070", "Third Area", km: 60);
-        await SaveArea("700080", "Without Clinics", km: 10);
-        await SaveArea("700081", "Only Pending", km: 11);
-        await SaveClinic("Third", km: 60, pinCode: "700070");
-        await SaveClinic("Second", km: 41, pinCode: "700060");
-        await SaveClinic("Second B", km: 42, pinCode: "700060");
-        await SaveClinic("Not In The Directory", km: 80, pinCode: "700099");
-        await SaveClinic("Pending", km: 11, pinCode: "700081", status: ClinicStatus.Pending);
+        await _data.SaveArea("700060", "Second Area", km: 40);
+        await _data.SaveArea("700060", "Second Area Old Post Office", km: 47);
+        await _data.SaveArea("700070", "Third Area", km: 60);
+        await _data.SaveArea("700080", "Without Clinics", km: 10);
+        await _data.SaveArea("700081", "Only Pending", km: 11);
+        await _data.SaveClinic("Third", km: 60, pinCode: "700070");
+        await _data.SaveClinic("Second", km: 41, pinCode: "700060");
+        await _data.SaveClinic("Second B", km: 42, pinCode: "700060");
+        await _data.SaveClinic("Not In The Directory", km: 80, pinCode: "700099");
+        await _data.SaveClinic("Pending", km: 11, pinCode: "700081", status: ClinicStatus.Pending);
 
-        foreach (var query in new[] { $"pinCode={Pin}", "area=Lake%20Town", At(km: 0) })
+        foreach (var query in new[] { $"pinCode={Pin}", "area=Lake%20Town", SearchData.At(km: 0) })
         {
             var answer = await Search(query);
 
@@ -310,8 +301,8 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task Search_ByAPinThatDoesNotExist_OffersAreasNearPinsThatLookLikeIt()
     {
-        await SaveArea("700060", "Second Area", km: 40);
-        await SaveClinic("Second", km: 40, pinCode: "700060");
+        await _data.SaveArea("700060", "Second Area", km: 40);
+        await _data.SaveClinic("Second", km: 40, pinCode: "700060");
 
         var area = Assert.Single((await Search("pinCode=700999")).GetProperty("nearestAreas").EnumerateArray());
 
@@ -325,7 +316,7 @@ public sealed class SearchTests : IAsyncLifetime
     {
         for (var i = 0; i < 2; i++)
         {
-            await SaveClinic($"Clinic {i}", km: 1);
+            await _data.SaveClinic($"Clinic {i}", km: 1);
         }
 
         var cursor = (await Search($"pinCode={Pin}&limit=1")).GetProperty("nextCursor").GetString();
@@ -376,11 +367,11 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task Suggest_PutsNamesThatStartWithTheTextFirst_ThenWordsInside()
     {
-        await SaveArea("700010", "Old Salt Lake", km: 1);
-        await SaveArea("700011", "Salt Lake City", km: 1);
-        await SaveArea("700012", "Salt Lake", km: 1);
-        await SaveArea("700013", "Basalt Lake", km: 1);
-        await SaveArea("700014", "Salt Hill", km: 1);
+        await _data.SaveArea("700010", "Old Salt Lake", km: 1);
+        await _data.SaveArea("700011", "Salt Lake City", km: 1);
+        await _data.SaveArea("700012", "Salt Lake", km: 1);
+        await _data.SaveArea("700013", "Basalt Lake", km: 1);
+        await _data.SaveArea("700014", "Salt Hill", km: 1);
 
         Assert.Equal(["Salt Lake", "Salt Lake City", "Old Salt Lake", "Basalt Lake"], await Suggest("sALT lake"));
         Assert.Equal(["Salt Hill", "Salt Lake", "Salt Lake City", "Old Salt Lake"], await Suggest("salt"));
@@ -390,7 +381,7 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task Suggest_FindsPinCodesAndDistricts()
     {
-        await SaveArea("700010", "Second", km: 1);
+        await _data.SaveArea("700010", "Second", km: 1);
 
         Assert.Equal(["Second"], await Suggest("70001"));
         Assert.Equal(["Lake Town"], await Suggest(Pin));
@@ -402,7 +393,7 @@ public sealed class SearchTests : IAsyncLifetime
     {
         for (var i = 0; i < 12; i++)
         {
-            await SaveArea($"7001{i:00}", $"Hill {i:00}", km: 1);
+            await _data.SaveArea($"7001{i:00}", $"Hill {i:00}", km: 1);
         }
 
         var areas = await Read("areas?q=hill");
@@ -455,16 +446,16 @@ public sealed class SearchTests : IAsyncLifetime
     [Fact]
     public async Task EveryQuery_UsesAnIndex()
     {
-        var category = await SaveCategory("Dentist", sortOrder: 1);
+        var category = await _data.SaveCategory("Dentist", sortOrder: 1);
         for (var i = 0; i < 30; i++)
         {
-            await SaveArea($"7002{i:00}", $"Hill {i:00}", km: 100 + i);
-            await SaveDoctor(await SaveClinic($"Clinic {i}", km: 100 + i, pinCode: $"7002{i:00}"), category);
+            await _data.SaveArea($"7002{i:00}", $"Hill {i:00}", km: 100 + i);
+            await _data.SaveDoctor(await _data.SaveClinic($"Clinic {i}", km: 100 + i, pinCode: $"7002{i:00}"), category);
         }
 
-        await SaveDoctor(await SaveClinic("Near", km: 1), category);
+        await _data.SaveDoctor(await _data.SaveClinic("Near", km: 1), category);
         await _database.RunCommandAsync<BsonDocument>(new BsonDocument("profile", 2), cancellationToken: Cancel);
-        foreach (var query in new[] { $"pinCode={Pin}", "area=Lake%20Town", At(km: 1), At(km: 40), "pinCode=700999" })
+        foreach (var query in new[] { $"pinCode={Pin}", "area=Lake%20Town", SearchData.At(km: 1), SearchData.At(km: 40), "pinCode=700999" })
         {
             await Search(query);
         }
@@ -491,12 +482,6 @@ public sealed class SearchTests : IAsyncLifetime
         Assert.InRange(first["docsExamined"].ToInt32(), 0, 5);
     }
 
-    private static string At(double km) => string.Create(
-        CultureInfo.InvariantCulture, $"lat={Latitude + (km * DegreesPerKm)}&lng={Longitude}");
-
-    private static GeoJsonPoint<GeoJson2DGeographicCoordinates> Point(double km) =>
-        GeoJson.Point(GeoJson.Geographic(Longitude, Latitude + (km * DegreesPerKm)));
-
     private static List<JsonElement> Items(JsonElement answer) => [.. answer.GetProperty("items").EnumerateArray()];
 
     private static List<string> Names(JsonElement answer) => [.. Items(answer).Select(item => item.GetProperty("name").GetString()!)];
@@ -512,100 +497,4 @@ public sealed class SearchTests : IAsyncLifetime
         Assert.True(response.IsSuccessStatusCode, $"{path}: {await response.Content.ReadAsStringAsync(Cancel)}");
         return await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
     }
-
-    private Task SaveArea(string pinCode, string name, double? km) => Save(PinCodeDocument.Collection, new PinCodeDocument
-    {
-        Id = NewId(),
-        PinCode = pinCode,
-        Area = name,
-        District = "Example District",
-        State = "West Bengal",
-        Location = km is { } distance ? Point(distance) : null,
-        CreatedAt = DateTime.UtcNow,
-        UpdatedAt = DateTime.UtcNow,
-    });
-
-    private async Task<ObjectId> SaveClinic(
-        string name, double km, string pinCode = Pin, double radiusKm = 4.9, ClinicStatus status = ClinicStatus.Active)
-    {
-        var id = NewId();
-        await Save(ClinicDocument.Collection, new ClinicDocument
-        {
-            Id = id,
-            Name = name,
-            Slug = $"clinic-{id}",
-            Email = "clinic@example.com",
-            Phone = "+916000000001",
-            Address = new ClinicAddress("1 Example Road", null, "Kolkata", "Kolkata", "West Bengal"),
-            PinCode = pinCode,
-            Location = Point(km),
-            ServiceRadiusKm = radiusKm,
-            OpeningHours = [],
-            Languages = [],
-            Facilities = [],
-            Status = status,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-        });
-        return id;
-    }
-
-    private async Task<ObjectId> SaveCategory(string name, int sortOrder, bool active = true)
-    {
-        var id = NewId();
-        await Save(CategoryDocument.Collection, new CategoryDocument
-        {
-            Id = id,
-            Name = new Dictionary<string, string> { ["en"] = name },
-            Description = new Dictionary<string, string> { ["en"] = name },
-            Active = active,
-            SortOrder = sortOrder,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-        });
-        return id;
-    }
-
-    private async Task SaveDoctor(
-        ObjectId clinicId,
-        ObjectId categoryId,
-        VerificationStatus status = VerificationStatus.Verified,
-        AffiliationStatus link = AffiliationStatus.Active)
-    {
-        var id = NewId();
-        await Save(DoctorDocument.Collection, new DoctorDocument
-        {
-            Id = id,
-            Name = "Dr Asha Sen",
-            Slug = $"dr-{id}",
-            CategoryId = categoryId,
-            Qualification = "MBBS",
-            ExperienceYears = 5,
-            RegistrationNumber = id.ToString(),
-            RegistrationCouncil = "WBMC",
-            RegistrationKey = $"WBMC:{id}",
-            Education = [],
-            Awards = [],
-            Links = [],
-            Languages = [],
-            VerificationStatus = status,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-        });
-        await Save(AffiliationDocument.Collection, new AffiliationDocument
-        {
-            Id = NewId(),
-            ClinicId = clinicId,
-            DoctorId = id,
-            Status = link,
-            RequestedBy = NewId(),
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-        });
-    }
-
-    private static ObjectId NewId() => ObjectId.Parse(EntityId.New());
-
-    private Task Save<T>(string collection, T document) =>
-        _database.GetCollection<T>(collection).InsertOneAsync(document, cancellationToken: Cancel);
 }

@@ -1,33 +1,38 @@
 using System.Text.RegularExpressions;
 using MediCareLocal.Application.Doctors;
 using MediCareLocal.Application.Results;
-using MediCareLocal.Domain;
 using MediCareLocal.Domain.Doctors;
 using MediCareLocal.Domain.Search;
 
 namespace MediCareLocal.Application.Search;
 
 /// <summary>Exactly one of a PIN code, the name of an area, or a point.</summary>
-public sealed record SearchClinics(string? PinCode, string? Area, double? Latitude, double? Longitude, string? Cursor, int Limit);
+public sealed record SearchClinics(
+    string? PinCode, string? Area, double? Latitude, double? Longitude, DoctorFilter Filter, string? Cursor, int Limit);
 
-/// <param name="Clinics">Nearest first.</param>
-/// <param name="NearestAreas">Where the nearest clinics are, when there are none on the first page.</param>
+/// <param name="Clinics">Nearest first. With filters there can be fewer than the limit, and still a next page.</param>
+/// <param name="NearestAreas">Where the nearest clinics are, when there is none here, with or without the filters.</param>
 /// <param name="MatchedArea">The area that the name was taken for.</param>
 /// <param name="NextCursor">Empty on the last page.</param>
 public sealed record ClinicSearchResult(
     IReadOnlyList<ClinicCard> Clinics, IReadOnlyList<NearestArea> NearestAreas, PinAreaKey? MatchedArea, string? NextCursor);
 
-public sealed record ClinicCard(FoundClinic Clinic, int DoctorCount, IReadOnlyList<LocalText> Specialties);
-
 /// <param name="Area">The area.</param>
 /// <param name="DistanceKm">To its nearest clinic. Empty when we do not know where the search is.</param>
 public sealed record NearestArea(PinAreaKey Area, double? DistanceKm);
 
-public sealed partial class SearchClinicsHandler(IClinicSearch clinics, IAreaDirectory directory, ICategoryRepository categories)
+public sealed partial class SearchClinicsHandler(
+    IClinicSearch clinics, IFreeTimes freeTimes, IAreaDirectory directory, ICategoryRepository categories, TimeProvider time)
 {
     public const int MostClinicsOnAPage = 50;
 
     private const int MostNearestAreas = 5;
+
+    // With filters, the clinics are read in parts until a page is full. A search that matches almost nothing in a
+    // large city stops here, and goes on with the next page.
+    private const int ClinicsAtOnce = 200;
+    private const int MostClinicsForAPage = 1000;
+    private static readonly TimeSpan LongestRead = TimeSpan.FromSeconds(2);
 
     // Some names, such as Rampur, belong to more than a hundred places.
     private const int MostAreasWithOneName = 500;
@@ -61,13 +66,12 @@ public sealed partial class SearchClinicsHandler(IClinicSearch clinics, IAreaDir
             ? Location.InIndia(Coarse(search.Latitude!.Value), Coarse(search.Longitude!.Value))
             : PinArea.CentreOf(await directory.OfPinCodesAsync([pinCode], cancellationToken));
 
-        var found = await FindClinicsAsync(pinCode, centre, after, search.Limit + 1, cancellationToken);
-        var page = found.Take(search.Limit).ToList();
+        var page = await ReadPageAsync(search, pinCode, centre, after, cancellationToken);
         return new ClinicSearchResult(
-            await ToCardsAsync(page, cancellationToken),
-            page.Count == 0 && after is null ? await NearestAreasAsync(pinCode, centre, cancellationToken) : [],
+            page.Cards,
+            page.IsWithoutClinics && after is null ? await NearestAreasAsync(pinCode, centre, cancellationToken) : [],
             matched,
-            found.Count > search.Limit ? new SearchCursor(page[^1].SortDistanceKm, page[^1].Id, pinCode).ToText() : null);
+            page.Next?.ToText());
     }
 
     /// <summary>To 100 metres, because MongoDB writes slow queries into its log. A log must not know the home of a person.</summary>
@@ -103,6 +107,23 @@ public sealed partial class SearchClinicsHandler(IClinicSearch clinics, IAreaDir
 
         return search.Limit is < 1 or > MostClinicsOnAPage
             ? SearchRules.Invalid("limit", $"1 to {MostClinicsOnAPage}.")
+            : Problem(search.Filter);
+    }
+
+    private static Error? Problem(DoctorFilter filter)
+    {
+        if (filter.CategoryId is not null && !CategoryId().IsMatch(filter.CategoryId))
+        {
+            return SearchRules.Invalid("categoryId", "The id of a category.");
+        }
+
+        if (filter.MaxFee < 0)
+        {
+            return SearchRules.Invalid("maxFee", "0 or more.");
+        }
+
+        return filter.MinRating is { } rating && rating is not (>= 1 and <= 5)
+            ? SearchRules.Invalid("minRating", "1 to 5.")
             : null;
     }
 
@@ -138,12 +159,57 @@ public sealed partial class SearchClinicsHandler(IClinicSearch clinics, IAreaDir
         return (areas.FirstOrDefault(area => withClinics.Contains(area.Key.PinCode)) ?? areas[0]).Key;
     }
 
-    // A clinic counts for its own PIN code also outside its radius. Large PIN codes need that, and
-    // so does a PIN code whose location is missing or wrong in the directory.
-    private async Task<List<FoundClinic>> FindClinicsAsync(
-        string? pinCode, Location? centre, SearchCursor? after, int most, CancellationToken cancellationToken)
+    private async Task<Page> ReadPageAsync(
+        SearchClinics search, string? pinCode, Location? centre, SearchCursor? after, CancellationToken cancellationToken)
     {
-        IEnumerable<FoundClinic> own = pinCode is null ? [] : await clinics.InPinCodeAsync(pinCode, centre, cancellationToken);
+        // A clinic counts for its own PIN code also outside its radius. Large PIN codes need that, and
+        // so does a PIN code whose location is missing or wrong in the directory.
+        var own = pinCode is null ? [] : await clinics.InPinCodeAsync(pinCode, centre, cancellationToken);
+        var visible = Category.VisibleToPublic(await categories.ListAsync(cancellationToken));
+        var now = time.GetUtcNow().UtcDateTime;
+
+        // Without filters every clinic is on the page, and one more shows if there is a next one.
+        var atOnce = search.Filter.IsEmpty ? search.Limit + 1 : ClinicsAtOnce;
+        var cards = new List<ClinicCard>();
+        var read = 0;
+        var started = time.GetTimestamp();
+        while (true)
+        {
+            var part = await FindClinicsAsync(own, pinCode, centre, after, atOnce, cancellationToken);
+            read += part.Count;
+            foreach (var card in await ToMatchingCardsAsync(part, search.Filter, visible, now, cancellationToken))
+            {
+                cards.Add(card);
+                if (cards.Count == search.Limit)
+                {
+                    var isLast = part.Count < atOnce && card.Clinic == part[^1];
+                    return new Page(cards, isLast ? null : CursorOf(card.Clinic, pinCode), IsWithoutClinics: false);
+                }
+            }
+
+            if (part.Count < atOnce)
+            {
+                return new Page(cards, Next: null, IsWithoutClinics: read == 0);
+            }
+
+            after = CursorOf(part[^1], pinCode);
+            if (read >= MostClinicsForAPage || time.GetElapsedTime(started) > LongestRead)
+            {
+                return new Page(cards, after, IsWithoutClinics: false);
+            }
+        }
+    }
+
+    private static SearchCursor CursorOf(FoundClinic clinic, string? pinCode) => new(clinic.SortDistanceKm, clinic.Id, pinCode);
+
+    private async Task<List<FoundClinic>> FindClinicsAsync(
+        IReadOnlyList<FoundClinic> own,
+        string? pinCode,
+        Location? centre,
+        SearchCursor? after,
+        int most,
+        CancellationToken cancellationToken)
+    {
         IEnumerable<FoundClinic> others = centre is null ? [] : await clinics.AroundAsync(centre, pinCode, after, most, cancellationToken);
         return [.. own
             .Where(clinic => after is null || after.IsBefore(clinic))
@@ -153,23 +219,31 @@ public sealed partial class SearchClinicsHandler(IClinicSearch clinics, IAreaDir
             .Take(most)];
     }
 
-    private async Task<IReadOnlyList<ClinicCard>> ToCardsAsync(List<FoundClinic> page, CancellationToken cancellationToken)
+    /// <summary>In the same order, without the clinics where no doctor matches the filter.</summary>
+    private async Task<List<ClinicCard>> ToMatchingCardsAsync(
+        List<FoundClinic> part,
+        DoctorFilter filter,
+        IReadOnlyList<Category> visible,
+        DateTime now,
+        CancellationToken cancellationToken)
     {
-        if (page.Count == 0)
+        if (part.Count == 0)
         {
             return [];
         }
 
-        var doctors = await clinics.DoctorCategoriesAsync([.. page.Select(clinic => clinic.Id)], cancellationToken);
-        var visible = Category.VisibleToPublic(await categories.ListAsync(cancellationToken));
-        return [.. page.Select(clinic =>
-        {
-            var used = doctors[clinic.Id].ToHashSet();
-            return new ClinicCard(
-                clinic,
-                doctors[clinic.Id].Count(),
-                [.. visible.Where(category => used.Contains(category.Id)).Select(category => category.Name)]);
-        })];
+        var doctors = await clinics.DoctorsAsync([.. part.Select(clinic => clinic.Id)], cancellationToken);
+        var matching = part.ToDictionary(clinic => clinic.Id, clinic => doctors[clinic.Id]
+            .Where(doctor => filter.Matches(doctor, visible))
+            .Select(doctor => new Workplace(clinic.Id, doctor.Id))
+            .ToList());
+        var next = await freeTimes.NextAsync([.. matching.Values.SelectMany(places => places)], now, cancellationToken);
+        var freeBefore = filter.FreeBefore(now);
+        return [.. part
+            .Select(clinic => (Clinic: clinic, NextFreeAt: next.Earliest(matching[clinic.Id])))
+            .Where(found => filter.IsEmpty
+                || (matching[found.Clinic.Id].Count > 0 && (freeBefore is null || found.NextFreeAt < freeBefore)))
+            .Select(found => ClinicCard.Of(found.Clinic, [.. doctors[found.Clinic.Id]], visible, found.NextFreeAt))];
     }
 
     private async Task<IReadOnlyList<NearestArea>> NearestAreasAsync(string? pinCode, Location? centre, CancellationToken cancellationToken)
@@ -195,4 +269,12 @@ public sealed partial class SearchClinicsHandler(IClinicSearch clinics, IAreaDir
 
     [GeneratedRegex(@"\A[1-9][0-9]{5}\z")]
     private static partial Regex PinCode();
+
+    [GeneratedRegex(@"\A[0-9a-f]{24}\z")]
+    private static partial Regex CategoryId();
+
+    /// <param name="Cards">The clinics that match.</param>
+    /// <param name="Next">Where the next page starts. Empty when there is none.</param>
+    /// <param name="IsWithoutClinics">There is no clinic here, not even one that does not match.</param>
+    private sealed record Page(IReadOnlyList<ClinicCard> Cards, SearchCursor? Next, bool IsWithoutClinics);
 }
