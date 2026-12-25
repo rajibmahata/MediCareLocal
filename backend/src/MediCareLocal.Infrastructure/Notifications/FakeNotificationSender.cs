@@ -37,6 +37,10 @@ internal sealed class FakeNotificationSender(NotificationChannel channel, IMongo
         };
         await database.GetCollection<FakeMessageDocument>(FakeMessageDocument.Collection)
             .InsertOneAsync(document, cancellationToken: cancellationToken);
-        return SendResult.Sent(document.Id.ToString());
+
+        // Nobody will report that it arrived, and an SMS would follow after two minutes.
+        return channel == NotificationChannel.Whatsapp
+            ? SendResult.Delivered(document.Id.ToString())
+            : SendResult.Sent(document.Id.ToString());
     }
 }

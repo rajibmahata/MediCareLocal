@@ -117,7 +117,7 @@ internal sealed partial class EventConsumer(
 
             if (queue == queues.Dead)
             {
-                await outbox.MarkFailedAsync(message.EventId, CancellationToken.None);
+                await outbox.MarkFailedAsync(message.EventId, message.Attempt, CancellationToken.None);
                 LogDead(message.EventId, message.Type);
             }
         }

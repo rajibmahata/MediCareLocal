@@ -31,7 +31,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | Done |
 | BOOK-07 | Suspension flags future bookings | backend-engineer | BOOK-06, CLINIC-02 | QA-CLINIC-04 | To do |
 | NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | Done |
-| NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | To do |
+| NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | Done |
 | NOTIF-03 | Templates and reminders | backend-engineer | NOTIF-02, BOOK-06 | QA-NOTIF-03 | To do |
 | REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | To do |
 | REV-02 | Reply, hide and show | backend-engineer | REV-01 | QA-REV-02, QA-REV-03 | To do |
@@ -270,11 +270,11 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### NOTIF-02: Channels, consent and fallback
 
-- [ ] WhatsApp, SMS and email senders for the provider in D-11
-- [ ] Fallback rules of section 1
-- [ ] Delivery webhook with signature check
-- [ ] If D-11 is still open, build against the fake sender and say so
-- [ ] Every planner for patients asks PhoneChannel, proven again by QA-PRIV-02
+- [x] WhatsApp, SMS and email senders for the provider in D-11
+- [x] Fallback rules of section 1
+- [x] Delivery webhook with signature check
+- [x] If D-11 is still open, build against the fake sender and say so
+- [x] Every planner for patients asks PhoneChannel, proven again by QA-PRIV-02
 
 ### NOTIF-03: Templates and reminders
 

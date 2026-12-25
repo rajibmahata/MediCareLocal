@@ -43,11 +43,27 @@ public sealed partial class DeliverEvent(
         var outcome = DeliveryOutcome.Done;
         foreach (var notification in await planner.PlanAsync(command.Ids, cancellationToken))
         {
-            var next = await DeliverAsync(command, notification, cancellationToken);
+            var next = notification.Channel == NotificationChannel.Email
+                ? await DeliverAsync(command, notification, cancellationToken)
+                : await DeliverToPhoneAsync(command, notification, cancellationToken);
             outcome = next > outcome ? next : outcome;
         }
 
         return outcome;
+    }
+
+    /// <summary>
+    /// The planner chooses the channel for the first try. After that the message stays with it, and only goes from
+    /// WhatsApp to SMS, never back.
+    /// </summary>
+    private async Task<DeliveryOutcome> DeliverToPhoneAsync(
+        DeliverEventCommand command, PlannedNotification notification, CancellationToken cancellationToken)
+    {
+        var channel = await log.FindPhoneChannelAsync(command.EventId, notification.Recipient, cancellationToken) ?? notification.Channel;
+        var outcome = await DeliverAsync(command, notification.Through(channel), cancellationToken);
+        return channel == NotificationChannel.Whatsapp && outcome is DeliveryOutcome.GiveUp
+            ? await DeliverAsync(command, notification.Through(NotificationChannel.Sms), cancellationToken)
+            : outcome;
     }
 
     private async Task<DeliveryOutcome> DeliverAsync(
@@ -72,10 +88,15 @@ public sealed partial class DeliverEvent(
         }
 
         var result = await SendAsync(command.EventId, notification.Channel, message, cancellationToken);
-        var isLastTry = command.Retry >= NotificationRules.RetryDelays.Count || claim.Try >= NotificationRules.MaxTries;
+        var isWhatsapp = notification.Channel == NotificationChannel.Whatsapp;
+        var isLastTry = command.Retry >= NotificationRules.RetryDelays.Count || claim.Try >= NotificationRules.MaxTriesOf(notification.Channel);
         var (status, outcome) = result.Status switch
         {
             SendStatus.Sent => (NotificationStatus.Sent, DeliveryOutcome.Done),
+            SendStatus.Delivered => (NotificationStatus.Delivered, DeliveryOutcome.Done),
+
+            // A number without WhatsApp can still get an SMS.
+            SendStatus.Rejected when isWhatsapp => (NotificationStatus.Failed, DeliveryOutcome.GiveUp),
             SendStatus.Rejected => (NotificationStatus.Failed, DeliveryOutcome.Done),
             _ when isLastTry => (NotificationStatus.Failed, DeliveryOutcome.GiveUp),
             _ => (NotificationStatus.Retrying, DeliveryOutcome.Retry),
