@@ -19,7 +19,10 @@ public interface IBookingRepository
     /// <summary>How many confirmed bookings of the patient start after this moment.</summary>
     Task<int> CountUpcomingAsync(string patientId, DateTime now, CancellationToken cancellationToken);
 
-    /// <summary>Every booking of the patient that starts after this moment, whatever its status is.</summary>
+    /// <summary>
+    /// Every booking of the patient that starts after this moment, whatever its status is, and those that need a new
+    /// time, because their visit never starts.
+    /// </summary>
     Task<IReadOnlyList<Booking>> FindUpcomingAsync(string patientId, DateTime now, CancellationToken cancellationToken);
 
     /// <summary>

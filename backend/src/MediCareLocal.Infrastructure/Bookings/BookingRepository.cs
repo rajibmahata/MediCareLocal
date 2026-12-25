@@ -69,7 +69,9 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
         // No limit: a booking that is left out would stay after the account has closed.
         var owner = ObjectId.Parse(patientId);
         var found = await _bookings
-            .Find(session.ForRead(), booking => booking.PatientId == owner && booking.StartAt > now)
+            .Find(
+                session.ForRead(),
+                booking => booking.PatientId == owner && (booking.StartAt > now || booking.Status == BookingStatus.NeedsReschedule))
             .ToListAsync(cancellationToken);
         return [.. found.Select(ToBooking)];
     }

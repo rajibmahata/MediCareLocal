@@ -84,9 +84,9 @@ Hindi and Bengali versions need a native reader before approval.
 **schedule_changed_summary, email and SMS to the doctor and the clinic, email to the admins**
 > Subject: A session with bookings is cancelled
 >
-> The session of {doctorName} at {clinicName} on {date}, {time} is cancelled. {count} bookings need a new time. See: {link}
->
-> For more than one session: {sessions} sessions of {doctorName} at {clinicName} from {date} to {lastDate} are cancelled.
+> Cancelled for {doctorName} at {clinicName}: {when}. Sessions: {sessions}. Bookings that need a new time: {bookings}. See: {link}
+
+`{when}` is the date and time of one session, or the first and the last date of several.
 
 **booking_rescheduled, WhatsApp and SMS**
 > Your booking with {doctorName} on {oldDate} {oldTime} is moved to {date} {time}. New serial number {serialNumber}. View or cancel: {link}

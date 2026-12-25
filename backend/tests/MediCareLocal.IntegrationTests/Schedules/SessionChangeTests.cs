@@ -3,9 +3,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using MediCareLocal.Application.Bookings;
+using MediCareLocal.Application.Privacy;
 using MediCareLocal.Domain;
 using MediCareLocal.Domain.Auth;
+using MediCareLocal.Domain.Privacy;
 using MediCareLocal.Infrastructure.Auth;
+using MediCareLocal.Infrastructure.Privacy;
 using MediCareLocal.IntegrationTests.Access;
 using MediCareLocal.IntegrationTests.Bookings;
 using MediCareLocal.IntegrationTests.Notifications;
@@ -335,12 +338,15 @@ public sealed class SessionChangeTests : IAsyncLifetime
         }
     }
 
-    [Fact]
-    public async Task Cancel_WhilePatientsBook_LeavesNoConfirmedBooking()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Cancelling_WhilePatientsBook_LeavesNoConfirmedBooking(bool byDayOff)
     {
         for (var round = 0; round < 10; round++)
         {
-            var sessionId = await CreateSession(Today.AddDays(1 + round));
+            var date = Today.AddDays(1 + round);
+            var sessionId = await CreateSession(date);
             var holds = new List<(string SlotId, string Token, string PatientId)>();
             for (var i = 0; i < 4; i++)
             {
@@ -358,7 +364,7 @@ public sealed class SessionChangeTests : IAsyncLifetime
                 async () =>
                 {
                     await start.Task;
-                    return await CancelSession(sessionId);
+                    return byDayOff ? await DayOff(HttpMethod.Put, date) : await CancelSession(sessionId);
                 },
                 Cancel);
             start.SetResult();
@@ -406,7 +412,6 @@ public sealed class SessionChangeTests : IAsyncLifetime
         }
     }
 
-    /// <summary>Two ways to cancel the same session, and a new session at the same time.</summary>
     [Fact]
     public async Task Cancel_ByDoctorAndClinicAtOnce_TellsPeopleOnce()
     {
@@ -434,6 +439,62 @@ public sealed class SessionChangeTests : IAsyncLifetime
 
         await ApiErrorTests.ReadError(undone, HttpStatusCode.Conflict, "INVALID_STATE_CHANGE");
         Assert.Equal(["NO_SHOW"], await StatusOf(booked));
+    }
+
+    [Fact]
+    public async Task Undo_WhileTheSessionIsCancelled_LeavesNoConfirmedBooking()
+    {
+        for (var round = 0; round < 10; round++)
+        {
+            // One after the other from 6 pm, and the clock moves with them.
+            var start = new TimeOnly(18, 0).AddMinutes(round * 15);
+            var sessionId = await CreateSession(Today, start.Hour, start.Minute, minutes: 15);
+            var booked = await Book(sessionId, 0);
+            PassUntil(Today, start.ToString("HH:mm", null));
+            using var missed = await Move(booked.Id, "NO_SHOW");
+            Assert.Equal(HttpStatusCode.OK, missed.StatusCode);
+
+            var undo = Move(booked.Id, "NO_SHOW", undo: true);
+            var cancel = CancelSession(sessionId);
+
+            Assert.Equal(HttpStatusCode.NoContent, (await cancel).StatusCode);
+            var isUndone = (await undo).StatusCode == HttpStatusCode.OK;
+            Assert.Equal([isUndone ? "NEEDS_RESCHEDULE" : "NO_SHOW"], await StatusOf(booked));
+        }
+    }
+
+    /// <summary>The time of the booking has passed, but its visit never started.</summary>
+    [Fact]
+    public async Task ClosingTheAccount_CancelsABookingThatNeedsANewTime_AlsoAfterItsTime()
+    {
+        var sessionId = await CreateSession(Today);
+        var booked = await Book(sessionId, 0);
+        PassUntil(Today, "18:30");
+        using var cancelled = await CancelSession(sessionId);
+        await _database.GetCollection<ConsentDocument>(ConsentDocument.Collection).InsertOneAsync(
+            new ConsentDocument
+            {
+                Id = ObjectId.Parse(EntityId.New()),
+                SubjectType = ConsentSubject.Patient,
+                SubjectId = ObjectId.Parse(booked.PatientId),
+                Purpose = ConsentPurposes.AccountBooking,
+                NoticeVersion = ConsentNotices.CurrentVersion,
+                Locale = Locale.En,
+                GrantedAt = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow,
+            },
+            cancellationToken: Cancel);
+
+        using var withdrawn = await Send(
+            HttpMethod.Put,
+            $"me/consents/{ConsentPurposes.AccountBooking}",
+            UserRole.Patient,
+            new { granted = false, noticeVersion = ConsentNotices.CurrentVersion },
+            booked.PatientId);
+
+        Assert.Equal(HttpStatusCode.OK, withdrawn.StatusCode);
+        Assert.Equal(["CANCELLED"], await StatusOf(booked));
     }
 
     [Fact]
@@ -471,7 +532,7 @@ public sealed class SessionChangeTests : IAsyncLifetime
         Assert.Single(summary, message => message["to"] == "admin@example.com");
         Assert.All(summary, message =>
         {
-            Assert.Contains("25 Dec 2026, 6:00 PM is cancelled. 3 bookings need a new time.", message["text"].AsString, StringComparison.Ordinal);
+            Assert.Contains("25 Dec 2026, 6:00 PM. Sessions: 1. Bookings that need a new time: 3.", message["text"].AsString, StringComparison.Ordinal);
             Assert.DoesNotContain(BookingData.PatientName, message.ToJson(), StringComparison.Ordinal);
             Assert.DoesNotContain("token", message["text"].AsString, StringComparison.Ordinal);
         });
@@ -491,7 +552,7 @@ public sealed class SessionChangeTests : IAsyncLifetime
         // The clinic gets an SMS and an email, and the doctor an email.
         await Eventually.IsTrue(async () => (await Sent(worker, "schedule_changed_summary")).Count == 3);
         Assert.All(await Sent(worker, "schedule_changed_summary"), message => Assert.Contains(
-            "from 24 Dec 2026 to 23 Jan 2027 are cancelled. 1 booking needs a new time.", message["text"].AsString, StringComparison.Ordinal));
+            "24 Dec 2026 to 23 Jan 2027. Sessions: 31. Bookings that need a new time: 1.", message["text"].AsString, StringComparison.Ordinal));
     }
 
     private static IEnumerable<string> HistoryOf(BsonDocument booking) =>

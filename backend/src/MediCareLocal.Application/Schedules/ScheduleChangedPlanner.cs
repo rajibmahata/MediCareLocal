@@ -111,14 +111,14 @@ public sealed class ScheduleChangedPlanner(
         """,
         $"{what} See: {link}");
 
+    // One sentence for every change, because the provider approves an SMS as one fixed text with variables.
     private static string Describe(CancelledSessions change, string doctor, string clinic)
     {
         var (first, last) = (change.Sessions[0], change.Sessions[^1]);
-        var sessions = change.Sessions.Count == 1
-            ? $"The session of {doctor} at {clinic} on {BookingMessages.DateOf(first.ServiceDate)}, {BookingMessages.TimeOf(first.StartAt)} is cancelled."
-            : first.ServiceDate == last.ServiceDate
-                ? $"{change.Sessions.Count} sessions of {doctor} at {clinic} on {BookingMessages.DateOf(first.ServiceDate)} are cancelled."
-                : $"{change.Sessions.Count} sessions of {doctor} at {clinic} from {BookingMessages.DateOf(first.ServiceDate)} to {BookingMessages.DateOf(last.ServiceDate)} are cancelled.";
-        return change.AffectedBookings == 1 ? $"{sessions} 1 booking needs a new time." : $"{sessions} {change.AffectedBookings} bookings need a new time.";
+        var firstDate = BookingMessages.DateOf(first.ServiceDate);
+        var when = change.Sessions.Count == 1 ? $"{firstDate}, {BookingMessages.TimeOf(first.StartAt)}"
+            : first.ServiceDate == last.ServiceDate ? firstDate
+            : $"{firstDate} to {BookingMessages.DateOf(last.ServiceDate)}";
+        return $"Cancelled for {doctor} at {clinic}: {when}. Sessions: {change.Sessions.Count}. Bookings that need a new time: {change.AffectedBookings}.";
     }
 }

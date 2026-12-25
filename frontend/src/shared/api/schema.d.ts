@@ -577,7 +577,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancels a booking and frees its time. A patient can do it until the visit starts. Cancelling again gives the same answer and changes nothing */
+        /** Cancels a booking and frees its time. A patient can do it until the visit starts, or until the end of the day while the booking is NEEDS_RESCHEDULE. Cancelling again gives the same answer and changes nothing */
         post: operations["cancelBooking"];
         delete?: never;
         options?: never;
@@ -2980,7 +2980,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
-            /** @description INVALID_STATE_CHANGE when the visit has started, is over or was moved */
+            /** @description INVALID_STATE_CHANGE when the visit has started and is not NEEDS_RESCHEDULE, is over or was moved */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3039,7 +3039,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
-            /** @description INVALID_STATE_CHANGE when the old visit has started, is over, or was cancelled or moved. HOLD_INVALID and SLOT_UNAVAILABLE as in confirmBooking. The old booking stays as it was */
+            /** @description INVALID_STATE_CHANGE when the old visit has started and is not NEEDS_RESCHEDULE, is over, or was cancelled or moved. HOLD_INVALID and SLOT_UNAVAILABLE as in confirmBooking. The old booking stays as it was */
             409: {
                 headers: {
                     [name: string]: unknown;
