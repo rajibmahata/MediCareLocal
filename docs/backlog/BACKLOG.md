@@ -17,7 +17,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | AUTH-03 | Refresh tokens and logout | backend-engineer | AUTH-01, AUTH-02 | QA-AUTH-03 | Done |
 | AUTH-04 | Policies and tenant isolation | backend-engineer | AUTH-02 | QA-AUTH-04 | Done |
 | CLINIC-01 | Clinic registration and profile | backend-engineer | AUTH-04, DATA-01 | QA-CLINIC-01, QA-CLINIC-03 | Done |
-| CLINIC-02 | Clinic approval, suspension and admin creation | backend-engineer | CLINIC-01 | QA-CLINIC-02 | To do |
+| CLINIC-02 | Clinic approval, suspension and admin creation | backend-engineer | CLINIC-01 | QA-CLINIC-02 | Done |
 | DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | Done |
 | DOC-02 | Add doctor and link to clinics | backend-engineer | CLINIC-01, DOC-01 | QA-DOC-02, QA-DOC-04 | To do |
 | DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | To do |
@@ -154,12 +154,12 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### CLINIC-02: Clinic approval, suspension and admin creation
 
-- [ ] All arrows of WORKFLOWS section 1 and no others
-- [ ] Reject and suspend need a reason
-- [ ] Admin can create a clinic and invite its owner
-- [ ] Events are saved in the outbox, also CLINIC_SUBMITTED when a clinic registers or sends itself again
-- [ ] Approval is refused until the owner has opened the invitation, because anyone can type an email at the registration
-- [ ] An invitation that nobody accepted does not block its email for ever
+- [x] All arrows of WORKFLOWS section 1 and no others
+- [x] Reject and suspend need a reason
+- [x] Admin can create a clinic and invite its owner
+- [x] Events are saved in the outbox, also CLINIC_SUBMITTED when a clinic registers or sends itself again
+- [x] Approval is refused until the owner has opened the invitation, because anyone can type an email at the registration
+- [x] An invitation that nobody accepted does not block its email for ever
 
 ### DOC-01: Doctor categories
 
@@ -189,6 +189,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Distance and doctor count for each clinic
 - [ ] Empty result returns the nearest areas
 - [ ] explain() shows that an index is used
+- [ ] An approved clinic is found within 5 seconds, and a suspended or closed one is gone (rest of QA-CLINIC-02)
 
 ### SEARCH-02: Filters and ranking
 
@@ -313,6 +314,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 ### ADMIN-01: Admin queues, settings and admins
 
 - [ ] Queue with age
+- [ ] The queue shows which clinics cannot be approved yet, because their owner has not opened the invitation or accepted the notice
 - [ ] Settings with limits, read by the features
 - [ ] Admins with permissions, last root admin protected
 

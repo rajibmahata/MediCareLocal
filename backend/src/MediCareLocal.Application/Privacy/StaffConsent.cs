@@ -14,7 +14,7 @@ namespace MediCareLocal.Application.Privacy;
 /// transaction, so its listing ends at once. Giving it again sends the clinic back to the admins.
 /// </summary>
 public sealed class StaffConsent(
-    IConsentRepository consents, IStaffUserRepository staff, IClinicRepository clinics, TimeProvider time)
+    IConsentRepository consents, IStaffUserRepository staff, IClinicRepository clinics, IOtpRepository sendLimits, ISecrets secrets, TimeProvider time)
 {
     // Doctors do not exist yet, so a withdrawal could not end the listing as the notice promises. DOC-02 opens it.
     private static readonly Error DoctorsNotBuilt = new(ErrorCode.InvalidStateChange, "This consent cannot be changed yet.");
@@ -73,14 +73,32 @@ public sealed class StaffConsent(
         }
 
         var added = await AddAsync(transaction, staffUserId, request.NoticeVersion, request.Locale!.Value, cancellationToken);
-        if (clinic.Reopen())
+        var isReopened = clinic.Reopen();
+        if (isReopened)
         {
             transaction.Audit(new AuditEntry("CLINIC_REOPENED", "clinic", clinic.Id, "status"));
+        }
+
+        // Also the first consent of the owner of a clinic that an admin created: from now on it can be approved.
+        if (isReopened || (granted.Count == 0 && clinic.Status == ClinicStatus.Pending))
+        {
+            await PublishSubmittedAsync(transaction, clinic, cancellationToken);
         }
 
         // Every change of consent also writes the clinic. So a grant and a withdrawal at the same time collide, and one runs again.
         await clinics.SaveAsync(clinic, cancellationToken);
         return added;
+    }
+
+    // Every event writes to all admins, so an owner who gives and withdraws the consent all day must not flood them.
+    private async Task PublishSubmittedAsync(ITransaction transaction, Clinic clinic, CancellationToken cancellationToken)
+    {
+        var limit = await sendLimits.GetSendLimitAsync(secrets.Hash(StaffSecrets.SubmittedClinic, clinic.Id), cancellationToken);
+        if (limit.TrySend(time.GetUtcNow().UtcDateTime, out _))
+        {
+            await sendLimits.SaveSendLimitAsync(limit, cancellationToken);
+            transaction.Publish(ClinicEvents.Submitted(clinic));
+        }
     }
 
     private async Task<Result<Consent>> WithdrawAsync(

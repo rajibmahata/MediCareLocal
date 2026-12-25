@@ -21,6 +21,7 @@ public enum ErrorCode
     RegistrationNumberRequired,
     ReasonRequired,
     InvalidStateChange,
+    OwnerNotConfirmed,
     ScheduleOverlap,
     SessionInUse,
     SlotUnavailable,

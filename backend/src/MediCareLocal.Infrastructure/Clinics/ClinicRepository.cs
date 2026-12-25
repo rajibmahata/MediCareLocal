@@ -62,13 +62,23 @@ internal sealed class ClinicRepository(IMongoDatabase database, MongoSession ses
     public async Task<Clinic?> ReadOwnAsync(CancellationToken cancellationToken) =>
         ToClinic(await _clinics.Find(Own).FirstOrDefaultAsync(cancellationToken));
 
+    public async Task<Clinic?> FindAsync(string id, CancellationToken cancellationToken) =>
+        ObjectId.TryParse(id, out var clinicId)
+            ? ToClinic(await _clinics.Find(session.ForRead(), WithId(clinicId)).FirstOrDefaultAsync(cancellationToken))
+            : null;
+
+    public async Task<Clinic?> ReadAsync(string id, CancellationToken cancellationToken) =>
+        ObjectId.TryParse(id, out var clinicId)
+            ? ToClinic(await _clinics.Find(WithId(clinicId)).FirstOrDefaultAsync(cancellationToken))
+            : null;
+
     public Task SaveAsync(Clinic clinic, CancellationToken cancellationToken)
     {
         var profile = clinic.Profile;
-        var filter = Builders<ClinicDocument>.Filter;
+        var decision = clinic.LastDecision;
         return _clinics.UpdateOneAsync(
             session.ForWrite(),
-            filter.And(filter.Eq(stored => stored.Id, ObjectId.Parse(clinic.Id)), tenant.Of(Owners)),
+            WithId(ObjectId.Parse(clinic.Id)),
             Builders<ClinicDocument>.Update
                 .Set(stored => stored.Name, profile.Name)
                 .Set(stored => stored.Slug, clinic.Slug)
@@ -84,9 +94,17 @@ internal sealed class ClinicRepository(IMongoDatabase database, MongoSession ses
                 .Set(stored => stored.RegistrationNumber, profile.RegistrationNumber)
                 .Set(stored => stored.Status, clinic.Status)
                 .Set(stored => stored.StatusReason, clinic.StatusReason)
+                .Set(stored => stored.DecisionId, decision is null ? null : ObjectId.Parse(decision.Id))
+                .Set(stored => stored.Decision, decision?.Action)
+                .Set(stored => stored.DecidedBy, decision is null ? null : ObjectId.Parse(decision.By))
+                .Set(stored => stored.DecidedAt, decision?.At)
                 .Set(stored => stored.UpdatedAt, Now),
             cancellationToken: cancellationToken);
     }
+
+    // A clinic reaches only itself. Admins and the worker reach every clinic.
+    private FilterDefinition<ClinicDocument> WithId(ObjectId id) =>
+        Builders<ClinicDocument>.Filter.And(Builders<ClinicDocument>.Filter.Eq(stored => stored.Id, id), tenant.Of(Owners));
 
     private static Clinic? ToClinic(ClinicDocument? stored) => stored is null
         ? null
@@ -109,7 +127,13 @@ internal sealed class ClinicRepository(IMongoDatabase database, MongoSession ses
             },
             stored.PinDistanceKm,
             stored.Status,
-            stored.StatusReason);
+            stored.StatusReason,
+            ToDecision(stored));
+
+    private static ClinicDecision? ToDecision(ClinicDocument stored) =>
+        stored is { DecisionId: { } id, Decision: { } action, DecidedBy: { } by, DecidedAt: { } at }
+            ? new ClinicDecision(id.ToString(), action, by.ToString(), at)
+            : null;
 
     private static Location ToLocation(GeoJson2DGeographicCoordinates point) =>
         Location.InIndia(point.Latitude, point.Longitude)

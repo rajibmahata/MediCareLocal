@@ -545,7 +545,7 @@ public sealed class ClinicTests : IAsyncLifetime
         return await _client.SendAsync(request, Cancel);
     }
 
-    // CLINIC-02 builds the decisions of an admin.
+    // ClinicDecisionTests has the decisions of an admin.
     private Task SetStatus(string status, string? reason = null) => _database.GetCollection<BsonDocument>("clinics").UpdateManyAsync(
         FilterDefinition<BsonDocument>.Empty,
         Builders<BsonDocument>.Update.Set("status", status).Set("statusReason", reason),

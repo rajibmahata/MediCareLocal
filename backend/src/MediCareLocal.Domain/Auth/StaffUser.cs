@@ -61,6 +61,12 @@ public sealed class StaffUser(
     /// <summary>Whether this account may have a session now. How the person proves who they are is another question.</summary>
     public bool MayHaveSession => !IsSuspended && PasswordHash is not null && (HasTotp || !NeedsTotp);
 
+    /// <summary>
+    /// Whether another invitation may take the email once the link has ended. Anyone can type an email at the
+    /// registration of a clinic, so only for clinic staff. An admin or a doctor is invited on purpose.
+    /// </summary>
+    public bool MayBeReplaced => PasswordHash is null && !IsSuspended && Role is UserRole.ClinicAdmin or UserRole.FrontDesk;
+
     /// <summary>A person who can set a password with a link, and who cannot log in before that.</summary>
     public static StaffUser Invite(string id, string email, UserRole role, StaffScope scope)
     {

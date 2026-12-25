@@ -47,6 +47,18 @@ public sealed record RegisterClinicRequest(
         new(Name, Email, Phone, Address.ToAddress(), PinCode, Location.ToPin(), NoticeVersion, Locale);
 }
 
+/// <summary>Without a privacy notice, because only the owner can accept it.</summary>
+public sealed record AdminCreateClinicRequest(
+    string Name, string Email, string Phone, AddressModel Address, string PinCode, GeoPointModel Location)
+{
+    internal AdminCreateClinic ToCommand() => new(Name, Email, Phone, Address.ToAddress(), PinCode, Location.ToPin());
+}
+
+/// <summary>The action is needed. Without that, a missing one would be read as APPROVE.</summary>
+public sealed record DecisionRequest(
+    [property: JsonRequired][property: JsonConverter(typeof(UpperSnakeCaseEnum<ClinicAction>))] ClinicAction Action,
+    string? Reason = null);
+
 /// <summary>A field that is missing stays as it is.</summary>
 public sealed record UpdateClinicRequest(
     string? Name = null,

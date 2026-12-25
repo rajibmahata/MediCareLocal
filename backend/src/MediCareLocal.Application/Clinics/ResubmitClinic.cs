@@ -26,6 +26,7 @@ public sealed class ResubmitClinicHandler(IUnitOfWork unitOfWork, IClinicReposit
 
         await clinics.SaveAsync(clinic, cancellationToken);
         transaction.Audit(new AuditEntry("CLINIC_RESUBMITTED", "clinic", clinic.Id, "status", "statusReason"));
+        transaction.Publish(ClinicEvents.Submitted(clinic));
         return clinic;
     }
 }

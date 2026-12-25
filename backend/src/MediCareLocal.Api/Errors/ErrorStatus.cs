@@ -16,7 +16,7 @@ internal static class ErrorStatus
 
         ErrorCode.NotFound => StatusCodes.Status404NotFound,
 
-        ErrorCode.InvalidStateChange or ErrorCode.ScheduleOverlap or ErrorCode.SessionInUse or ErrorCode.SlotUnavailable
+        ErrorCode.InvalidStateChange or ErrorCode.OwnerNotConfirmed or ErrorCode.ScheduleOverlap or ErrorCode.SessionInUse or ErrorCode.SlotUnavailable
             or ErrorCode.HoldInvalid or ErrorCode.HoldLimitReached or ErrorCode.BookingLimitReached
             or ErrorCode.ReviewNotAllowed or ErrorCode.HideLimitReached or ErrorCode.InUse or ErrorCode.LastRootAdmin
             => StatusCodes.Status409Conflict,

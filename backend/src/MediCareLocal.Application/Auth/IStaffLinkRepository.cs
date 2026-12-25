@@ -12,6 +12,9 @@ public interface IStaffLinkRepository
     /// <summary>Ends every open link of this person, whatever it was for.</summary>
     Task EndAllAsync(string staffUserId, CancellationToken cancellationToken);
 
+    /// <summary>Whether this person can still set a password with a link, whatever it was for.</summary>
+    Task<bool> HasOpenAsync(string staffUserId, CancellationToken cancellationToken);
+
     /// <summary>For the message: the link and the email of its person. Nothing when one of them is missing.</summary>
     Task<StaffLinkRecipient?> ReadAsync(string id, CancellationToken cancellationToken);
 }

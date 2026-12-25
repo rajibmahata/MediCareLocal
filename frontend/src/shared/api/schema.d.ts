@@ -737,6 +737,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Creates a PENDING clinic and invites its owner. The owner accepts the privacy notice after the first login */
         post: operations["adminCreateClinic"];
         delete?: never;
         options?: never;
@@ -753,6 +754,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Approves or rejects a PENDING clinic, suspends an ACTIVE one, or restores a SUSPENDED one */
         post: operations["decideClinic"];
         delete?: never;
         options?: never;
@@ -972,7 +974,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "RATE_LIMITED" | "PROFILE_REQUIRED" | "OTP_INVALID" | "LOGIN_FAILED" | "TOTP_REQUIRED" | "TOTP_SETUP_REQUIRED" | "LINK_INVALID" | "PASSWORD_LEAKED" | "REGISTRATION_NUMBER_REQUIRED" | "REASON_REQUIRED" | "INVALID_STATE_CHANGE" | "SCHEDULE_OVERLAP" | "SESSION_IN_USE" | "SLOT_UNAVAILABLE" | "HOLD_INVALID" | "HOLD_EXPIRED" | "HOLD_LIMIT_REACHED" | "BOOKING_LIMIT_REACHED" | "REVIEW_NOT_ALLOWED" | "HIDE_LIMIT_REACHED" | "IN_USE" | "LAST_ROOT_ADMIN" | "FILE_NOT_ACCEPTED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "RATE_LIMITED" | "PROFILE_REQUIRED" | "OTP_INVALID" | "LOGIN_FAILED" | "TOTP_REQUIRED" | "TOTP_SETUP_REQUIRED" | "LINK_INVALID" | "PASSWORD_LEAKED" | "REGISTRATION_NUMBER_REQUIRED" | "REASON_REQUIRED" | "INVALID_STATE_CHANGE" | "OWNER_NOT_CONFIRMED" | "SCHEDULE_OVERLAP" | "SESSION_IN_USE" | "SLOT_UNAVAILABLE" | "HOLD_INVALID" | "HOLD_EXPIRED" | "HOLD_LIMIT_REACHED" | "BOOKING_LIMIT_REACHED" | "REVIEW_NOT_ALLOWED" | "HIDE_LIMIT_REACHED" | "IN_USE" | "LAST_ROOT_ADMIN" | "FILE_NOT_ACCEPTED" | "INTERNAL_ERROR";
         Phone: string;
         PinCode: string;
         /** @enum {string} */
@@ -1042,6 +1044,15 @@ export interface components {
             noticeVersion: string;
             /** @description The language of the notice that was shown. English when it is missing */
             locale?: components["schemas"]["Locale"];
+        };
+        AdminClinicInput: {
+            name: string;
+            /** Format: email */
+            email: string;
+            phone: components["schemas"]["Phone"];
+            address: components["schemas"]["Address"];
+            pinCode: components["schemas"]["PinCode"];
+            location: components["schemas"]["GeoPoint"];
         };
         ClinicPatch: {
             name?: string;
@@ -1324,7 +1335,7 @@ export interface components {
         Decision: {
             /** @enum {string} */
             action: "APPROVE" | "REJECT" | "SUSPEND" | "RESTORE";
-            /** @description Needed for REJECT and SUSPEND */
+            /** @description One line. Needed for REJECT and SUSPEND, and ignored otherwise */
             reason?: string;
         };
         Settings: {
@@ -2814,7 +2825,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ClinicInput"];
+                "application/json": components["schemas"]["AdminClinicInput"];
             };
         };
         responses: {
@@ -2827,6 +2838,18 @@ export interface operations {
                     "application/json": components["schemas"]["Clinic"];
                 };
             };
+            400: components["responses"]["Error"];
+            /** @description IN_USE when the email belongs to another account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     decideClinic: {
@@ -2853,7 +2876,17 @@ export interface operations {
                     "application/json": components["schemas"]["Clinic"];
                 };
             };
-            409: components["responses"]["Error"];
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the status does not allow it, OWNER_NOT_CONFIRMED when the owner has not opened the invitation or not accepted the privacy notice */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             422: components["responses"]["Error"];
         };
     };
