@@ -31,10 +31,12 @@ medicarelocal/
 │       └── MediCareLocal.ArchitectureTests/
 ├── frontend/                     the existing app, see EXISTING_APP.md
 │   ├── src/
-│   │   ├── app/                  router, providers, role guards
+│   │   ├── app/                  addresses, pages, role guards
+│   │   ├── components/           screens of the prototype, moved to features/ by the UI tasks
 │   │   ├── features/             search, clinic, doctor, booking, account,
 │   │   │                         clinic-portal, doctor-portal, admin-portal, support
-│   │   ├── shared/               api (generated), components, hooks, styles
+│   │   ├── demo/                 the demo behind the hooks, deleted by MIG-03
+│   │   ├── shared/               api, session, query, consent, components, i18n
 │   │   └── locales/              en, hi, bn, ta, te, mr
 │   └── e2e/
 └── ai-service/ *                 Phase 3
@@ -54,10 +56,21 @@ Application/Bookings/
 └── IBookingRepository.cs
 ```
 
+## Frontend feature folders
+
+```
+features/booking/
+├── data.ts     what the feature needs, as an interface, and its two versions: API and demo
+└── hooks.ts    TanStack Query hooks. Screens use only these
+```
+
+To connect a feature to the API, replace `notConnected('UI-0x')` in its `data.ts` with calls through `api` or `publicApi`, and change the types to the ones of the contract. Until then the standard build shows "Not ready yet" on that screen.
+
 ## Import rules
 
 - Backend: Domain depends on nothing. Application depends on Domain. Checked by ArchitectureTests.
 - Frontend: a feature never imports from another feature. Shared code goes to `shared/`. Checked by ESLint.
+- Frontend: only `src/demo/` uses `services/db.ts` and `services/authService.ts`. Checked by ESLint.
 
 ## Names
 

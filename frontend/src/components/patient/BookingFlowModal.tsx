@@ -1,9 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { AlertCircle, ArrowLeft, Building2, Calendar, CheckCircle2, Ticket, User } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { Slot, Doctor, Clinic, Booking } from '../../types';
-import { dbService } from '../../services/db';
-import { authService } from '../../services/authService';
+import type { Schemas } from '../../shared/api/client';
+import { hasCode } from '../../shared/api/errors';
+import { useProfile } from '../../features/account/hooks';
+import { useConfirmBooking, useHold } from '../../features/booking/hooks';
+import type { PhoneProof } from '../../features/login/data';
+import { usePatientSignIn } from '../../features/login/hooks';
+import { useNotice } from '../../shared/consent/notices';
+import { errorText } from '../../shared/query/errorText';
+import { useSession } from '../../shared/session/session';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { validation } from '../../utils/validation';
 import { Avatar } from '../../shared/components/Avatar';
@@ -11,14 +17,16 @@ import { PhoneCodeStep } from '../shared/PhoneCodeStep';
 import { Button } from '../../shared/components/Button';
 import { HoldTimer } from '../../shared/components/HoldTimer';
 import { TextField } from '../../shared/components/TextField';
+import { EmptyState } from '../../shared/components/ScreenState';
+import { localText } from '../../shared/i18n/localText';
 import { useI18n } from '../../shared/i18n/useI18n';
 
 interface BookingFlowModalProps {
-  slot: Slot;
-  doctor: Doctor;
-  clinic: Clinic;
+  slot: Schemas['Slot'];
+  doctor: Schemas['PublicDoctor'];
+  clinic: Schemas['ClinicCard'];
   onClose: () => void;
-  onBookingSuccess: (booking: Booking) => void;
+  onBookingSuccess: () => void;
 }
 
 export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
@@ -28,56 +36,47 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
   onClose,
   onBookingSuccess,
 }) => {
-  const { t, format } = useI18n();
-  const [holdToken, setHoldToken] = useState<string | null>(null);
-  const [holdEndsAt, setHoldEndsAt] = useState<number | null>(null);
-  const [holdError, setHoldError] = useState<string | null>(null);
-  const [isHolding, setIsHolding] = useState<boolean>(true);
+  const { t, format, language } = useI18n();
+  const { user } = useSession();
+  const { data: profile } = useProfile();
+  const hold = useHold(slot.id);
+  const signIn = usePatientSignIn();
+  const confirmBooking = useConfirmBooking();
+  const notice = useNotice('account_booking');
+  const [hasHoldEnded, setHasHoldEnded] = useState(false);
+  const holdToken = hold.data && !hasHoldEnded ? hold.data.holdToken : null;
 
   // Only a signed-in patient's own details are filled in. Everyone else starts with empty fields.
-  const currentUser = authService.getCurrentUser();
-  const patient = currentUser?.role === 'patient' ? currentUser : null;
-  const [patientName, setPatientName] = useState<string>(patient?.name ?? '');
-  const [patientPhone, setPatientPhone] = useState<string>(patient?.phone ?? '');
-  const [patientEmail, setPatientEmail] = useState<string>(patient?.email ?? '');
+  const [typedName, setPatientName] = useState<string | null>(null);
+  const [typedEmail, setPatientEmail] = useState<string | null>(null);
+  const [visitorPhone, setVisitorPhone] = useState('');
+  const patientName = typedName ?? profile?.name ?? '';
+  const patientEmail = typedEmail ?? profile?.email ?? '';
+  const patientPhone = profile?.phone ?? visitorPhone;
   const [dpdpConsentAgreed, setDpdpConsentAgreed] = useState<boolean>(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [isOffline, setIsOffline] = useState(false);
 
-  // The checked code. It counts only for the phone number it was sent to.
-  const [confirmedCode, setConfirmedCode] = useState<string | null>(null);
-  const isPhoneConfirmed = confirmedCode !== null || (patient !== null && patient.phone === patientPhone);
+  // The checked code of a person without an account. It counts only for the phone number it was sent to.
+  const [proof, setProof] = useState<PhoneProof | null>(null);
 
-  // Confirmed State
-  const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const confirmedBooking = confirmBooking.data ?? null;
+  const failure = hold.error ?? signIn.error ?? confirmBooking.error;
+  const problem = isOffline ? t('patient.booking.offline') : failure && errorText(t, failure);
 
-  const platformFee = 49;
-  const consultFee = slot.price || doctor.consultationFee || 800;
-  const totalAmount = consultFee + platformFee;
-
-  useEffect(() => {
-    initiateAtomicHold();
-  }, [slot.id]);
-
-  const initiateAtomicHold = async () => {
-    setIsHolding(true);
-    setHoldError(null);
-    const res = await dbService.holdSlot(slot.id, 300);
-    setIsHolding(false);
-    if (res.success && res.holdToken && res.expiresAt) {
-      setHoldToken(res.holdToken);
-      setHoldEndsAt(res.expiresAt);
-    } else {
-      setHoldError(res.error || t('common.error.holdFailed'));
-    }
+  const handleRetry = async () => {
+    signIn.reset();
+    confirmBooking.reset();
+    setIsOffline(false);
+    if (hold.data && !hasHoldEnded) return;
+    const result = await hold.refetch();
+    if (result.isSuccess) setHasHoldEnded(false);
   };
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!navigator.onLine) {
-      setHoldError(t('patient.booking.offline'));
-      return;
-    }
+    setIsOffline(!navigator.onLine);
+    if (!navigator.onLine) return;
     const errors: Record<string, string> = {};
 
     const nameVal = validation.name(patientName);
@@ -85,7 +84,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
 
     const phoneVal = validation.phone(patientPhone);
     if (!phoneVal.isValid) errors.phone = phoneVal.error;
-    else if (!isPhoneConfirmed) errors.phone = t('patient.booking.confirmPhoneFirst');
+    else if (!profile && !proof) errors.phone = t('patient.booking.confirmPhoneFirst');
 
     if (patientEmail && !validation.email(patientEmail).isValid) {
       errors.email = t('common.validation.emailInvalid');
@@ -101,43 +100,53 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
       return;
     }
 
-    if (!holdToken) {
-      setHoldError(t('common.error.holdExpired'));
-      return;
-    }
-
-    setIsSubmitting(true);
+    if (!holdToken) return;
     nativeFeedback.tap();
 
-    const result = await dbService.confirmBooking({
-      slotId: slot.id,
-      holdToken,
-      patientName: patientName.trim(),
-      patientPhone: patientPhone.trim(),
-      patientEmail: patientEmail.trim(),
-    });
-
-    setIsSubmitting(false);
-
-    if (result.success && result.booking) {
-      setConfirmedBooking(result.booking);
-      // The phone number was just checked, so the person can see this booking without a second code.
-      if (!patient && confirmedCode && !authService.loginCustomer(patientPhone, confirmedCode).success) {
-        authService.registerCustomer({ name: patientName, phone: patientPhone, email: patientEmail });
-      }
-      nativeFeedback.success();
-      try {
-        confetti({
-          particleCount: 90,
-          spread: 70,
-          origin: { y: 0.55 },
+    const name = patientName.trim();
+    const email = patientEmail.trim();
+    try {
+      // The API books only for a signed-in patient, so the account comes first.
+      if (!user && proof) {
+        await signIn.mutateAsync({
+          proof,
+          profile: {
+            name,
+            email,
+            adultConfirmed: true,
+            noticeVersion: notice.data?.version ?? '',
+            whatsappConsent: false,
+            locale: notice.data?.locale,
+          },
         });
-      } catch {}
-    } else {
-      setHoldError(result.error || t('patient.booking.failed'));
+      }
+      await confirmBooking.mutateAsync({
+        slotId: slot.id,
+        holdToken,
+        patientName: name,
+        patientPhone: patientPhone.trim(),
+        patientEmail: email,
+      });
+    } catch {
+      // The screen shows signIn.error or confirmBooking.error.
       nativeFeedback.error();
+      return;
     }
+    nativeFeedback.success();
+    void confetti({ particleCount: 90, spread: 70, origin: { y: 0.55 } });
   };
+
+  // Until UI-03, only the demo can book. Nobody should type their details for nothing.
+  if (hasCode(hold.error, 'NOT_CONNECTED')) {
+    return (
+      <EmptyState
+        icon={Calendar}
+        title={t('ui.notReady.title')}
+        text={t('ui.notReady.help')}
+        action={{ label: t('patient.booking.backToDoctor'), onPress: onClose }}
+      />
+    );
+  }
 
   return (
     <div className="w-full max-w-2xl mx-auto space-y-4 pb-12 animate-in fade-in-50 duration-200">
@@ -196,11 +205,11 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
             </div>
             <div className="flex items-center space-x-2 text-slate-600">
               <Building2 className="w-4 h-4 text-[#003d9b] shrink-0" />
-              <span className="truncate">{clinic.name} &bull; {clinic.area}</span>
+              <span className="truncate">{clinic.name}</span>
             </div>
             <div className="flex items-center space-x-2 text-slate-600">
               <Calendar className="w-4 h-4 text-[#003d9b] shrink-0" />
-              <span>{slot.date ? format.date(slot.date) : t('common.label.today')} &bull; {format.time(slot.startTime)}</span>
+              <span>{format.date(slot.startAt)} &bull; {format.timeOfDay(slot.startAt)}</span>
             </div>
             <div className="flex items-center space-x-2 text-slate-600">
               <User className="w-4 h-4 text-[#003d9b] shrink-0" />
@@ -212,7 +221,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
           <div className="space-y-2.5 pt-2">
             <button
               onClick={() => {
-                onBookingSuccess(confirmedBooking);
+                onBookingSuccess();
               }}
               className="w-full bg-[#003d9b] hover:bg-[#002d73] text-white font-bold py-3.5 rounded-2xl text-xs flex items-center justify-center space-x-2 shadow-lg shadow-[#003d9b]/25 active:scale-95 transition-all cursor-pointer"
             >
@@ -231,27 +240,27 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
         /* Review Booking Details Screen */
         <div className="bg-white border border-[#c3c6d6]/60 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xs">
           {/* Slot Held Timer Banner */}
-          {isHolding && <p role="status" className="text-sm font-semibold text-status-held-text">{t('patient.booking.holding')}</p>}
-          {holdEndsAt !== null && (
+          {hold.isFetching && <p role="status" className="text-sm font-semibold text-status-held-text">{t('patient.booking.holding')}</p>}
+          {hold.data && (
             <HoldTimer
-              endsAt={holdEndsAt}
+              endsAt={hold.data.expiresAt}
               onEnd={() => {
-                setHoldToken(null);
+                setHasHoldEnded(true);
                 nativeFeedback.warning();
               }}
               onChooseAgain={onClose}
             />
           )}
 
-          {holdError && (
+          {problem && (
             <div className="bg-rose-50 border border-rose-200 p-3.5 rounded-2xl text-xs text-rose-800 flex items-start space-x-2">
               <AlertCircle className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
               <div className="flex-1">
                 <span className="font-bold">{t('patient.booking.notice')} </span>
-                <span>{holdError}</span>
+                <span>{problem}</span>
                 <button
                   type="button"
-                  onClick={initiateAtomicHold}
+                  onClick={handleRetry}
                   className="block mt-1 text-xs text-[#003d9b] underline font-bold"
                 >
                   {t('patient.booking.retry')}
@@ -270,8 +279,8 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
                 </span>
               </div>
               <h4 className="text-sm font-extrabold text-[#0b1c30] mt-1 truncate">{doctor.name}</h4>
-              <p className="text-xs text-slate-600 truncate">{doctor.specialization}</p>
-              <p className="text-xs text-[#003d9b] font-semibold truncate mt-0.5">{clinic.name} &bull; {clinic.area}</p>
+              <p className="text-xs text-slate-600 truncate">{doctor.category ? localText(doctor.category, language) : doctor.specialisation}</p>
+              <p className="text-xs text-[#003d9b] font-semibold truncate mt-0.5">{clinic.name}</p>
             </div>
           </div>
 
@@ -283,7 +292,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
               </div>
               <div>
                 <span className="font-bold text-[#0b1c30] block text-xs sm:text-sm">
-                  {slot.date ? format.date(slot.date) : t('common.label.today')}, {format.time(slot.startTime)}
+                  {format.date(slot.startAt)}, {format.timeOfDay(slot.startAt)}
                 </span>
                 <span className="text-[11px] text-slate-600">{t('patient.booking.visitType')}</span>
               </div>
@@ -303,20 +312,27 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
               error={formErrors.name}
             />
 
-            <PhoneCodeStep
-              phone={patientPhone}
-              onPhoneChange={(phone) => {
-                setPatientPhone(phone);
-                setConfirmedCode(null);
-                if (formErrors.phone) setFormErrors({ ...formErrors, phone: '' });
-              }}
-              isConfirmed={isPhoneConfirmed}
-              onConfirmed={(code) => {
-                setConfirmedCode(code);
-                setFormErrors({ ...formErrors, phone: '' });
-              }}
-              error={formErrors.phone || undefined}
-            />
+            {profile ? (
+              <p className="text-sm">
+                {t('common.field.mobile')}: <strong>{profile.phone}</strong>
+              </p>
+            ) : (
+              <PhoneCodeStep
+                phone={visitorPhone}
+                onPhoneChange={(phone) => {
+                  setVisitorPhone(phone);
+                  setProof(null);
+                  if (formErrors.phone) setFormErrors({ ...formErrors, phone: '' });
+                }}
+                isConfirmed={proof !== null || user !== null}
+                onSignedIn={() => setFormErrors({ ...formErrors, phone: '' })}
+                onNewPatient={(checked) => {
+                  setProof(checked);
+                  setFormErrors({ ...formErrors, phone: '' });
+                }}
+                error={formErrors.phone || undefined}
+              />
+            )}
 
             <TextField
               label={t('common.field.emailOptional')}
@@ -330,19 +346,13 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
               error={formErrors.email}
             />
 
-            {/* Price Breakdown */}
+            {/* For information only. The patient pays at the clinic. */}
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 text-xs">
-              <div className="flex justify-between text-slate-600">
+              <div className="flex flex-wrap justify-between gap-x-4 text-sm text-slate-700">
                 <span>{t('common.field.fee')}</span>
-                <span className="font-semibold text-slate-800">{format.money(consultFee)}</span>
-              </div>
-              <div className="flex justify-between text-slate-600">
-                <span>{t('patient.booking.platformFee')}</span>
-                <span className="font-semibold text-slate-800">{format.money(platformFee)}</span>
-              </div>
-              <div className="flex justify-between border-t border-slate-200 pt-2 font-extrabold text-sm text-[#0b1c30]">
-                <span>{t('patient.booking.total')}</span>
-                <span className="text-[#003d9b]">{format.money(totalAmount)}</span>
+                <span className="font-semibold text-slate-800">
+                  {doctor.consultationFee == null ? t('patient.doctor.askFee') : t('patient.doctor.payAtClinic', { fee: format.money(doctor.consultationFee) })}
+                </span>
               </div>
             </div>
 
@@ -363,7 +373,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
             </div>
 
             {/* Confirm Action Button */}
-            <Button type="submit" isBusy={isSubmitting} disabled={!holdToken} className="w-full">{t('patient.booking.confirm')}</Button>
+            <Button type="submit" isBusy={signIn.isPending || confirmBooking.isPending} disabled={!holdToken} className="w-full">{t('patient.booking.confirm')}</Button>
           </form>
         </div>
       )}

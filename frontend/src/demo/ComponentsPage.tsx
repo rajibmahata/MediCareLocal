@@ -14,6 +14,7 @@ import { QueueRow, type QueueRowData } from '../shared/components/QueueRow';
 import { RatingSummary } from '../shared/components/RatingSummary';
 import { EmptyState, ErrorState, LoadingCards, OfflineState } from '../shared/components/ScreenState';
 import { SearchBox } from '../shared/components/SearchBox';
+import { SelectField } from '../shared/components/SelectField';
 import { SerialTicket, type SerialTicketData } from '../shared/components/SerialTicket';
 import { SlotGrid, type SlotChoice } from '../shared/components/SlotGrid';
 import { ALL_STATUSES, StatusBadge } from '../shared/components/StatusBadge';
@@ -31,13 +32,14 @@ const DAYS = [
   { date: '2026-12-23', freeCount: 0 },
   { date: '2026-12-24', freeCount: 9 },
   { date: '2026-12-25', freeCount: 0, isClosed: true },
+  { date: '2026-12-26' },
 ];
 const SLOTS: SlotChoice[] = [
-  { id: 's1', time: '09:00 AM', status: 'booked' },
-  { id: 's2', time: '09:30 AM', status: 'open' },
-  { id: 's3', time: '10:00 AM', status: 'held' },
-  { id: 's4', time: '10:30 AM', status: 'open' },
-  { id: 's5', time: '04:00 PM', status: 'open' },
+  { id: 's1', startAt: '2026-12-24T03:30:00Z', status: 'booked' },
+  { id: 's2', startAt: '2026-12-24T04:00:00Z' },
+  { id: 's3', startAt: '2026-12-24T04:30:00Z', status: 'held' },
+  { id: 's4', startAt: '2026-12-24T05:00:00Z' },
+  { id: 's5', startAt: '2026-12-24T10:30:00Z' },
 ];
 const nothing = () => {};
 
@@ -63,6 +65,7 @@ export const ComponentsPage: React.FC = () => {
   const [code, setCode] = useState('');
   const [query, setQuery] = useState('700019');
   const [onlyVerified, setOnlyVerified] = useState(true);
+  const [available, setAvailable] = useState('');
   const [day, setDay] = useState<string>(DAYS[0].date);
   const [slot, setSlot] = useState<string>('s2');
   const [week, setWeek] = useState(MONDAY);
@@ -70,12 +73,12 @@ export const ComponentsPage: React.FC = () => {
   const [openDialog, setOpenDialog] = useState<'normal' | 'danger' | null>(null);
 
   const clinic: ClinicCardData = {
-    name: t('preview.sample.clinic'), area: t('preview.sample.area'), isVerified: true, isOpenToday: true,
-    distanceKm: 1.2, doctorCount: 4, rating: 4.6, reviewCount: 128,
+    name: t('preview.sample.clinic'), distanceKm: 1.2, doctorCount: 4, nextFreeAt: '2026-12-24T04:00:00Z',
+    specialties: ['cat-cardio', 'cat-ped'].map((id) => ({ en: specialtyName({ id, name: '' }) })),
   };
   const doctor: DoctorCardData = {
-    name: t('preview.sample.doctor'), specialty: specialtyName({ id: 'cat-cardio', name: '' }), isVerified: true,
-    experienceYears: 14, fee: 800, rating: 4.8, reviewCount: 96, hiddenReviewCount: 2, nextFree: { date: '2026-12-24', time: '09:30 AM' },
+    name: t('preview.sample.doctor'), category: { en: specialtyName({ id: 'cat-cardio', name: '' }) },
+    ratingAverage: 4.8, ratingCount: 96, nextFreeAt: '2026-12-24T04:00:00Z',
   };
   const ticket: SerialTicketData = {
     token: 7, serialNumber: '#SL-4089', status: 'booked', patientName: t('preview.sample.patient'), doctorName: doctor.name,
@@ -113,7 +116,7 @@ export const ComponentsPage: React.FC = () => {
           <State name={t('preview.state.normal')}><TextField label={t('common.field.fullName')} value={name} onChange={setName} autoComplete="off" /></State>
           <State name={t('ui.field.optional')}><TextField label={t('common.field.email')} hint={t('clinic.addDoctor.linkedinHint')} isOptional value="" onChange={nothing} /></State>
           <State name={t('preview.state.error')}><TextField label={t('common.field.pinCode')} value="0123" onChange={nothing} error={t('common.validation.pinInvalid')} /></State>
-          <State name={t('preview.state.disabled')}><TextField label={t('common.field.area')} value={clinic.area} onChange={nothing} disabled /></State>
+          <State name={t('preview.state.disabled')}><TextField label={t('common.field.area')} value={t('preview.sample.area')} onChange={nothing} disabled /></State>
         </Grid>
       </Section>
 
@@ -128,7 +131,17 @@ export const ComponentsPage: React.FC = () => {
         <Grid>
           <State name={t('preview.state.normal')}><SearchBox label={t('patient.home.searchLabel')} placeholder={t('patient.home.searchPlaceholder')} value={query} onChange={setQuery} onSearch={nothing} /></State>
           <State name={t('preview.state.loading')}><SearchBox label={t('patient.home.searchLabel')} value="700019" onChange={nothing} onSearch={nothing} isBusy /></State>
+          <State name={t('preview.state.error')}><SearchBox label={t('patient.home.searchLabel')} value="70001" onChange={nothing} onSearch={nothing} error={t('common.validation.pinInvalid')} /></State>
         </Grid>
+      </Section>
+
+      <Section component="SelectField">
+        <SelectField
+          label={t('patient.filter.available')}
+          value={available}
+          onChange={setAvailable}
+          choices={[{ value: '', label: t('patient.filter.any') }, { value: 'today', label: t('common.label.today') }]}
+        />
       </Section>
 
       <Section component="FilterSheet">
@@ -144,7 +157,7 @@ export const ComponentsPage: React.FC = () => {
         <Grid>
           <State name={t('preview.state.normal')}><ClinicCard clinic={clinic} onOpen={nothing} /></State>
           <State name={t('preview.state.longName')}>
-            <ClinicCard clinic={{ ...clinic, name: t('preview.sample.longClinic'), isVerified: false, isOpenToday: false, distanceKm: undefined, reviewCount: 0 }} onOpen={nothing} />
+            <ClinicCard clinic={{ ...clinic, name: t('preview.sample.longClinic'), distanceKm: null, specialties: [], nextFreeAt: null }} onOpen={nothing} />
           </State>
           <State name={t('preview.state.loading')}><LoadingCards /></State>
         </Grid>
@@ -154,7 +167,7 @@ export const ComponentsPage: React.FC = () => {
         <Grid>
           <State name={t('preview.state.normal')}><DoctorCard doctor={doctor} onOpen={nothing} /></State>
           <State name={t('preview.state.longName')}>
-            <DoctorCard doctor={{ ...doctor, name: t('preview.sample.longDoctor'), isVerified: false, reviewCount: 0, nextFree: null }} onOpen={nothing} />
+            <DoctorCard doctor={{ ...doctor, name: t('preview.sample.longDoctor'), category: null, ratingAverage: null, ratingCount: 0, nextFreeAt: null }} onOpen={nothing} />
           </State>
         </Grid>
       </Section>

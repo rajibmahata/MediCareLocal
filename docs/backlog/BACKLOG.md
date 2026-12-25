@@ -31,7 +31,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | To do |
 | BOOK-07 | Suspension flags future bookings | backend-engineer | BOOK-06, CLINIC-02 | QA-CLINIC-04 | To do |
 | NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | Done |
-| NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | To do |
+| NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | Done |
 | NOTIF-03 | Templates and reminders | backend-engineer | NOTIF-02, BOOK-06 | QA-NOTIF-03 | To do |
 | REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | Done |
 | REV-02 | Reply, hide and show | backend-engineer | REV-01 | QA-REV-02, QA-REV-03 | Done |
@@ -41,10 +41,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | Done |
 | ADMIN-02 | Audit search and failed messages | backend-engineer | ADMIN-01, NOTIF-02 | QA-ADMIN-04 | To do |
 | MIG-01 | Remove medical data and demo shortcuts | frontend-engineer | INFRA-02 | QA-MIG-02 | Done |
-| MIG-02 | Data layer that can use the real API | frontend-engineer | MIG-01, AUTH-03 | QA-MIG-03 | To do |
+| MIG-02 | Data layer that can use the real API | frontend-engineer | MIG-01, AUTH-03 | QA-MIG-03 | Done |
 | MIG-03 | Delete the Express server and browser database | frontend-engineer | UI-03, UI-04, UI-05, UI-06, UI-07 | QA-MIG-04 | To do |
-| UI-01 | Shared components and languages | frontend-engineer | MIG-01 | QA-UI-01, QA-I18N-01, QA-I18N-02 | In progress |
-| UI-02 | Connect patient search, clinic and doctor screens | frontend-engineer | UI-01, MIG-02, SEARCH-02 | QA-UI-01 | To do |
+| UI-01 | Shared components and languages | frontend-engineer | MIG-01 | QA-UI-01, QA-I18N-01, QA-I18N-02 | Done |
+| UI-02 | Connect patient search, clinic and doctor screens | frontend-engineer | UI-01, MIG-02, SEARCH-02 | QA-UI-01 | Done |
 | UI-03 | Connect booking, my bookings and review screens | frontend-engineer | UI-02, BOOK-04, REV-01, AUTH-03 | QA-UI-02 | To do |
 | UI-04 | Connect the clinic portal | frontend-engineer | UI-01, MIG-02, BOOK-05, DOC-03, REV-02, AUTH-03 | QA-UI-03 | To do |
 | UI-05 | Connect the doctor portal | frontend-engineer | UI-01, MIG-02, BOOK-06, REV-02, AUTH-03 | QA-UI-04 | To do |
@@ -271,11 +271,11 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### NOTIF-02: Channels, consent and fallback
 
-- [ ] WhatsApp, SMS and email senders for the provider in D-11
-- [ ] Fallback rules of section 1
-- [ ] Delivery webhook with signature check
-- [ ] If D-11 is still open, build against the fake sender and say so
-- [ ] Every planner for patients asks PhoneChannel, proven again by QA-PRIV-02
+- [x] WhatsApp, SMS and email senders for the provider in D-11
+- [x] Fallback rules of section 1
+- [x] Delivery webhook with signature check
+- [x] If D-11 is still open, build against the fake sender and say so
+- [x] Every planner for patients asks PhoneChannel, proven again by QA-PRIV-02
 
 ### NOTIF-03: Templates and reminders
 
@@ -348,29 +348,30 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### MIG-02: Data layer that can use the real API
 
-- [ ] Screens call feature hooks, never dbService
-- [ ] Hooks use the .NET API. The demo data stays behind the same interface until MIG-03
-- [ ] Router with real addresses, and role guards from the login
-- [ ] Session handling: token in memory, refresh, logout
+- [x] Screens call feature hooks, never dbService
+- [x] Hooks use the .NET API. The demo data stays behind the same interface until MIG-03
+- [x] Router with real addresses, and role guards from the login
+- [x] Session handling: token in memory, refresh, logout
 
 ### MIG-03: Delete the Express server and browser database
 
+- [ ] A Playwright test on the local stack: a booking made in one browser appears in the clinic portal in another browser. This is the part of QA-MIG-03 that MIG-02 could not test, because the booking API did not exist
 - [ ] server.ts, src/server, db.ts, seedData.ts, authService.ts demo users and unused packages are gone
 - [ ] No test code or demo login is left in the production build
 - [ ] Old browser databases of people are deleted at start
 
 ### UI-01: Shared components and languages
 
-- [ ] Components of section 5 with all states, on one preview page
-- [ ] All text of the existing screens uses translation keys, in English, Hindi and Bengali, with a switch that is remembered
-- [ ] Tokens replace fixed colours in shared components
+- [x] Components of section 5 with all states, on one preview page
+- [x] All text of the existing screens uses translation keys, in English, Hindi and Bengali, with a switch that is remembered
+- [x] Tokens replace fixed colours in shared components
 
 ### UI-02: Connect patient search, clinic and doctor screens
 
-- [ ] Screens P1 to P4 with all states
-- [ ] Location refused still works by PIN
-- [ ] Filters are kept in the address, but never the location of the person. A location is sent with at most 3 decimals
-- [ ] The area that a name was matched with is shown (matchedArea)
+- [x] Screens P1 to P4 with all states
+- [x] Location refused still works by PIN
+- [x] Filters are kept in the address, but never the location of the person. A location is sent with at most 3 decimals
+- [x] The area that a name was matched with is shown (matchedArea)
 
 ### UI-03: Connect booking, my bookings and review screens
 

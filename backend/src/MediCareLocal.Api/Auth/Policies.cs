@@ -24,6 +24,9 @@ public static class Policies
     public const string AdminSupport = AdminPermissions.Support;
     public const string AdminPrivacy = AdminPermissions.Privacy;
 
+    /// <summary>No person: the messaging provider, which signs what it sends. See <see cref="Notifications.ProviderSignature"/>.</summary>
+    public const string ProviderSignature = "providerSignature";
+
     internal static readonly IReadOnlyDictionary<string, UserRole[]> Roles = new Dictionary<string, UserRole[]>
     {
         [Patient] = [UserRole.Patient],

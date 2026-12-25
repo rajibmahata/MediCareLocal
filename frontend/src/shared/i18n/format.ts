@@ -28,15 +28,17 @@ export function createFormatters(language: LanguageCode) {
     rating: (value: number) => number(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
     date: (value: string | number) => format(value, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
     shortDate: (value: string | number) => format(value, { day: 'numeric', month: 'short' }),
+    longWeekday: (value: string | number) => format(value, { weekday: 'long' }),
     weekday: (value: string | number) => format(value, { weekday: 'short' }),
     dateTime: (value: number) =>
       format(value, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }),
     clock: (value: string | number) => format(value, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }),
-    /** The time of a slot, saved as "09:30 AM". */
+    timeOfDay: (moment: string | number) => format(moment, { hour: '2-digit', minute: '2-digit', hour12: true }),
+    /** A time on the clock: "09:30 AM", or "09:30" with 24 hours. */
     time: (value: string) => {
-      const parts = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(value.trim());
+      const parts = /^(\d{1,2}):(\d{2})\s*([AP]M)?$/i.exec(value.trim());
       if (!parts) return value;
-      const hour = (Number(parts[1]) % 12) + (parts[3].toUpperCase() === 'PM' ? 12 : 0);
+      const hour = parts[3] ? (Number(parts[1]) % 12) + (parts[3].toUpperCase() === 'PM' ? 12 : 0) : Number(parts[1]);
       return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'UTC' }).format(
         Date.UTC(2000, 0, 1, hour, Number(parts[2])),
       );

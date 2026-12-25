@@ -90,6 +90,8 @@ The rules behind this are in the `booking-integrity` skill and in `WORKFLOWS.md`
 - One login starts one session family, on one device. The 7 days start again at every refresh. Role, clinic, permissions and status are read again too, so a suspended or closed account gets no new token.
 - The browser must refresh one at a time, also with several tabs open. Two refreshes with the same cookie look like a theft, and end the session.
 - Logout needs an access token that still works. The browser refreshes first when it is older, and never says "logged out" after a 401, because the cookie is then still valid.
+- `frontend/src/shared/session/apiSession.ts` does this. Login, refresh and logout run in one Web Lock for all tabs, and a `BroadcastChannel` message, without a token, tells the other tabs. When the answer of a refresh is lost on the way, the next refresh uses the old cookie and the person must log in again.
+- The role guards in `frontend/src/app/` only keep people out of screens. They protect no data.
 - Suspending staff (`StaffSuspension`), a new password, turning on the second factor and closing a patient account end all sessions (`UserSessions.EndAllAsync`). An access token that was given before works until it ends, 15 minutes at most.
 - The staff login answers `TOTP_SETUP_REQUIRED` or `TOTP_REQUIRED` until the second factor is there, and no token is given before. So the setup asks for the password again and not for a token. A second factor that is set up cannot be replaced with a password.
 - `LOGIN_FAILED` is the one answer for an unknown email, a wrong password, a wrong code and a locked account.

@@ -72,6 +72,9 @@ public static class DependencyInjection
                 }
             })
             .Validate(o => o.HasKnownProvider(), "Messaging:Provider is missing or unknown. The only one so far is fake.")
+            .Validate<IServiceProvider>(
+                (o, provider) => o.HasGoodWebhookSecret(provider.GetService<IHostEnvironment>()?.IsProduction() == true),
+                $"Messaging:WebhookSecret {KeyRules.Message}")
             .ValidateOnStart();
 
         services.AddSingleton<IMongoClient>(provider =>
@@ -125,6 +128,9 @@ public static class DependencyInjection
                 ActivatorUtilities.CreateInstance<FakeNotificationSender>(provider, channel));
         }
 
+        services.AddScoped<IDeliveryReports, MongoDeliveryReports>();
+        services.AddSingleton<IMessagingWebhook, SignedWebhook>();
+
         services.AddHealthChecks()
             .AddCheck<MongoHealthCheck>("mongodb", tags: [ReadyTag], timeout: HealthCheckTimeout)
             .AddCheck<RabbitHealthCheck>("rabbitmq", tags: [ReadyTag], timeout: HealthCheckTimeout);
@@ -154,6 +160,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationPlanner, ReviewPostedPlanner>();
         services.AddHostedService<OutboxPublisher>();
         services.AddHostedService<EventConsumer>();
+        services.AddHostedService<UndeliveredMessages>();
         return services;
     }
 }

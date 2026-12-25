@@ -2,6 +2,9 @@ using System.Globalization;
 using System.Text;
 using MediCareLocal.Application.Notifications;
 using MediCareLocal.Infrastructure.Messaging;
+using Microsoft.Extensions.DependencyInjection;
+using MongoDB.Bson;
+using MongoDB.Driver;
 
 namespace MediCareLocal.IntegrationTests.Notifications;
 
@@ -90,6 +93,29 @@ public sealed class NotificationDeliveryTests(SharedDependencies shared)
     }
 
     [Fact]
+    public async Task AWhatsappThatDoesNotArrive_BecomesAnSms()
+    {
+        var (whatsapp, sms) = (new ScriptedSender(NotificationChannel.Whatsapp), new ScriptedSender(NotificationChannel.Sms));
+        await using var worker = new TestWorker(shared, TestWorker.NewName(), sms, typeof(WhatsappPlanner), whatsapp: whatsapp);
+        await worker.StartAsync();
+        await worker.Confirm(BookingId(1));
+        await Eventually.IsTrue(async () => (await worker.All("notifications")).Count(record => record["status"] == "SENT") == 2);
+        Assert.Empty(sms.Messages);
+
+        // As if two minutes have passed.
+        await worker.Services.GetRequiredService<IMongoDatabase>().GetCollection<BsonDocument>("notifications").UpdateOneAsync(
+            Builders<BsonDocument>.Filter.Eq("channel", "WHATSAPP"),
+            Builders<BsonDocument>.Update.Set("fallbackAt", DateTime.UtcNow),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        await Eventually.IsTrue(async () => sms.Messages.Count == 1 && await worker.OutboxIsAll("SENT"));
+        Assert.Single(whatsapp.Messages);
+        Assert.Equal(
+            [("EMAIL", "SENT"), ("SMS", "SENT"), ("WHATSAPP", "FAILED")],
+            (await worker.All("notifications")).Select(record => (record["channel"].AsString, record["status"].AsString)).Order());
+    }
+
+    [Fact]
     public async Task AnEventThatNobodyKnows_AndABodyThatIsNotAnEvent_GoToTheDeadLetterQueueAtOnce()
     {
         await using var worker = new TestWorker(shared, TestWorker.NewName());
@@ -116,5 +142,15 @@ public sealed class NotificationDeliveryTests(SharedDependencies shared)
     {
         var result = await dependencies.Rabbit.ExecAsync(["rabbitmqctl", command], TestContext.Current.CancellationToken);
         Assert.Equal(0, result.ExitCode);
+    }
+
+    private sealed class WhatsappPlanner : INotificationPlanner
+    {
+        private readonly TestBookingPlanner _planner = new() { PhoneChannel = NotificationChannel.Whatsapp };
+
+        public string EventType => _planner.EventType;
+
+        public Task<IReadOnlyList<PlannedNotification>> PlanAsync(IReadOnlyDictionary<string, string> ids, CancellationToken cancellationToken) =>
+            _planner.PlanAsync(ids, cancellationToken);
     }
 }

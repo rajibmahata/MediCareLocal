@@ -33,6 +33,12 @@ const browserDialogs = {
   message: 'The browser writes the buttons of this window in its own language. Use ConfirmDialog or Toast.',
 };
 
+// The browser database of the demo. MIG-03 deletes it. Screens use the hooks in src/features.
+const browserDatabase = {
+  group: ['**/services/db', '**/services/authService'],
+  message: 'Use a hook from src/features/<name>/hooks.ts. The browser database is only for src/demo.',
+};
+
 export default tseslint.config(
   { ignores: ['build', 'dist', 'dist-demo', 'coverage', 'playwright-report', 'test-results', 'src/shared/api/schema.d.ts'] },
   ...tseslint.configs.recommended,
@@ -54,16 +60,24 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/demo/**', 'src/services/**', 'src/server/**', 'src/__tests__/**'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [browserDatabase] }] },
+  },
   ...features.map((name) => ({
     files: [`src/features/${name}/**/*.{ts,tsx}`],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: features
-          .filter((other) => other !== name)
-          .map((other) => ({
-            group: [`**/features/${other}`, `**/features/${other}/**`, `../${other}`, `../${other}/**`, `../../${other}/**`],
-            message: 'A feature must not import from another feature. Move shared code to src/shared/.',
-          })),
+        patterns: [
+          browserDatabase,
+          ...features
+            .filter((other) => other !== name)
+            .map((other) => ({
+              group: [`**/features/${other}`, `**/features/${other}/**`, `../${other}`, `../${other}/**`, `../../${other}/**`],
+              message: 'A feature must not import from another feature. Move shared code to src/shared/.',
+            })),
+        ],
       }],
     },
   })),

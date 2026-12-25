@@ -89,7 +89,7 @@ public static class UseCaseSetup
         services
             .AddScoped<ScheduleChanges>()
             .AddScoped<FillScheduleHandler>()
+            .AddScoped<RefreshRankingHandler>()
             .AddScoped<FreeExpiredHoldsHandler>()
-            .AddScoped<CloseDayHandler>()
-            .AddScoped<RefreshRankingHandler>();
+            .AddScoped<CloseDayHandler>();
 }

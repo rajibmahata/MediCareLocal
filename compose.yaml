@@ -74,6 +74,7 @@ services:
       <<: *backend-env
       ASPNETCORE_ENVIRONMENT: Production
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?}
+      Messaging__WebhookSecret: ${MESSAGING_WEBHOOK_SECRET:-}
     volumes:
       - certificates:/data/certificates
     healthcheck:

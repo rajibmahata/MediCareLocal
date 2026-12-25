@@ -13,4 +13,3 @@ GET /admin/audit
 GET /admin/notifications/failed
 POST /admin/notifications/{notificationId}/retry
 GET /admin/data-requests
-POST /webhooks/messaging
