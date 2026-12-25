@@ -50,6 +50,9 @@ public sealed class Booking(
     IReadOnlyList<StatusChange> history,
     string? rescheduledFrom = null)
 {
+    /// <summary>The visit is still to come, or is going on.</summary>
+    public static readonly IReadOnlyList<BookingStatus> Open = [BookingStatus.Confirmed, BookingStatus.Waiting, BookingStatus.InProgress];
+
     /// <summary>What becomes of a booking that is still open when its day is over.</summary>
     public static readonly IReadOnlyDictionary<BookingStatus, BookingStatus> AtDayEnd = new Dictionary<BookingStatus, BookingStatus>
     {
@@ -71,6 +74,9 @@ public sealed class Booking(
     ];
 
     private static readonly TimeSpan UndoTime = TimeSpan.FromSeconds(10);
+
+    /// <summary>Longer than the time to undo, so that an undo that is still being saved cannot meet a review.</summary>
+    private static readonly TimeSpan ReviewAfter = 2 * UndoTime;
 
     private static readonly TimeSpan ReviewTime = TimeSpan.FromDays(30);
 
@@ -105,6 +111,12 @@ public sealed class Booking(
     /// <summary>When the visit was marked as done. Empty when it is not.</summary>
     public DateTime? DoneAt => Status == BookingStatus.Done ? History[^1].At : null;
 
+    /// <summary>
+    /// The patient can cancel or move the booking until the visit starts. When the doctor changed the session there is
+    /// no visit that starts, so the patient has time until the day end closes the booking.
+    /// </summary>
+    public bool IsTooLateForPatient(DateTime now) => Status != BookingStatus.NeedsReschedule && Slot.StartAt <= now;
+
     public static Booking Confirm(
         string id,
         string patientId,
@@ -120,7 +132,7 @@ public sealed class Booking(
     /// The patient can review a visit that is done, for 30 days. It starts when the front desk can no longer take the
     /// tap back, because a review stays. Whether there is a review already is not known here.
     /// </summary>
-    public bool IsInReviewTime(DateTime now) => DoneAt is { } done && now > done + UndoTime && now <= done + ReviewTime;
+    public bool IsInReviewTime(DateTime now) => DoneAt is { } done && now > done + ReviewAfter && now <= done + ReviewTime;
 
     /// <returns>False when the status does not allow it. Then nothing has changed.</returns>
     public bool Cancel(DateTime now)
@@ -144,6 +156,19 @@ public sealed class Booking(
         }
 
         Add(BookingStatus.Rescheduled, now);
+        return true;
+    }
+
+    /// <summary>The doctor changed the session, so the patient must pick a new time or cancel.</summary>
+    /// <returns>False when the status does not allow it. Then nothing has changed.</returns>
+    public bool AskForNewTime(DateTime now)
+    {
+        if (Status != BookingStatus.Confirmed)
+        {
+            return false;
+        }
+
+        Add(BookingStatus.NeedsReschedule, now);
         return true;
     }
 

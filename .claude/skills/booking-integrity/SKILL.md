@@ -59,6 +59,7 @@ return await session.WithTransactionAsync((s, token) => ConfirmAsync(s, command,
 - Reschedule needs a valid hold on the new slot first. If anything fails, the old booking stays as it was. Like confirm, it writes the patient, so it collides with other bookings of the patient.
 - `BookingCancellation` is the one place that closes a booking and frees its slot. `HeldSlotBooking` is the one place that turns a hold into a booking.
 - A cancelled booking keeps its serial number. Never use a number again.
+- `ScheduleChanges.CancelWithBookingsAsync` is the one place that cancels sessions with bookings.
 - Session change: refuse if any booking is WAITING or IN_PROGRESS. Every status change also updates `queueVersion` on the session document (`IBookingRepository.SaveStatusAsync` does it), so a parallel change conflicts and is tried again.
 
 ## Overlapping sessions

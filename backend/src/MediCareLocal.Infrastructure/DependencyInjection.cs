@@ -156,6 +156,7 @@ public static class DependencyInjection
         services.AddScoped<BookingMessages>();
         services.AddScoped<INotificationPlanner, BookingConfirmedPlanner>();
         services.AddScoped<INotificationPlanner, BookingCancelledPlanner>();
+        services.AddScoped<INotificationPlanner, ScheduleChangedPlanner>();
         services.AddScoped<INotificationPlanner, ReviewRequestPlanner>();
         services.AddScoped<INotificationPlanner, ReviewPostedPlanner>();
         services.AddHostedService<OutboxPublisher>();

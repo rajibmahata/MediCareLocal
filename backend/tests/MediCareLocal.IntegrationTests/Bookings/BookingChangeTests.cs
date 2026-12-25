@@ -249,7 +249,6 @@ public sealed class BookingChangeTests : IAsyncLifetime
     [InlineData(BookingStatus.Cancelled, 60)]
     [InlineData(BookingStatus.Rescheduled, 60)]
     [InlineData(BookingStatus.Confirmed, -1)]
-    [InlineData(BookingStatus.NeedsReschedule, -1)]
     public async Task Reschedule_WhenTheOldVisitDoesNotAllowIt_ChangesNothing(BookingStatus status, int minutes)
     {
         var booking = await BookingData.SaveBooking(_database, _patient, DateTime.UtcNow.AddMinutes(minutes), status);

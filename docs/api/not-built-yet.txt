@@ -1,8 +1,6 @@
 # Operations of openapi.yaml that the API does not have yet.
 # The contract check in the backend tests reads this file. Remove a line when its endpoint is built.
 
-GET /sessions/{sessionId}/change-preview
-POST /sessions/{sessionId}/cancel
 GET /me
 PATCH /me
 GET /me/data-requests

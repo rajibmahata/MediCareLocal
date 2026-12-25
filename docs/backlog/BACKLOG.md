@@ -28,7 +28,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | Done |
 | BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | Done |
 | BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | Done |
-| BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | To do |
+| BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | Done |
 | BOOK-07 | Suspension flags future bookings | backend-engineer | BOOK-06, CLINIC-02 | QA-CLINIC-04 | To do |
 | NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | Done |
 | NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | Done |
@@ -242,11 +242,11 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-06: Doctor changes a session
 
-- [ ] Preview gives the number of affected bookings
-- [ ] Change, slots, bookings and events in one transaction
-- [ ] Refused while a patient is waiting or in progress
-- [ ] A session that is cancelled here gets the cancelReason BY_HAND, so that the worker does not create it again
-- [ ] A new weekly pattern or a day off can cancel sessions with bookings and flags them, instead of the SESSION_IN_USE of BOOK-01
+- [x] Preview gives the number of affected bookings
+- [x] Change, slots, bookings and events in one transaction
+- [x] Refused while a patient is waiting or in progress
+- [x] A session that is cancelled here gets the cancelReason BY_HAND, so that the worker does not create it again
+- [x] A new weekly pattern or a day off can cancel sessions with bookings and flags them, instead of the SESSION_IN_USE of BOOK-01
 
 ### BOOK-07: Suspension flags future bookings
 
@@ -379,19 +379,21 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Hold timer uses the server time
 - [ ] Time taken and hold expired both offer the next times
 - [ ] Playwright test from PIN to serial number
+- [ ] The link of a message, /bookings#token=..., opens the booking after the login (getBookingByLink)
 - [ ] The review link /bookings?review={bookingId} opens the review form after the login
 - [ ] The review form shows the notice of public_review and saves the consent before the review, and a review without a name shows a translated text instead
-- [ ] The link of a message, /bookings#token=..., opens the booking after the login (getBookingByLink)
 
 ### UI-04: Connect the clinic portal
 
 - [ ] Screens C1 to C7
+- [ ] The reviews screen uses GET /reviews, warns against names of patients and medical details in a reply, and offers no reply when canReply is false
 - [ ] Day screen refreshes at least every 15 seconds and shows when it is out of date
 - [ ] In for a patient who was not marked as waiting: the API needs WAITING before IN_PROGRESS, so decide how one tap does both and how undo works then
 
 ### UI-05: Connect the doctor portal
 
 - [ ] Screens D1 to D5, with DoctorPortal.tsx split into parts
+- [ ] The reviews screen uses GET /reviews, warns against names of patients and medical details in a reply, and offers no reply when canReply is false
 - [ ] Affected patients shown before saving
 - [ ] Calendar file for the calendar of the doctor
 - [ ] After the first login the doctor is asked for the consent staff_account, and link requests of clinics can be accepted and refused

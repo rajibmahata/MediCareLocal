@@ -1,6 +1,7 @@
 using MediCareLocal.Application.Bookings;
 using MediCareLocal.Domain.Auth;
 using MediCareLocal.Domain.Bookings;
+using MediCareLocal.Domain.Schedules;
 using MediCareLocal.Infrastructure.Access;
 using MediCareLocal.Infrastructure.Auth;
 using MediCareLocal.Infrastructure.Mongo.Transactions;
@@ -40,6 +41,12 @@ internal sealed class QueueRepository(IMongoDatabase database, MongoSession sess
 
         var found = await _bookings.Find(session.ForRead(), OwnBooking(id)).FirstOrDefaultAsync(cancellationToken);
         return found is null ? null : BookingRepository.ToBooking(found);
+    }
+
+    public Task<bool> IsSessionOpenAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        var id = ObjectId.Parse(sessionId);
+        return _sessions.Find(session.ForRead(), stored => stored.Id == id && stored.Status == SessionStatus.Open).AnyAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<Booking>> FindLeftOpenAsync(DateOnly today, int most, CancellationToken cancellationToken)

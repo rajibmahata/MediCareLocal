@@ -403,7 +403,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getWeeklyPattern"];
-        /** Replaces the weekly pattern. Its sessions of the next 30 days change at once, and the worker adds the later ones */
+        /** Replaces the weekly pattern. Its sessions of the next 30 days change at once, and the worker adds the later ones. Bookings of a session that ends become NEEDS_RESCHEDULE, and the patients are told */
         put: operations["setWeeklyPattern"];
         post?: never;
         delete?: never;
@@ -439,7 +439,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** The doctor is not at this clinic on this date. Cancels its sessions there. Doing it twice changes nothing */
+        /** The doctor is not at this clinic on this date. Cancels its sessions there. Their bookings become NEEDS_RESCHEDULE, and the patients are told. Doing it twice changes nothing */
         put: operations["addDayOff"];
         post?: never;
         /** Brings back the sessions of the weekly pattern on this date. Doing it twice changes nothing */
@@ -474,6 +474,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** What cancelling this session would do. canChange is false when it is over or cancelled, and while a patient is WAITING or IN_PROGRESS */
         get: operations["previewSessionChange"];
         put?: never;
         post?: never;
@@ -492,6 +493,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Cancels the session, also while it is going on. Its bookings become NEEDS_RESCHEDULE, and the patients are told. The weekly pattern does not bring it back. Doing it twice changes nothing */
         post: operations["cancelSession"];
         delete?: never;
         options?: never;
@@ -578,7 +580,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancels a booking and frees its time. A patient can do it until the visit starts. Cancelling again gives the same answer and changes nothing */
+        /** Cancels a booking and frees its time. A patient can do it until the visit starts, or until the end of the day while the booking is NEEDS_RESCHEDULE. Cancelling again gives the same answer and changes nothing */
         post: operations["cancelBooking"];
         delete?: never;
         options?: never;
@@ -2537,7 +2539,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            /** @description INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else, or two lines overlap. SESSION_IN_USE when a session that ends has bookings */
+            /** @description INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else, or two lines overlap. SESSION_IN_USE while a patient of a session that ends is WAITING or IN_PROGRESS */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2593,7 +2595,7 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
-            /** @description INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SESSION_IN_USE when a session of that date has bookings */
+            /** @description INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SESSION_IN_USE while a patient of that date is WAITING or IN_PROGRESS */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2744,7 +2746,17 @@ export interface operations {
                 };
                 content?: never;
             };
-            409: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description SESSION_IN_USE while a patient is WAITING or IN_PROGRESS. INVALID_STATE_CHANGE when the session is over */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["Error"];
         };
     };
     listFreeSlots: {
@@ -3023,7 +3035,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
-            /** @description INVALID_STATE_CHANGE when the visit has started, is over or was moved */
+            /** @description INVALID_STATE_CHANGE when the visit has started and is not NEEDS_RESCHEDULE, is over or was moved */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3082,7 +3094,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
-            /** @description INVALID_STATE_CHANGE when the old visit has started, is over, or was cancelled or moved. HOLD_INVALID and SLOT_UNAVAILABLE as in confirmBooking. The old booking stays as it was */
+            /** @description INVALID_STATE_CHANGE when the old visit has started and is not NEEDS_RESCHEDULE, is over, or was cancelled or moved. HOLD_INVALID and SLOT_UNAVAILABLE as in confirmBooking. The old booking stays as it was */
             409: {
                 headers: {
                     [name: string]: unknown;

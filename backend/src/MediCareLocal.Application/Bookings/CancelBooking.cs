@@ -7,7 +7,8 @@ namespace MediCareLocal.Application.Bookings;
 
 /// <summary>
 /// Cancels a booking for its patient or its clinic, and frees the time. The patient can do it until the visit
-/// starts. The clinic can also cancel later, for a patient who leaves before being called in.
+/// starts, or until the day end when the doctor changed the session. The clinic can also cancel later, for a patient
+/// who leaves before being called in.
 /// </summary>
 public sealed class CancelBookingHandler(
     IUnitOfWork unitOfWork, IBookingRepository bookings, BookingCancellation cancellation, ICaller caller, TimeProvider time)
@@ -35,7 +36,7 @@ public sealed class CancelBookingHandler(
         }
 
         var now = time.GetUtcNow().UtcDateTime;
-        if (caller.Tenant.Type == TenantType.Patient && booking.Slot.StartAt <= now)
+        if (caller.Tenant.Type == TenantType.Patient && booking.IsTooLateForPatient(now))
         {
             return BookingErrors.Started;
         }

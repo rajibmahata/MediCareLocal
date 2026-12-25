@@ -56,6 +56,8 @@ public static class UseCaseSetup
             .AddScoped<SetWeeklyPatternHandler>()
             .AddScoped<SetDayOffHandler>()
             .AddScoped<CreateSessionHandler>()
+            .AddScoped<PreviewSessionChangeHandler>()
+            .AddScoped<CancelSessionHandler>()
             .AddScoped<HoldSlotHandler>()
             .AddScoped<ReleaseHoldHandler>()
             .AddScoped<ConfirmBookingHandler>()

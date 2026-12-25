@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using MediCareLocal.Application.Auth;
+using MediCareLocal.Application.Notifications;
 using MediCareLocal.Application.Privacy;
 using MediCareLocal.Domain;
 using MediCareLocal.Domain.Auth;
@@ -390,6 +391,53 @@ public sealed class ReviewTests : IAsyncLifetime
         Assert.Equal((channel, to, "review_request"), (message["channel"].AsString, message["to"].AsString, message["template"].AsString));
         Assert.Contains($"/bookings?review={booking.Id}", message["text"].AsString, StringComparison.Ordinal);
         Assert.Contains("do not include medical details", message["text"].AsString, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReviewLink_WhenWhatsappFails_GoesByEmailAndNeverBySms()
+    {
+        await TenantCases.SaveConsent(_database, _patient, ConsentPurposes.WhatsappMessages);
+        var sms = new ScriptedSender(NotificationChannel.Sms);
+        var whatsapp = new ScriptedSender(NotificationChannel.Whatsapp) { Answer = () => Task.FromResult(SendResult.Rejected("INVALID_NUMBER")) };
+        var booking = await Done();
+        await using var worker = new TestWorker(_shared, _name, sms, whatsapp: whatsapp);
+        await worker.StartAsync();
+        await worker.Confirm(booking.Id.ToString(), "REVIEW_REQUEST");
+        await Eventually.IsTrue(async () => (await worker.All("notifications")).Exists(record => record["channel"] == "EMAIL" && record["status"] == "SENT"));
+
+        var email = worker.Services.GetServices<INotificationSender>().OfType<ScriptedSender>().Single(sender => sender.Channel == NotificationChannel.Email);
+        Assert.Equal(BookingData.PatientEmail, Assert.Single(email.Messages).To);
+        Assert.Single(whatsapp.Messages);
+        Assert.Empty(sms.Messages);
+        Assert.DoesNotContain(await worker.All("notifications"), record => record["channel"] == "SMS");
+    }
+
+    [Fact]
+    public async Task ReviewLink_WhenTheVisitIsReviewedBeforeTheEmailIsTriedAgain_IsNotSent()
+    {
+        await TenantCases.SaveConsent(_database, _patient, ConsentPurposes.WhatsappMessages);
+        var sms = new ScriptedSender(NotificationChannel.Sms);
+        var whatsapp = new ScriptedSender(NotificationChannel.Whatsapp);
+        var booking = await Done();
+        await using var worker = new TestWorker(_shared, _name, sms, whatsapp: whatsapp);
+        var email = worker.Services.GetServices<INotificationSender>().OfType<ScriptedSender>().Single(sender => sender.Channel == NotificationChannel.Email);
+        (whatsapp.Answer, email.Answer) = (Fail, Fail);
+        await using var scope = worker.NewScope();
+        var deliver = scope.ServiceProvider.GetRequiredService<DeliverEvent>();
+        var ids = new Dictionary<string, string> { ["bookingId"] = booking.Id.ToString() };
+
+        Assert.Equal(DeliveryOutcome.Retry, await deliver.RunAsync(new DeliverEventCommand("event-1", "REVIEW_REQUEST", ids, 0), Cancel));
+        using var review = await Submit(booking, 5);
+        Assert.Equal(DeliveryOutcome.Done, await deliver.RunAsync(new DeliverEventCommand("event-1", "REVIEW_REQUEST", ids, 1), Cancel));
+
+        Assert.Single(whatsapp.Messages);
+        Assert.Single(email.Messages);
+        Assert.Empty(sms.Messages);
+        Assert.Equal(
+            [("EMAIL", "SKIPPED"), ("WHATSAPP", "FAILED")],
+            (await worker.All("notifications")).Select(record => (record["channel"].AsString, record["status"].AsString)).Order());
+
+        static Task<SendResult> Fail() => Task.FromResult(SendResult.Failed("PROVIDER_UNAVAILABLE"));
     }
 
     [Fact]
