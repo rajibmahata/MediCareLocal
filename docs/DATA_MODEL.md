@@ -65,7 +65,7 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `_id` = `serial:{doctorId}:{clinicId}:{serviceDate}`, `value`. Increased inside the booking transaction.
 
 ### reviews
-`bookingId`, `patientId`, `doctorId`, `clinicId`, `rating` (1 to 5), `text` P, `authorDisplayName`, `visible`, `hiddenAt`, `hiddenBy`, `reply { text, by, at }`
+`bookingId`, `patientId`, `doctorId`, `clinicId`, `rating` (1 to 5), `text` P (null), `authorDisplayName` P (null), `visible`, `hiddenAt`, `hiddenBy`, `reply { text, by, at }`. The text and the name become null when the patient withdraws the consent `public_review`
 
 ### staffUsers
 `email` P, `passwordHash`, `role` (ROOT_ADMIN, ADMIN, CLINIC_ADMIN, FRONT_DESK, DOCTOR), `clinicId`, `doctorId`, `permissions[]`, `totpSecret` (encrypted), `totpConfirmedAt` (the second factor counts from here on), `totpLastStep` (no code works twice), `failedLogins`, `lockedUntil`, `status` (ACTIVE, SUSPENDED). The email is in lower case. `passwordHash` is empty until the invitation is accepted.
@@ -158,6 +158,7 @@ One document for each setting, with `updatedBy`.
 | bookings | `patientId, idempotencyKey` unique | Safe retry |
 | reviews | `bookingId` unique | BR-6 |
 | reviews | `doctorId, visible, createdAt desc` | Public list |
+| reviews | `patientId` | Withdrawal of the consent, export and erasure |
 | patients | `phone` unique, where `status` is ACTIVE | Login |
 | consents | `subjectId, subjectType, purpose, grantedAt desc` | Latest answer |
 | consents | `subjectId, subjectType, purpose, noticeVersion, locale` unique, where `withdrawnAt` is null | No double consent |

@@ -3,6 +3,7 @@ using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Doctors;
 using MediCareLocal.Application.Privacy;
+using MediCareLocal.Application.Reviews;
 using MediCareLocal.Application.Schedules;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -53,6 +54,7 @@ public static class UseCaseSetup
             .AddScoped<ListMyBookingsHandler>()
             .AddScoped<BookingCancellation>()
             .AddScoped<ChangeBookingStatusHandler>()
+            .AddScoped<SubmitReviewHandler>()
             .AddScoped<UserSessions>()
             .AddScoped<StaffSuspension>()
             .AddScoped<RefreshSessionHandler>()

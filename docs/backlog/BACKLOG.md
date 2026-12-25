@@ -33,7 +33,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | Done |
 | NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | To do |
 | NOTIF-03 | Templates and reminders | backend-engineer | NOTIF-02, BOOK-06 | QA-NOTIF-03 | To do |
-| REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | To do |
+| REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | Done |
 | REV-02 | Reply, hide and show | backend-engineer | REV-01 | QA-REV-02, QA-REV-03 | To do |
 | PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | Done |
 | PRIV-02 | Export and erasure | backend-engineer | PRIV-01, REV-01, NOTIF-01 | QA-PRIV-03, QA-PRIV-04 | To do |
@@ -284,11 +284,11 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### REV-01: Submit a review
 
-- [ ] Own DONE booking, once, within 30 days
-- [ ] The review link (REVIEW_REQUEST) is sent for every way to DONE: the tap, the correction of a no-show and the day end. It waits until the 10 seconds to undo are over, and is not sent when the booking is no longer DONE
-- [ ] Rating totals and rankScore change in the same transaction
-- [ ] Public name is first name and last initial
-- [ ] Withdrawing the consent public_review removes the text and keeps the rating, in SetConsentHandler
+- [x] Own DONE booking, once, within 30 days
+- [x] The review link (REVIEW_REQUEST) is sent for every way to DONE: the tap, the correction of a no-show and the day end. It waits until the 10 seconds to undo are over, and is not sent when the booking is no longer DONE
+- [x] Rating totals and rankScore change in the same transaction
+- [x] Public name is first name and last initial
+- [x] Withdrawing the consent public_review removes the text and keeps the rating, in SetConsentHandler
 
 ### REV-02: Reply, hide and show
 
@@ -296,6 +296,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Rating does not change on hide
 - [ ] Profile returns the hidden count
 - [ ] No delete endpoint
+- [ ] The public list, GET /public/doctors/{slug}/reviews, shows only visible reviews of a visible doctor, and the reply
 
 ### PRIV-01: Consent records
 
@@ -373,6 +374,8 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Hold timer uses the server time
 - [ ] Time taken and hold expired both offer the next times
 - [ ] Playwright test from PIN to serial number
+- [ ] The review link /bookings?review={bookingId} opens the review form after the login
+- [ ] The review form shows the notice of public_review and saves the consent before the review, and a review without a name shows a translated text instead
 
 ### UI-04: Connect the clinic portal
 

@@ -5,11 +5,14 @@ namespace MediCareLocal.Application.Bookings;
 
 /// <summary>
 /// Everything here takes part in the transaction of the unit of work, apart from the methods that start with Read.
-/// Those reach only bookings of the patient, doctor or clinic that calls. The others get the id of the patient
-/// from the use case.
+/// Those, and <see cref="FindOwnAsync"/>, reach only bookings of the patient, doctor or clinic that calls. The others
+/// get the id of the patient from the use case.
 /// </summary>
 public interface IBookingRepository
 {
+    /// <summary>A booking of the patient, doctor or clinic that calls.</summary>
+    Task<Booking?> FindOwnAsync(string bookingId, CancellationToken cancellationToken);
+
     Task<Booking?> FindByKeyAsync(string patientId, string idempotencyKey, CancellationToken cancellationToken);
 
     /// <summary>How many confirmed bookings of the patient start after this moment.</summary>
@@ -40,4 +43,9 @@ public interface IBookingRepository
 }
 
 /// <summary>A booking with the names that people see.</summary>
-public sealed record BookingView(Booking Booking, string DoctorName, string ClinicName, ClinicAddress ClinicAddress);
+/// <param name="Booking">The visit.</param>
+/// <param name="DoctorName">As it is now.</param>
+/// <param name="ClinicName">As it is now.</param>
+/// <param name="ClinicAddress">As it is now.</param>
+/// <param name="CanReview">The visit is done, not longer than 30 days ago, and has no review.</param>
+public sealed record BookingView(Booking Booking, string DoctorName, string ClinicName, ClinicAddress ClinicAddress, bool CanReview);

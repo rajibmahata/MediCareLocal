@@ -33,6 +33,7 @@ public sealed class ChangeBookingStatusHandler(
             return NotFound;
         }
 
+        var request = booking.DoneAt is null ? null : BookingEvents.ReviewRequest(booking);
         var now = time.GetUtcNow().UtcDateTime;
         if (!(command.Undo ? booking.UndoInQueue(command.Status, now) : booking.MoveInQueue(command.Status, now)))
         {
@@ -48,6 +49,17 @@ public sealed class ChangeBookingStatusHandler(
         // An undo removes the change from the booking, so the audit log is the only place that still has it.
         var action = command.Undo ? "BOOKING_STATUS_UNDONE" : BookingAudit.ActionOf(booking.Status);
         transaction.Audit(new AuditEntry(action, "booking", booking.Id, "status"));
+        if (request is not null)
+        {
+            // Otherwise the patient gets the link twice when the visit is done again.
+            transaction.TakeBack(request);
+        }
+
+        if (booking.DoneAt is not null)
+        {
+            transaction.Publish(BookingEvents.ReviewRequest(booking));
+        }
+
         return Result.Success();
     }
 }

@@ -30,4 +30,10 @@ public interface ITransaction
 
     /// <summary>Adds an event for the worker. This is the only way to send a message to people.</summary>
     void Publish(OutboxEvent outboxEvent);
+
+    /// <summary>
+    /// Removes an event that was published earlier with the same type, ids and <see cref="OutboxEvent.NotBefore"/>.
+    /// Only for an event that still waits for its time.
+    /// </summary>
+    void TakeBack(OutboxEvent outboxEvent);
 }

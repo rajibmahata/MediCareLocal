@@ -65,6 +65,8 @@ public sealed class Booking(
 
     private static readonly TimeSpan UndoTime = TimeSpan.FromSeconds(10);
 
+    private static readonly TimeSpan ReviewTime = TimeSpan.FromDays(30);
+
     public string Id { get; } = id;
 
     public string PatientId { get; } = patientId;
@@ -90,9 +92,18 @@ public sealed class Booking(
     /// <summary>The slot belongs to this booking, so nobody else can book it.</summary>
     public bool KeepsSlot => Status is BookingStatus.Confirmed or BookingStatus.Waiting or BookingStatus.InProgress or BookingStatus.Done;
 
+    /// <summary>When the visit was marked as done. Empty when it is not.</summary>
+    public DateTime? DoneAt => Status == BookingStatus.Done ? History[^1].At : null;
+
     public static Booking Confirm(
         string id, string patientId, BookedSlot slot, int serialNumber, BookingFor bookingFor, string idempotencyKey, DateTime now) =>
         new(id, patientId, slot, serialNumber, bookingFor, idempotencyKey, [new StatusChange(BookingStatus.Confirmed, now)]);
+
+    /// <summary>
+    /// The patient can review a visit that is done, for 30 days. It starts when the front desk can no longer take the
+    /// tap back, because a review stays. Whether there is a review already is not known here.
+    /// </summary>
+    public bool IsInReviewTime(DateTime now) => DoneAt is { } done && now > done + UndoTime && now <= done + ReviewTime;
 
     /// <returns>False when the status does not allow it. Then nothing has changed.</returns>
     public bool Cancel(DateTime now)

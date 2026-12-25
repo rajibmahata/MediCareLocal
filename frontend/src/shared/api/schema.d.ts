@@ -622,6 +622,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** One for each visit that is done, for 30 days. Needs the consent public_review. The text is public, so ask for no medical details */
         post: operations["submitReview"];
         delete?: never;
         options?: never;
@@ -1058,7 +1059,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "RATE_LIMITED" | "PROFILE_REQUIRED" | "OTP_INVALID" | "LOGIN_FAILED" | "TOTP_REQUIRED" | "TOTP_SETUP_REQUIRED" | "LINK_INVALID" | "PASSWORD_LEAKED" | "REGISTRATION_NUMBER_REQUIRED" | "REASON_REQUIRED" | "INVALID_STATE_CHANGE" | "OWNER_NOT_CONFIRMED" | "DOCTOR_NOT_CONFIRMED" | "CERTIFICATE_MISSING" | "SCHEDULE_OVERLAP" | "SESSION_IN_USE" | "SLOT_UNAVAILABLE" | "HOLD_INVALID" | "HOLD_EXPIRED" | "HOLD_LIMIT_REACHED" | "BOOKING_LIMIT_REACHED" | "REVIEW_NOT_ALLOWED" | "HIDE_LIMIT_REACHED" | "IN_USE" | "LAST_ROOT_ADMIN" | "FILE_NOT_ACCEPTED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "RATE_LIMITED" | "PROFILE_REQUIRED" | "OTP_INVALID" | "LOGIN_FAILED" | "TOTP_REQUIRED" | "TOTP_SETUP_REQUIRED" | "LINK_INVALID" | "PASSWORD_LEAKED" | "REGISTRATION_NUMBER_REQUIRED" | "REASON_REQUIRED" | "INVALID_STATE_CHANGE" | "OWNER_NOT_CONFIRMED" | "DOCTOR_NOT_CONFIRMED" | "CERTIFICATE_MISSING" | "SCHEDULE_OVERLAP" | "SESSION_IN_USE" | "SLOT_UNAVAILABLE" | "HOLD_INVALID" | "HOLD_EXPIRED" | "HOLD_LIMIT_REACHED" | "BOOKING_LIMIT_REACHED" | "REVIEW_NOT_ALLOWED" | "CONSENT_REQUIRED" | "HIDE_LIMIT_REACHED" | "IN_USE" | "LAST_ROOT_ADMIN" | "FILE_NOT_ACCEPTED" | "INTERNAL_ERROR";
         Phone: string;
         PinCode: string;
         /** @enum {string} */
@@ -1391,7 +1392,9 @@ export interface components {
         Review: {
             id: string;
             rating: number;
+            /** @description Plain text. Escape it. Empty when there is none, or when the patient has withdrawn the consent */
             text?: string;
+            /** @description First name and last initial. Empty when the patient has withdrawn the consent */
             author: string;
             /** Format: date-time */
             createdAt: string;
@@ -2906,7 +2909,7 @@ export interface operations {
             content: {
                 "application/json": {
                     rating: number;
-                    text?: string;
+                    text?: string | null;
                 };
             };
         };
@@ -2920,7 +2923,19 @@ export interface operations {
                     "application/json": components["schemas"]["Review"];
                 };
             };
-            409: components["responses"]["Error"];
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description REVIEW_NOT_ALLOWED when the visit is not done, was done more than 30 days ago, or has a review. CONSENT_REQUIRED when the patient has not given the consent public_review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
         };
     };
     listPublicReviews: {

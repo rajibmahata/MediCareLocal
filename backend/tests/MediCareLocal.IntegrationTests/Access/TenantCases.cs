@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using MediCareLocal.Domain;
 using MediCareLocal.Domain.Auth;
+using MediCareLocal.Domain.Bookings;
 using MediCareLocal.Domain.Clinics;
 using MediCareLocal.Domain.Doctors;
 using MediCareLocal.Domain.Privacy;
@@ -272,6 +273,22 @@ internal static class TenantCases
             };
             return new TenantAttempt(booking.Id.ToString(), arrival);
         }),
+
+        new("submitReview", StrangerGets.NotFound, async (database, owner, caller) =>
+        {
+            await SaveActiveLink(database, owner);
+            await BookingData.SavePatient(database, owner.PatientId);
+            await SaveConsent(database, owner, ConsentPurposes.PublicReview);
+            if (caller.PatientId != owner.PatientId)
+            {
+                await BookingData.SavePatient(database, caller.PatientId);
+                await SaveConsent(database, caller, ConsentPurposes.PublicReview);
+            }
+
+            var booking = await BookingData.SaveBooking(database, owner, DateTime.UtcNow, BookingStatus.Done);
+            var review = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/bookings/{booking.Id}/review") { Content = JsonContent.Create(new { rating = 5 }) };
+            return new TenantAttempt(booking.Id.ToString(), review);
+        }),
     ];
 
     /// <summary>Endpoints that need no case, each with the reason. Keep it short: every line is a place that nobody checks.</summary>
@@ -324,7 +341,7 @@ internal static class TenantCases
         return session;
     }
 
-    private static async Task<ConsentDocument> SaveConsent(IMongoDatabase database, TenantOwner owner)
+    internal static async Task<ConsentDocument> SaveConsent(IMongoDatabase database, TenantOwner owner, string? purpose = null)
     {
         var isPatient = owner.Role == UserRole.Patient;
         var now = DateTime.UtcNow;
@@ -333,7 +350,7 @@ internal static class TenantCases
             Id = ObjectId.Parse(EntityId.New()),
             SubjectType = isPatient ? ConsentSubject.Patient : ConsentSubject.Staff,
             SubjectId = ObjectId.Parse(owner.UserId),
-            Purpose = isPatient ? ConsentPurposes.WhatsappMessages : ConsentPurposes.StaffAccount,
+            Purpose = purpose ?? (isPatient ? ConsentPurposes.WhatsappMessages : ConsentPurposes.StaffAccount),
             NoticeVersion = $"version-{EntityId.New()}",
             Locale = Locale.En,
             GrantedAt = now,

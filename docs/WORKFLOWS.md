@@ -176,11 +176,18 @@ A failed message is retried 5 times with growing delays, then moves to a dead le
 
 ## 8. Reviews
 
-1. When a booking becomes DONE, the patient gets a review link, valid for 30 days.
+1. When a booking becomes DONE, the patient gets a review link, valid for 30 days from that moment.
 2. One rating, with optional text.
-3. The rating total changes in the same transaction.
+3. The rating total and the rank score of the doctor change in the same transaction.
 4. The doctor or clinic can reply, or hide.
 5. A hide uses one of 10. The 11th returns `HIDE_LIMIT_REACHED`. Showing it again is allowed and does not give the hide back.
+
+- The link goes out one minute after the tap, so it is not sent for a tap that was taken back. It is also sent when a no-show is corrected and when the day end closes a visit that had started. Between 9 pm and 8 am it waits until 8 am.
+- Refused with `REVIEW_NOT_ALLOWED`: a visit that is not DONE, whose DONE can still be taken back (10 seconds), was done more than 30 days ago, or has a review. The booking of somebody else is not found.
+- The patient first gives the consent `public_review`, otherwise the answer is `CONSENT_REQUIRED`. It is also needed for a rating without text, because the name is shown with it.
+- The public name is the first name and the first letter of the last name, such as Meena D. It is stored with the review, so a later change of the name does not change it.
+- A review cannot be changed or taken back. When the patient withdraws `public_review`, or closes the account, the text and the name are removed and the rating stays.
+- The doctor and the clinic get an email about a new review. The text is not in it, because it may have medical details.
 
 ## 9. Data requests
 

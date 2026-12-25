@@ -26,9 +26,7 @@ public sealed record BookingResponse(
     string ClinicName,
     AddressModel ClinicAddress,
     [property: JsonConverter(typeof(UpperSnakeCaseEnum<BookingFor>))] BookingFor BookingFor,
-
-    // Reviews come with REV-01.
-    bool CanReview = false)
+    bool CanReview)
 {
     internal static BookingResponse From(BookingView view) => new(
         view.Booking.Id,
@@ -39,7 +37,8 @@ public sealed record BookingResponse(
         view.DoctorName,
         view.ClinicName,
         AddressModel.From(view.ClinicAddress),
-        view.Booking.BookingFor);
+        view.Booking.BookingFor,
+        view.CanReview);
 }
 
 public sealed record BookingPageResponse(BookingResponse[] Items, string? NextCursor)

@@ -62,10 +62,10 @@
     { "id": "NOTIF-03", "phase": 1, "title": "Templates and reminders", "agent": "backend-engineer", "deps": ["NOTIF-02", "BOOK-06"], "docs": ["NOTIFICATIONS.md"], "qa": ["QA-NOTIF-03"], "status": "todo",
       "acceptance": ["All events of section 2 in three languages, with versions", "Missing variable fails a test, not a message", "Reminder the evening before, inside allowed hours"] },
 
-    { "id": "REV-01", "phase": 1, "title": "Submit a review", "agent": "backend-engineer", "deps": ["BOOK-05"], "docs": ["WORKFLOWS.md"], "qa": ["QA-REV-01"], "status": "todo",
+    { "id": "REV-01", "phase": 1, "title": "Submit a review", "agent": "backend-engineer", "deps": ["BOOK-05"], "docs": ["WORKFLOWS.md"], "qa": ["QA-REV-01"], "status": "done",
       "acceptance": ["Own DONE booking, once, within 30 days", "The review link (REVIEW_REQUEST) is sent for every way to DONE: the tap, the correction of a no-show and the day end. It waits until the 10 seconds to undo are over, and is not sent when the booking is no longer DONE", "Rating totals and rankScore change in the same transaction", "Public name is first name and last initial", "Withdrawing the consent public_review removes the text and keeps the rating, in SetConsentHandler"] },
     { "id": "REV-02", "phase": 1, "title": "Reply, hide and show", "agent": "backend-engineer", "deps": ["REV-01"], "docs": ["WORKFLOWS.md", "DECISIONS.md"], "qa": ["QA-REV-02", "QA-REV-03"], "status": "todo",
-      "acceptance": ["Limit enforced by a conditional atomic update on the doctor", "Rating does not change on hide", "Profile returns the hidden count", "No delete endpoint"] },
+      "acceptance": ["Limit enforced by a conditional atomic update on the doctor", "Rating does not change on hide", "Profile returns the hidden count", "No delete endpoint", "The public list, GET /public/doctors/{slug}/reviews, shows only visible reviews of a visible doctor, and the reply"] },
 
     { "id": "PRIV-01", "phase": 1, "title": "Consent records", "agent": "backend-engineer", "deps": ["AUTH-01"], "docs": ["SECURITY_PRIVACY.md"], "qa": ["QA-PRIV-01", "QA-PRIV-02"], "status": "done",
       "acceptance": ["Purposes of section 3, versioned notices by language", "Withdraw works at once and starts the right effect"] },
@@ -92,7 +92,7 @@
     { "id": "UI-02", "phase": 1, "title": "Connect patient search, clinic and doctor screens", "agent": "frontend-engineer", "deps": ["UI-01", "MIG-02", "SEARCH-02"], "docs": ["DESIGN_BRIEF.md", "api/openapi.yaml"], "qa": ["QA-UI-01"], "status": "todo",
       "acceptance": ["Screens P1 to P4 with all states", "Location refused still works by PIN", "Filters are kept in the address"] },
     { "id": "UI-03", "phase": 1, "title": "Connect booking, my bookings and review screens", "agent": "frontend-engineer", "deps": ["UI-02", "BOOK-04", "REV-01", "AUTH-03"], "docs": ["DESIGN_BRIEF.md", "WORKFLOWS.md"], "qa": ["QA-UI-02"], "status": "todo",
-      "acceptance": ["Screens P5 to P8", "Hold timer uses the server time", "Time taken and hold expired both offer the next times", "Playwright test from PIN to serial number"] },
+      "acceptance": ["Screens P5 to P8", "Hold timer uses the server time", "Time taken and hold expired both offer the next times", "Playwright test from PIN to serial number", "The review link /bookings?review={bookingId} opens the review form after the login", "The review form shows the notice of public_review and saves the consent before the review, and a review without a name shows a translated text instead"] },
     { "id": "UI-04", "phase": 1, "title": "Connect the clinic portal", "agent": "frontend-engineer", "deps": ["UI-01", "MIG-02", "BOOK-05", "DOC-03", "REV-02", "AUTH-03"], "docs": ["DESIGN_BRIEF.md"], "qa": ["QA-UI-03"], "status": "todo",
       "acceptance": ["Screens C1 to C7", "Day screen refreshes at least every 15 seconds and shows when it is out of date", "In for a patient who was not marked as waiting: the API needs WAITING before IN_PROGRESS, so decide how one tap does both and how undo works then"] },
     { "id": "UI-05", "phase": 1, "title": "Connect the doctor portal", "agent": "frontend-engineer", "deps": ["UI-01", "MIG-02", "BOOK-06", "REV-02", "AUTH-03"], "docs": ["DESIGN_BRIEF.md"], "qa": ["QA-UI-04"], "status": "todo",

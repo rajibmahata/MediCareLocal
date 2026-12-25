@@ -565,12 +565,17 @@ paths:
     post:
       tags: [reviews]
       operationId: submitReview
+      summary: One for each visit that is done, for 30 days. Needs the consent public_review. The text is public, so ask for no medical details
       x-policy: patient
       parameters: [{ $ref: '#/components/parameters/BookingId' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [rating], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, text: { type: string, maxLength: 1000 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [rating], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, text: { type: [string, 'null'], maxLength: 1000 } } } } } }
       responses:
         '201': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/Review' } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'REVIEW_NOT_ALLOWED when the visit is not done, was done more than 30 days ago, or has a review. CONSENT_REQUIRED when the patient has not given the consent public_review', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
   /public/doctors/{slug}/reviews:
     get:
       tags: [reviews]
@@ -950,6 +955,7 @@ components:
         - HOLD_LIMIT_REACHED
         - BOOKING_LIMIT_REACHED
         - REVIEW_NOT_ALLOWED
+        - CONSENT_REQUIRED
         - HIDE_LIMIT_REACHED
         - IN_USE
         - LAST_ROOT_ADMIN
@@ -1109,7 +1115,7 @@ components:
     BookingStatus: { type: string, enum: [CONFIRMED, WAITING, IN_PROGRESS, DONE, NO_SHOW, CANCELLED, NEEDS_RESCHEDULE, RESCHEDULED] }
     Booking: { type: object, required: [id, serialNumber, status, startAt, doctorName, clinicName], properties: { id: { type: string }, serialNumber: { type: integer }, status: { $ref: '#/components/schemas/BookingStatus' }, startAt: { type: string, format: date-time }, serviceDate: { type: string, format: date }, doctorName: { type: string }, clinicName: { type: string }, clinicAddress: { $ref: '#/components/schemas/Address' }, bookingFor: { type: string, enum: [SELF, FAMILY] }, canReview: { type: boolean } } }
     QueueItem: { type: object, required: [bookingId, serialNumber, status, startAt, patientName], properties: { bookingId: { type: string }, serialNumber: { type: integer }, status: { $ref: '#/components/schemas/BookingStatus' }, startAt: { type: string, format: date-time }, patientName: { type: string, description: Empty when the account of the patient is closed }, phoneLast4: { type: string, description: Missing when the account of the patient is closed } } }
-    Review: { type: object, required: [id, rating, author, createdAt, visible], properties: { id: { type: string }, rating: { type: integer }, text: { type: string }, author: { type: string }, createdAt: { type: string, format: date-time }, visible: { type: boolean }, reply: { type: [object, 'null'], properties: { text: { type: string }, at: { type: string, format: date-time } } } } }
+    Review: { type: object, required: [id, rating, author, createdAt, visible], properties: { id: { type: string }, rating: { type: integer }, text: { type: string, description: 'Plain text. Escape it. Empty when there is none, or when the patient has withdrawn the consent' }, author: { type: string, description: 'First name and last initial. Empty when the patient has withdrawn the consent' }, createdAt: { type: string, format: date-time }, visible: { type: boolean }, reply: { type: [object, 'null'], properties: { text: { type: string }, at: { type: string, format: date-time } } } } }
     Patient: { type: object, required: [id, name, email, phone, locale], properties: { id: { type: string }, name: { type: string }, email: { type: string }, phone: { type: string }, locale: { $ref: '#/components/schemas/Locale' } } }
     ConsentPurpose: { type: string, enum: [account_booking, whatsapp_messages, public_review, staff_account] }
     Consent: { type: object, required: [purpose, noticeVersion, granted], properties: { purpose: { $ref: '#/components/schemas/ConsentPurpose' }, noticeVersion: { type: string }, granted: { type: boolean }, grantedAt: { type: string, format: date-time }, withdrawnAt: { type: [string, 'null'], format: date-time } } }

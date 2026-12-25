@@ -2,6 +2,7 @@ using FluentValidation;
 using MediCareLocal.Application.Auth;
 using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Results;
+using MediCareLocal.Application.Reviews;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Domain;
 using MediCareLocal.Domain.Auth;
@@ -33,6 +34,7 @@ public sealed class SetConsentHandler(
     StaffConsent staffConsent,
     UserSessions sessions,
     BookingCancellation bookings,
+    IReviewRepository reviews,
     ICaller caller,
     TimeProvider time)
 {
@@ -112,6 +114,15 @@ public sealed class SetConsentHandler(
             consent.Withdraw(now);
             await consents.SaveAsync(consent, cancellationToken);
             transaction.Audit(new AuditEntry("CONSENT_WITHDRAWN", "consent", consent.Id, "withdrawnAt"));
+        }
+
+        if (withdrawn.Any(consent => consent.Purpose == ConsentPurposes.PublicReview))
+        {
+            // The rating stays, so nobody can take back a bad one, or repeat it.
+            foreach (var reviewId in await reviews.RemoveTextsAsync(patientId, cancellationToken))
+            {
+                transaction.Audit(new AuditEntry("REVIEW_TEXT_REMOVED", "review", reviewId, "text", "authorDisplayName"));
+            }
         }
 
         if (await patients.FindAsync(patientId, cancellationToken) is { Status: PatientStatus.Active } patient)

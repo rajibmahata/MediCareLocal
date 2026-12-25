@@ -398,7 +398,48 @@ public sealed class QueueTests : IAsyncLifetime
             ["BOOKING_CANCELLED", "BOOKING_DONE", "BOOKING_NO_SHOW", "BOOKING_NO_SHOW"],
             (await All("auditLogs")).Select(entry => entry["action"].AsString)
                 .Where(action => action.StartsWith("BOOKING_", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
-        Assert.Empty(await All("outbox"));
+
+        // Only the visit that is done now gets a message.
+        var done = stored.Single(booking => booking["status"] == "DONE" && booking["statusHistory"].AsBsonArray.Count == 2);
+        AssertRequest(Assert.Single(await All("outbox")), done["_id"].AsObjectId, Now.AddMinutes(1));
+    }
+
+    [Theory]
+    [InlineData(BookingStatus.InProgress)]
+    [InlineData(BookingStatus.NoShow)]
+    public async Task Done_SendsTheReviewLinkAMinuteLater(BookingStatus before)
+    {
+        var id = (await Save(before, Now)).Id;
+
+        using var done = await Change(id.ToString(), "DONE");
+
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        AssertRequest(Assert.Single(await All("outbox")), id, Now.AddMinutes(1));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    public async Task Done_TakenBackAndDoneAgain_SendsOneReviewLink(int hours)
+    {
+        // Also in the evening, when both links would wait for the same morning.
+        _time.Pass(TimeSpan.FromHours(hours));
+        var id = (await Save(BookingStatus.InProgress, Now)).Id;
+        var other = (await Save(BookingStatus.InProgress, Now)).Id;
+        using var otherDone = await Change(other.ToString(), "DONE");
+        using var done = await Change(id.ToString(), "DONE");
+        _time.Pass(TimeSpan.FromSeconds(3));
+        using var undone = await Change(id.ToString(), "DONE", undo: true);
+
+        Assert.Equal(HttpStatusCode.OK, undone.StatusCode);
+        Assert.Equal(other, Assert.Single(await All("outbox"))["payload"]["bookingId"].AsObjectId);
+
+        using var again = await Change(id.ToString(), "DONE");
+
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        var sent = await All("outbox");
+        Assert.Equal([other, id], sent.Select(request => request["payload"]["bookingId"].AsObjectId));
+        AssertRequest(sent[1], id, hours == 0 ? Now.AddMinutes(1) : IndiaTime.ToUtc(IndiaTime.DateOf(Now).AddDays(1), new TimeOnly(8, 0)));
     }
 
     [Fact]
@@ -459,6 +500,13 @@ public sealed class QueueTests : IAsyncLifetime
         _time.Pass(TimeSpan.FromDays(1));
         using var late = await Change(second, "DONE");
         await ApiErrorTests.ReadError(late, HttpStatusCode.Conflict, "INVALID_STATE_CHANGE");
+    }
+
+    private static void AssertRequest(BsonDocument sent, ObjectId bookingId, DateTime at)
+    {
+        Assert.Equal("REVIEW_REQUEST", sent["type"].AsString);
+        Assert.Equal(new BsonDocument("bookingId", bookingId), sent["payload"].AsBsonDocument);
+        Assert.Equal(at, sent["nextAttemptAt"].ToUniversalTime());
     }
 
     private static async Task<HttpResponseMessage[]> AtOnce<T>(IEnumerable<T> all, Func<T, Task<HttpResponseMessage>> send)

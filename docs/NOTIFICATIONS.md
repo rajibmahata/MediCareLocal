@@ -8,7 +8,7 @@
 - Email is always sent too when an address exists.
 - One message for each event, person and channel. The unique index enforces it.
 - Never include the specialty, a health detail, or a full phone number.
-- Reminders are not sent between 9 pm and 8 am. Booking and schedule messages are sent at any time.
+- Reminders and review links are not sent between 9 pm and 8 am in India. An event with `NotBefore` waits in the outbox until its time. Booking and schedule messages are sent at any time.
 - SMS in India needs a registered sender and approved templates (DLT). WhatsApp templates need approval as well. Store the provider template id in `templates`.
 
 ## 2. Events and recipients
@@ -39,10 +39,15 @@ About the clinic events:
 
 DOCTOR_DECIDED goes to the doctor and to the ACTIVE clinics with an ACTIVE link. It is told only while it is the latest decision and the doctor still has that status, and never to a doctor who has not opened the invitation.
 
+About the review events:
+
+- REVIEW_REQUEST goes to WhatsApp with the consent `whatsapp_messages`, and otherwise by email, never by SMS. It is saved with the DONE of a booking and waits a minute. When the front desk takes the tap back, the event is removed. It is skipped when the booking is no longer DONE, when there is a review already, and when the account is closed.
+- REVIEW_POSTED goes to the clinic of the visit, unless it has closed, and to a doctor who has opened the invitation. It has no text, no stars and no name of the patient.
+
 About the booking events:
 
 - They are told only while the booking still has that status, and never to a patient whose account is closed. A clinic that has closed gets nothing.
-- The day end job sends no message, also when it cancels a booking that waited for a new time (WORKFLOWS section 5).
+- The day end job sends only REVIEW_REQUEST, for a visit that had started. It sends no message when it cancels a booking that waited for a new time (WORKFLOWS section 5).
 - The messages to the clinic do not name the patient. The clinic sees the name after the login.
 
 ## 3. Starter templates in English
@@ -89,6 +94,11 @@ Hindi and Bengali versions need a native reader before approval.
 
 **review_request**
 > How was your visit to {clinicName}? Leave a rating: {link}. Please do not include medical details.
+
+**review_posted, email**
+> Subject: New review for {doctorName}
+>
+> Hello, a patient has left a review for {doctorName}. Read it here: {link}
 
 **clinic_approved, email**
 > Subject: {clinicName} is now live

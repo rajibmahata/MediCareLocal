@@ -46,7 +46,7 @@ internal sealed class MongoUnitOfWork(IMongoDatabase database, MongoSession sess
             return result;
         }
 
-        if (transaction.Entries.Count == 0 && (session.HasWritten || transaction.Events.Count > 0))
+        if (transaction.Entries.Count == 0 && (session.HasWritten || transaction.Events.Count + transaction.TakenBack.Count > 0))
         {
             throw new InvalidOperationException("Every write is audited. Call Audit in the unit of work.");
         }
@@ -79,6 +79,15 @@ internal sealed class MongoUnitOfWork(IMongoDatabase database, MongoSession sess
                 cancellationToken: cancellationToken);
         }
 
+        foreach (var takenBack in transaction.TakenBack)
+        {
+            var (type, payload, notBefore) = (takenBack.Type, PayloadOf(takenBack), takenBack.NotBefore);
+            await database.GetCollection<OutboxDocument>(OutboxDocument.Collection).DeleteManyAsync(
+                handle,
+                stored => stored.Status == OutboxStatus.Pending && stored.NextAttemptAt == notBefore && stored.Type == type && stored.Payload == payload,
+                cancellationToken: cancellationToken);
+        }
+
         if (transaction.Events.Count > 0)
         {
             await database.GetCollection<OutboxDocument>(OutboxDocument.Collection).InsertManyAsync(
@@ -87,9 +96,9 @@ internal sealed class MongoUnitOfWork(IMongoDatabase database, MongoSession sess
                 {
                     EventId = Guid.CreateVersion7(time.GetUtcNow()).ToString(),
                     Type = outboxEvent.Type,
-                    Payload = new BsonDocument(outboxEvent.Ids.Select(id => new BsonElement(id.Key, BsonId.From(id.Value)))),
+                    Payload = PayloadOf(outboxEvent),
                     Status = OutboxStatus.Pending,
-                    NextAttemptAt = now,
+                    NextAttemptAt = outboxEvent.NotBefore ?? now,
                     CreatedAt = now,
                     UpdatedAt = now,
                 }),
@@ -97,14 +106,21 @@ internal sealed class MongoUnitOfWork(IMongoDatabase database, MongoSession sess
         }
     }
 
+    private static BsonDocument PayloadOf(OutboxEvent outboxEvent) =>
+        new(outboxEvent.Ids.Select(id => new BsonElement(id.Key, BsonId.From(id.Value))));
+
     private sealed class Transaction : ITransaction
     {
         public List<AuditEntry> Entries { get; } = [];
 
         public List<OutboxEvent> Events { get; } = [];
 
+        public List<OutboxEvent> TakenBack { get; } = [];
+
         public void Audit(AuditEntry entry) => Entries.Add(entry);
 
         public void Publish(OutboxEvent outboxEvent) => Events.Add(outboxEvent);
+
+        public void TakeBack(OutboxEvent outboxEvent) => TakenBack.Add(outboxEvent);
     }
 }
