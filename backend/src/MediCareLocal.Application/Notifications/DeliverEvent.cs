@@ -54,16 +54,20 @@ public sealed partial class DeliverEvent(
 
     /// <summary>
     /// The planner chooses the channel for the first try. After that the message stays with it, and only goes from
-    /// WhatsApp to SMS, never back.
+    /// WhatsApp to its fallback, never back.
     /// </summary>
     private async Task<DeliveryOutcome> DeliverToPhoneAsync(
         DeliverEventCommand command, PlannedNotification notification, CancellationToken cancellationToken)
     {
         var channel = await log.FindPhoneChannelAsync(command.EventId, notification.Recipient, cancellationToken) ?? notification.Channel;
+        var fallback = notification.Fallback ?? notification.Through(NotificationChannel.Sms);
+        if (channel != NotificationChannel.Whatsapp)
+        {
+            return await DeliverAsync(command, fallback, cancellationToken);
+        }
+
         var outcome = await DeliverAsync(command, notification.Through(channel), cancellationToken);
-        return channel == NotificationChannel.Whatsapp && outcome is DeliveryOutcome.GiveUp
-            ? await DeliverAsync(command, notification.Through(NotificationChannel.Sms), cancellationToken)
-            : outcome;
+        return outcome is DeliveryOutcome.GiveUp ? await DeliverAsync(command, fallback, cancellationToken) : outcome;
     }
 
     private async Task<DeliveryOutcome> DeliverAsync(

@@ -42,7 +42,7 @@ DOCTOR_DECIDED goes to the doctor and to the ACTIVE clinics with an ACTIVE link.
 
 About the review events:
 
-- REVIEW_REQUEST goes to WhatsApp with the consent `whatsapp_messages`, and otherwise by email, never by SMS. It is saved with the DONE of a booking and waits a minute. When the front desk takes the tap back, the event is removed. It is skipped when the booking is no longer DONE, when there is a review already, and when the account is closed.
+- REVIEW_REQUEST goes to WhatsApp with the consent `whatsapp_messages`, and otherwise by email, never by SMS. When WhatsApp fails, it goes by email. It is saved with the DONE of a booking and waits a minute. When the front desk takes the tap back, the event is removed. It is skipped when the booking is no longer DONE, when there is a review already, and when the account is closed.
 - REVIEW_POSTED goes to the clinic of the visit, unless it has closed, and to a doctor who has opened the invitation. It has no text, no stars and no name of the patient.
 
 About the booking events:
@@ -229,11 +229,11 @@ To add an event, write an `INotificationPlanner` and register it in `AddNotifica
 
 ### From WhatsApp to SMS
 
-- WhatsApp gets one try. When it fails, for any reason, the SMS goes out at once. Both attempts are stored, each in its own record of `notifications`.
+- WhatsApp gets one try. When it fails, for any reason, the SMS goes out at once. A message that is never sent by SMS has an email instead (`PlannedNotification.Fallback`), as REVIEW_REQUEST has. Both attempts are stored, each in its own record of `notifications`.
 - When the provider accepted it, `fallbackAt` is set to 2 minutes later. The worker looks every 10 seconds. A message that has not arrived by then becomes FAILED with `NOT_DELIVERED`, and its event goes back to the outbox in the same transaction. The planner runs again, so no SMS is sent about a booking that has changed.
 - After the first try the message stays with its channel, and only goes from WhatsApp to SMS, never back. So a consent that changes between two tries does not send the message twice. The next event asks `PhoneChannel` again.
 - An outbox record that went back becomes SENT again, also when another message of the event had failed for good. So a list of failed messages reads `notifications`, and the outbox only for events without a planner.
-- A FAILED WhatsApp record with an SMS record next to it is not a lost message. A list of failed messages must leave it out.
+- A FAILED WhatsApp record with an SMS record, or the email of a fallback, next to it is not a lost message. A list of failed messages must leave it out.
 
 ### Delivery reports
 

@@ -32,9 +32,16 @@ public sealed class PlannedNotification
 
     public string? SkipReason { get; private init; }
 
+    /// <summary>What to send when WhatsApp fails. Empty for the same text by SMS.</summary>
+    public PlannedNotification? Fallback { get; private init; }
+
     public static PlannedNotification Send(
-        Recipient recipient, NotificationChannel channel, OutgoingMessage message, int templateVersion) =>
-        new(recipient, channel) { Message = message, TemplateVersion = templateVersion };
+        Recipient recipient,
+        NotificationChannel channel,
+        OutgoingMessage message,
+        int templateVersion,
+        PlannedNotification? fallback = null) =>
+        new(recipient, channel) { Message = message, TemplateVersion = templateVersion, Fallback = fallback };
 
     /// <param name="recipient">Who gets nothing.</param>
     /// <param name="channel">The channel that is not used.</param>

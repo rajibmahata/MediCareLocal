@@ -44,16 +44,20 @@ public sealed class ReviewRequestPlanner(
             return [PlannedNotification.Skip(recipient, channel, "ALREADY_REVIEWED")];
         }
 
-        var message = new OutgoingMessage
-        {
-            To = isWhatsapp ? patient.Phone : patient.Email,
-            Template = "review_request",
-            Locale = "en",
-            Subject = isWhatsapp ? null : $"How was your visit to {view.ClinicName}?",
-            Text = $"How was your visit to {view.ClinicName}? Leave a rating: {app.PublicUrl}/bookings?review={view.Booking.Id}. "
-                + "Please do not include medical details.",
-        };
-        return [PlannedNotification.Send(recipient, channel, message, TemplateVersion)];
+        var text = $"How was your visit to {view.ClinicName}? Leave a rating: {app.PublicUrl}/bookings?review={view.Booking.Id}. "
+            + "Please do not include medical details.";
+        var email = Plan(NotificationChannel.Email, patient.Email, $"How was your visit to {view.ClinicName}?");
+
+        // Never by SMS, also when WhatsApp fails (docs/NOTIFICATIONS.md, section 2).
+        return [isWhatsapp ? Plan(NotificationChannel.Whatsapp, patient.Phone, subject: null, email) : email];
+
+        PlannedNotification Plan(NotificationChannel through, string to, string? subject, PlannedNotification? fallback = null) =>
+            PlannedNotification.Send(
+                recipient,
+                through,
+                new OutgoingMessage { To = to, Template = "review_request", Locale = "en", Subject = subject, Text = text },
+                TemplateVersion,
+                fallback);
     }
 }
 
