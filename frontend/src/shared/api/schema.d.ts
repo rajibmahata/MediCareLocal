@@ -549,6 +549,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bookings/by-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The booking of a link in a message. The link alone shows nothing, because the patient of the booking must log in with an OTP */
+        get: operations["getBookingByLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bookings/{bookingId}/cancel": {
         parameters: {
             query?: never;
@@ -558,6 +575,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Cancels a booking and frees its time. A patient can do it until the visit starts. Cancelling again gives the same answer and changes nothing */
         post: operations["cancelBooking"];
         delete?: never;
         options?: never;
@@ -574,6 +592,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Moves a booking to another time of the same doctor at the same clinic. Needs a hold on the new time. The answer is a new booking with a new serial number, and the old one is RESCHEDULED */
         post: operations["rescheduleBooking"];
         delete?: never;
         options?: never;
@@ -2867,7 +2886,65 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            429: components["responses"]["Error"];
+            /** @description Too many requests from this address, or too many new bookings with this phone in 24 hours */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getBookingByLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The part of the address after #token= */
+                "X-Booking-Link": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The booking */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            /** @description LINK_INVALID: the link was not made here, or is not complete */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The booking belongs to another patient */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The header is missing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     cancelBooking: {
@@ -2891,7 +2968,15 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the visit has started, is over or was moved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     rescheduleBooking: {
@@ -2923,7 +3008,61 @@ export interface operations {
                     "application/json": components["schemas"]["Booking"];
                 };
             };
-            409: components["responses"]["Error"];
+            /** @description The request cannot be read, or has a field that is not in the contract */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account of this patient is closed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the old visit has started, is over, or was cancelled or moved. HOLD_INVALID and SLOT_UNAVAILABLE as in confirmBooking. The old booking stays as it was */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description HOLD_EXPIRED */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Idempotency-Key is missing or was used for another booking, or the new time is not of the same doctor and clinic */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests from this address, or too many new bookings with this phone in 24 hours */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getQueue: {

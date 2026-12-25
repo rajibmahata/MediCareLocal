@@ -255,6 +255,36 @@ internal static class TenantCases
             return new TenantAttempt(owner.PatientId, confirm);
         }),
 
+        new("getBookingByLink", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            await SaveActiveLink(database, owner);
+            var booking = await BookingData.SaveBooking(database, owner);
+            var open = new HttpRequestMessage(HttpMethod.Get, "/api/v1/bookings/by-link");
+            open.Headers.Add("X-Booking-Link", BookingData.LinkTokenOf(booking.Id.ToString()));
+            return new TenantAttempt(booking.Id.ToString(), open);
+        }),
+
+        new("cancelBooking", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            await SaveActiveLink(database, owner);
+            var booking = await BookingData.SaveBooking(database, owner);
+            return new TenantAttempt(booking.Id.ToString(), new HttpRequestMessage(HttpMethod.Post, $"/api/v1/bookings/{booking.Id}/cancel"));
+        }),
+
+        new("rescheduleBooking", StrangerGets.NotFound, async (database, owner, caller) =>
+        {
+            await SaveActiveLink(database, owner);
+            await BookingData.SavePatient(database, caller.PatientId);
+            var booking = await BookingData.SaveBooking(database, owner);
+            var (slotId, token) = await BookingData.SaveHeldSlot(database, owner);
+            var reschedule = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/bookings/{booking.Id}/reschedule")
+            {
+                Content = JsonContent.Create(new { slotId, holdToken = token }),
+            };
+            reschedule.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            return new TenantAttempt(booking.Id.ToString(), reschedule);
+        }),
+
         new("getQueue", StrangerGets.NotFound, async (database, owner, _) =>
         {
             var session = await SaveCancelledSession(database, owner);

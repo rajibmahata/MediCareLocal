@@ -16,6 +16,13 @@ public sealed record ConfirmBookingRequest(
     internal ConfirmBooking ToCommand(Guid idempotencyKey) => new(SlotId, HoldToken, BookingFor, idempotencyKey);
 }
 
+/// <summary>A field that is not here is refused, as in <see cref="ConfirmBookingRequest"/>.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record RescheduleBookingRequest(string SlotId, string HoldToken)
+{
+    internal RescheduleBooking ToCommand(string bookingId, Guid idempotencyKey) => new(bookingId, SlotId, HoldToken, idempotencyKey);
+}
+
 public sealed record BookingResponse(
     string Id,
     int SerialNumber,

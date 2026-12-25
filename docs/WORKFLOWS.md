@@ -107,7 +107,7 @@ stateDiagram-v2
   HELD --> OPEN: released or expired
   HELD --> HELD: expired hold taken by someone else
   HELD --> BOOKED: confirmed with a valid token
-  BOOKED --> OPEN: patient cancels
+  BOOKED --> OPEN: booking cancelled or moved
   OPEN --> BLOCKED: session changed
   HELD --> BLOCKED: session changed
   BOOKED --> BLOCKED: session changed, booking flagged
@@ -143,7 +143,12 @@ stateDiagram-v2
 - Refused: an expired hold (`HOLD_EXPIRED`), a token that does not hold the slot (`HOLD_INVALID`, also some time after the hold has expired), a visit that has started or a doctor who is no longer visible (`SLOT_UNAVAILABLE`), and an account that is not ACTIVE (`FORBIDDEN`).
 - A patient can have at most 5 upcoming bookings (a setting, from 1 to 20), which are CONFIRMED ones in the future (`BOOKING_LIMIT_REACHED`).
 - When a patient withdraws the consent `account_booking`, every booking that has not started is cancelled and its time is free again. The clinic is told.
-- RESCHEDULED closes the old booking and creates a new CONFIRMED one with a new serial number, in one transaction.
+- The patient can cancel or move a booking until the visit starts. The clinic can also cancel later, such as for a patient who leaves while WAITING. Cancelling twice gives the same answer and tells people once.
+- RESCHEDULED closes the old booking and creates a new CONFIRMED one with a new serial number, in one transaction. It needs a hold on the new time. If anything fails, the old booking stays as it was.
+- The new time must be of the same doctor at the same clinic, because one message tells the clinic about both times. For another doctor, the patient cancels and books again.
+- Moving a booking is possible with 5 upcoming bookings too.
+- One phone can make at most 10 new bookings in 24 hours (`RATE_LIMITED`), and moving a booking counts as one. This stops somebody who books and cancels again and again, because each time sends paid messages to the clinic. A patient can always cancel, and can always move a booking that is NEEDS_RESCHEDULE.
+- The link in a message to the patient opens that booking after a login with an OTP. The link alone shows nothing.
 - The front desk moves a booking to WAITING, IN_PROGRESS, DONE or NO_SHOW, only on the date of the visit in India. NO_SHOW is possible from the start time of the visit on. A step cannot be left out.
 - A wrong tap can be taken back for 10 seconds, and only the latest one. The booking is then as it was before, and the audit log keeps both. Nothing opens again after its date.
 - The day ends at midnight in India. The worker looks every 5 minutes for bookings that are still open after their date. IN_PROGRESS becomes DONE. CONFIRMED and WAITING become NO_SHOW. NEEDS_RESCHEDULE becomes CANCELLED, without a message, because the time of the visit is over. The front desk can correct a wrong NO_SHOW to DONE until the end of the next day.

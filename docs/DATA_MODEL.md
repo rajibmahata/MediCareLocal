@@ -57,7 +57,7 @@ Who holds a slot, so that nobody holds two: `_id` = hash of the device, or of th
 `name` P, `email` P, `phone` P (E.164), `phoneVerifiedAt`, `locale`, `adultConfirmedAt` (no blood group, allergy or record), `status` (ACTIVE, CLOSED, ERASED). CLOSED: the consent for the account is withdrawn, and erasure follows
 
 ### bookings
-`patientId`, `clinicId`, `doctorId`, `sessionId`, `slotId`, `serviceDate`, `startAt`, `serialNumber`, `bookingFor` (SELF, FAMILY), `status`, `statusHistory[]` (`status`, `at`), `slotActive` (section 3), `idempotencyKey`. The names of the doctor and the clinic are not stored, so a corrected name counts for old bookings too
+`patientId`, `clinicId`, `doctorId`, `sessionId`, `slotId`, `serviceDate`, `startAt`, `serialNumber`, `bookingFor` (SELF, FAMILY), `status`, `statusHistory[]` (`status`, `at`), `slotActive` (section 3), `idempotencyKey`, `rescheduledFrom` (the booking whose place this one took, only when there is one). The names of the doctor and the clinic are not stored, so a corrected name counts for old bookings too
 
 There is **no field for a reason, symptom, note, age or gender**. The prototype has them. Do not carry them over.
 
@@ -80,7 +80,7 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `phoneEncrypted` P, `codeHash`, `attempts`, `expiresAt`, `confirmedAt` (right code, but the profile was missing), `usedAt`. The phone is needed to create the patient, so it is encrypted and not only hashed.
 
 ### otpSendLimits
-`_id` = hash of the phone, or of the staff email for a password reset or a front desk invitation, `sentAt[]`, `expiresAt`. Counts what was sent to one person in 15 minutes.
+`_id` = hash of the phone, or of the staff email for a password reset or a front desk invitation, `sentAt[]`, `expiresAt`. Counts what was sent to one person in 15 minutes. A second hash of the phone counts its new bookings in 24 hours (`BookingLimit`).
 
 ### fakeMessages
 What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `locale`, `subject`, `text` P. A login code is in the `text`, so in production the login refuses to use the fake sender.

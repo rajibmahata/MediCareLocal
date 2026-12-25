@@ -1,5 +1,6 @@
 using MediCareLocal.Domain.Bookings;
 using MongoDB.Bson;
+using MongoDB.Bson.Serialization.Attributes;
 
 namespace MediCareLocal.Infrastructure.Bookings;
 
@@ -36,6 +37,9 @@ internal sealed class BookingDocument
     public required bool SlotActive { get; init; }
 
     public required string IdempotencyKey { get; init; }
+
+    [BsonIgnoreIfNull]
+    public ObjectId? RescheduledFrom { get; init; }
 
     public required DateTime CreatedAt { get; init; }
 
