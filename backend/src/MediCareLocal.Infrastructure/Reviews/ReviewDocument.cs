@@ -31,6 +31,9 @@ internal sealed class ReviewDocument
 
     public ReviewReplyDocument? Reply { get; init; }
 
+    /// <summary>When the patient withdrew the consent. It stays for good, so that no new reply can name the patient.</summary>
+    public DateTime? TextRemovedAt { get; init; }
+
     public required DateTime CreatedAt { get; init; }
 
     public required DateTime UpdatedAt { get; init; }

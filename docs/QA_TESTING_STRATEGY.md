@@ -101,7 +101,7 @@ An engineer agent does not approve its own work.
 |---|---|
 | QA-REV-01 | A booking that is not DONE, or belongs to someone else, or is already reviewed, when reviewed, then refused. Script text is shown as plain text |
 | QA-REV-02 | A reply, when sent by an unrelated clinic, then refused |
-| QA-REV-03 | **Critical.** Ratings 5, 5, 1, when the 1 is hidden, then the rating stays 3.67, and the profile says 1 hidden. After 10 hides the 11th is `HIDE_LIMIT_REACHED`, also when two arrive at once. Showing one again does not give a hide back. No delete endpoint exists |
+| QA-REV-03 | **Critical.** Ratings 5, 5, 1, when the 1 is hidden, then the rating stays 3.67 (shown as 3.7), and the profile says 1 hidden. After 10 hides the 11th is `HIDE_LIMIT_REACHED`, also when two arrive at once. Showing one again does not give a hide back. No delete endpoint exists |
 
 ### Privacy and support
 | ID | Given, when, then |

@@ -1564,6 +1564,8 @@ export interface components {
             doctorName: string;
             /** @description Of this doctor */
             hidesUsed: number;
+            /** @description False when the patient has withdrawn the consent */
+            canReply: boolean;
         };
         /** @enum {string} */
         ConsentPurpose: "account_booking" | "whatsapp_messages" | "public_review" | "staff_account";
@@ -3323,6 +3325,15 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            /** @description REVIEW_NOT_ALLOWED when the patient has withdrawn the consent public_review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             422: components["responses"]["Error"];
         };
     };

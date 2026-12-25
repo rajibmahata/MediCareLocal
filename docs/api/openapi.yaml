@@ -645,6 +645,7 @@ paths:
         '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/Review' } } } }
         '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '409': { description: REVIEW_NOT_ALLOWED when the patient has withdrawn the consent public_review, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
   /reviews/{reviewId}/visibility:
     put:
@@ -1249,7 +1250,7 @@ components:
     OwnReview:
       allOf:
         - { $ref: '#/components/schemas/Review' }
-        - { type: object, required: [doctorId, doctorName, hidesUsed], properties: { doctorId: { type: string }, doctorName: { type: string }, hidesUsed: { type: integer, description: Of this doctor } } }
+        - { type: object, required: [doctorId, doctorName, hidesUsed, canReply], properties: { doctorId: { type: string }, doctorName: { type: string }, hidesUsed: { type: integer, description: Of this doctor }, canReply: { type: boolean, description: False when the patient has withdrawn the consent } } }
     ConsentPurpose: { type: string, enum: [account_booking, whatsapp_messages, public_review, staff_account] }
     Consent: { type: object, required: [purpose, noticeVersion, granted], properties: { purpose: { $ref: '#/components/schemas/ConsentPurpose' }, noticeVersion: { type: string }, granted: { type: boolean }, grantedAt: { type: string, format: date-time }, withdrawnAt: { type: [string, 'null'], format: date-time } } }
     ConsentNotice: { type: object, required: [purpose, version, locale, title, data, use, withdraw, complain], properties: { purpose: { $ref: '#/components/schemas/ConsentPurpose' }, version: { type: string }, locale: { $ref: '#/components/schemas/Locale' }, title: { type: string }, data: { type: string, description: What we hold }, use: { type: string, description: What it is for }, withdraw: { type: string, description: How to withdraw and what happens then }, complain: { type: string } } }

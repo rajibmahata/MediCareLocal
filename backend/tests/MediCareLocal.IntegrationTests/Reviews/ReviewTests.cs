@@ -76,7 +76,7 @@ public sealed class ReviewTests : IAsyncLifetime
         Assert.Equal(
             [
                 "_id", "authorDisplayName", "bookingId", "clinicId", "createdAt", "doctorId", "hiddenAt", "hiddenBy", "patientId", "rating",
-                "reply", "schemaVersion", "text", "updatedAt", "visible",
+                "reply", "schemaVersion", "text", "textRemovedAt", "updatedAt", "visible",
             ],
             review.Names.Order(StringComparer.Ordinal));
         Assert.Equal(answer.GetProperty("id").GetString(), review["_id"].ToString());

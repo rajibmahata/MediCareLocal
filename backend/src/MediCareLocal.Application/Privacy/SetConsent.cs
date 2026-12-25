@@ -121,7 +121,7 @@ public sealed class SetConsentHandler(
             // The rating stays, so nobody can take back a bad one, or repeat it.
             foreach (var reviewId in await reviews.RemoveTextsAsync(patientId, cancellationToken))
             {
-                transaction.Audit(new AuditEntry("REVIEW_TEXT_REMOVED", "review", reviewId, "text", "authorDisplayName"));
+                transaction.Audit(new AuditEntry("REVIEW_TEXT_REMOVED", "review", reviewId, "text", "authorDisplayName", "reply"));
             }
         }
 

@@ -191,7 +191,7 @@ A failed message is retried 5 times with growing delays, then moves to a dead le
 - Refused with `REVIEW_NOT_ALLOWED`: a visit that is not DONE, whose DONE can still be taken back (10 seconds), was done more than 30 days ago, or has a review. The booking of somebody else is not found.
 - The patient first gives the consent `public_review`, otherwise the answer is `CONSENT_REQUIRED`. It is also needed for a rating without text, because the name is shown with it.
 - The public name is the first name and the first letter of the last name, such as Meena D. It is stored with the review, so a later change of the name does not change it.
-- A review cannot be changed or taken back. When the patient withdraws `public_review`, or closes the account, the text, the name and the reply are removed and the rating stays. The reply goes too, because it can name the patient or repeat the text.
+- A review cannot be changed or taken back. When the patient withdraws `public_review`, or closes the account, the text, the name and the reply are removed and the rating stays. The reply goes too, because it can name the patient or repeat the text. From then on a reply is refused with `REVIEW_NOT_ALLOWED`.
 - A clinic reaches only the reviews of visits at that clinic, and a doctor reaches all of their own. The front desk reaches none.
 - A review has one reply. A new one, of the doctor or the clinic, replaces it.
 - The 10 hides belong to the doctor, so all clinics of the doctor and the doctor share them. An admin can lower the limit (`reviews.hideLimit`). Hiding a review that is already hidden uses no hide.

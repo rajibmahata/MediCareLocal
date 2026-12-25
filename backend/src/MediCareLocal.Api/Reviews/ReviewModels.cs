@@ -51,11 +51,14 @@ public sealed record OwnReviewResponse : ReviewResponse
 
     public required int HidesUsed { get; init; }
 
+    public required bool CanReply { get; init; }
+
     internal static OwnReviewResponse From(OwnReview own) => new(From(own.Review))
     {
         DoctorId = own.Review.DoctorId,
         DoctorName = own.DoctorName,
         HidesUsed = own.HidesUsed,
+        CanReply = own.CanReply,
     };
 }
 

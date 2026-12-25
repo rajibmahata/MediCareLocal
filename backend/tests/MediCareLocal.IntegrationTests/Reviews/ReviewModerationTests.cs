@@ -133,13 +133,15 @@ public sealed class ReviewModerationTests : IAsyncLifetime
     [Fact]
     public async Task Hide_WhenTwoArriveAtOnceAndOneIsLeft_OnlyOneSucceeds()
     {
-        for (var round = 0; round < 10; round++)
+        // Two clinics of one doctor, because they share the limit.
+        var otherClinic = Clinic with { ClinicId = EntityId.New() };
+        await TenantCases.SaveActiveLink(_database, otherClinic);
+        for (var round = 0; round < 20; round++)
         {
             await SetDoctor("hideActionsUsed", 9);
-            var pair = await SaveMany(2);
+            var (here, there) = (await Save(1), await ReviewData.Save(_database, otherClinic, 1));
 
-            // One from the doctor and one from the clinic, because they share the limit.
-            var answers = await Task.WhenAll(SetVisible(pair[0], false), SetVisible(pair[1], false, Clinic));
+            var answers = await Task.WhenAll(SetVisible(here, false, Clinic), SetVisible(there, false, otherClinic));
 
             Assert.Single(answers, answer => answer.StatusCode == HttpStatusCode.OK);
             await ApiErrorTests.ReadError(
@@ -378,26 +380,47 @@ public sealed class ReviewModerationTests : IAsyncLifetime
         Assert.Equal((await Doctor())["name"].AsString, items[1].GetProperty("doctorName").GetString());
     }
 
-    /// <summary>A reply can name the patient or repeat the text, so it goes with them.</summary>
-    [Fact]
-    public async Task WithdrawalOfTheConsent_AlsoRemovesTheReply()
+    /// <summary>A reply can name the patient or repeat the text, so it goes with them, and no new one comes.</summary>
+    [Theory]
+    [InlineData(ConsentPurposes.PublicReview)]
+    [InlineData(ConsentPurposes.AccountBooking)]
+    public async Task WithdrawalOfTheConsent_RemovesTheReply_AndStopsNewOnes(string purpose)
     {
-        var patient = _doctor with { Role = UserRole.Patient };
-        await BookingData.SavePatient(_database, patient.PatientId);
-        await TenantCases.SaveConsent(_database, patient, ConsentPurposes.PublicReview);
-        var review = await Save(2, "Long waiting");
+        var patient = await PatientWhoReviews();
+        var review = await ReviewData.Save(_database, patient, 2, "Long waiting");
         using var reply = await Reply(review, "Dear Meena, we are sorry");
+        var before = Assert.Single((await OwnList(_doctor)).GetProperty("items").EnumerateArray().ToList());
 
-        using var withdrawal = await Send(
-            HttpMethod.Put,
-            $"me/consents/{ConsentPurposes.PublicReview}",
-            new { granted = false, noticeVersion = ConsentNotices.CurrentVersion },
-            patient);
+        using var withdrawal = await Withdraw(patient, purpose);
+        using var late = await Reply(review, "Dear Meena, again", Clinic);
 
+        Assert.True(before.GetProperty("canReply").GetBoolean());
         Assert.Equal(HttpStatusCode.OK, withdrawal.StatusCode);
+        await ApiErrorTests.ReadError(late, HttpStatusCode.Conflict, "REVIEW_NOT_ALLOWED");
         var stored = await Stored(review);
         Assert.True(stored["text"].IsBsonNull && stored["reply"].IsBsonNull);
         Assert.Equal(2, stored["rating"].AsInt32);
+        Assert.False(Assert.Single((await OwnList(_doctor)).GetProperty("items").EnumerateArray().ToList()).GetProperty("canReply").GetBoolean());
+        var removed = Assert.Single(await Audits(), entry => entry["action"] == "REVIEW_TEXT_REMOVED");
+        Assert.Contains("reply", removed["changedFields"].AsBsonArray.Select(field => field.AsString));
+    }
+
+    [Fact]
+    public async Task WithdrawalOfTheConsent_WhileAReplyIsWritten_LeavesNoReply()
+    {
+        for (var round = 0; round < 20; round++)
+        {
+            var patient = await PatientWhoReviews();
+            var review = await ReviewData.Save(_database, patient);
+
+            var reply = Reply(review, "Dear Meena");
+            var withdrawal = Withdraw(patient, ConsentPurposes.PublicReview);
+            await Task.WhenAll(reply, withdrawal);
+
+            Assert.Equal(HttpStatusCode.OK, (await withdrawal).StatusCode);
+            Assert.Contains((await reply).StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.Conflict });
+            Assert.True((await Stored(review))["reply"].IsBsonNull);
+        }
     }
 
     [Fact]
@@ -433,6 +456,18 @@ public sealed class ReviewModerationTests : IAsyncLifetime
         [.. list.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetString()!)];
 
     private Task<ReviewDocument> Save(int rating, string? text = "Good") => ReviewData.Save(_database, _doctor, rating, text);
+
+    private async Task<TenantOwner> PatientWhoReviews()
+    {
+        var patient = _doctor with { Role = UserRole.Patient, PatientId = EntityId.New() };
+        await BookingData.SavePatient(_database, patient.PatientId);
+        await TenantCases.SaveConsent(_database, patient, ConsentPurposes.AccountBooking);
+        await TenantCases.SaveConsent(_database, patient, ConsentPurposes.PublicReview);
+        return patient;
+    }
+
+    private Task<HttpResponseMessage> Withdraw(TenantOwner patient, string purpose) =>
+        Send(HttpMethod.Put, $"me/consents/{purpose}", new { granted = false, noticeVersion = ConsentNotices.CurrentVersion }, patient);
 
     private async Task<List<ReviewDocument>> SaveMany(int count)
     {

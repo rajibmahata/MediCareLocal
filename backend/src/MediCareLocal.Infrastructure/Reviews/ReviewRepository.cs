@@ -72,8 +72,7 @@ internal sealed class ReviewRepository(IMongoDatabase database, MongoSession ses
         // No limit: a text that is left out would stay public.
         var owner = ObjectId.Parse(patientId);
         var ids = await _reviews
-            .Find(session.ForRead(), review => review.PatientId == owner
-                && (review.Text != null || review.AuthorDisplayName != null || review.Reply != null))
+            .Find(session.ForRead(), review => review.PatientId == owner && review.TextRemovedAt == null)
             .Project(review => review.Id)
             .ToListAsync(cancellationToken);
         if (ids.Count > 0)
@@ -85,6 +84,7 @@ internal sealed class ReviewRepository(IMongoDatabase database, MongoSession ses
                     .Set(review => review.Text, null)
                     .Set(review => review.AuthorDisplayName, null)
                     .Set(review => review.Reply, null)
+                    .Set(review => review.TextRemovedAt, Now)
                     .Set(review => review.UpdatedAt, Now),
                 cancellationToken: cancellationToken);
         }
@@ -114,7 +114,7 @@ internal sealed class ReviewRepository(IMongoDatabase database, MongoSession ses
 
         var saved = await _reviews.FindOneAndUpdateAsync(
             session.ForWrite(),
-            own,
+            own & Builders<ReviewDocument>.Filter.Eq(review => review.TextRemovedAt, null),
             Builders<ReviewDocument>.Update
                 .Set(review => review.Reply, new ReviewReplyDocument(reply.Text, ObjectId.Parse(reply.By), reply.At))
                 .Set(review => review.UpdatedAt, reply.At),
@@ -122,6 +122,9 @@ internal sealed class ReviewRepository(IMongoDatabase database, MongoSession ses
             cancellationToken);
         return saved is null ? null : ToReview(saved);
     }
+
+    public async Task<bool> ReadIsOwnAsync(string reviewId, CancellationToken cancellationToken) =>
+        OwnReviewWith(reviewId) is { } own && await _reviews.Find(own).AnyAsync(cancellationToken);
 
     public async Task<string?> SetVisibleAsync(string reviewId, bool visible, string by, CancellationToken cancellationToken)
     {
@@ -207,7 +210,11 @@ internal sealed class ReviewRepository(IMongoDatabase database, MongoSession ses
             .Limit(most)
             .ToListAsync(cancellationToken)).ToDictionary(doctor => doctor.Id);
         return found.ConvertAll(review =>
-            new OwnReview(ToReview(review), doctors[review.DoctorId].Name, doctors[review.DoctorId].HideActionsUsed));
+            new OwnReview(
+                ToReview(review),
+                doctors[review.DoctorId].Name,
+                doctors[review.DoctorId].HideActionsUsed,
+                CanReply: review.TextRemovedAt is null));
     }
 
     private static Review ToReview(ReviewDocument stored) => new(

@@ -73,6 +73,7 @@ public sealed class ReviewController : ControllerBase
     [ProducesResponseType<ReviewResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<ReviewResponse>> Reply(
         string reviewId, ReplyToReviewRequest request, [FromServices] ReplyToReviewHandler handler, CancellationToken cancellationToken)

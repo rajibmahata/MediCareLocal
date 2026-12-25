@@ -21,12 +21,16 @@ public interface IReviewRepository
     Task<DoctorRating> AddRatingAsync(string doctorId, int rating, CancellationToken cancellationToken);
 
     /// <summary>Removes the text, the name and the reply from every review of the patient. The ratings stay.</summary>
-    /// <returns>The ids of the reviews that had one.</returns>
+    /// <remarks>It marks the reviews, so that <see cref="SaveReplyAsync"/> refuses a reply from then on.</remarks>
+    /// <returns>The ids of the reviews that were not marked before.</returns>
     Task<IReadOnlyList<string>> RemoveTextsAsync(string patientId, CancellationToken cancellationToken);
 
     /// <summary>Only for a review of the doctor or the clinic that calls.</summary>
-    /// <returns>The review with the reply, or nothing when it is not there.</returns>
+    /// <returns>The review with the reply, or nothing when it is not there or the patient has withdrawn the consent.</returns>
     Task<Review?> SaveReplyAsync(string reviewId, ReviewReply reply, CancellationToken cancellationToken);
+
+    /// <summary>If there is such a review of the doctor or the clinic that calls.</summary>
+    Task<bool> ReadIsOwnAsync(string reviewId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Hides a review that is visible, or shows one that is hidden, in one conditional update. Only for a review of
@@ -70,4 +74,5 @@ public interface IReviewRepository
 /// <param name="Review">Also when it is hidden.</param>
 /// <param name="DoctorName">A clinic has more than one doctor.</param>
 /// <param name="HidesUsed">Of this doctor, in all clinics together.</param>
-public sealed record OwnReview(Review Review, string DoctorName, int HidesUsed);
+/// <param name="CanReply">False when the patient has withdrawn the consent.</param>
+public sealed record OwnReview(Review Review, string DoctorName, int HidesUsed, bool CanReply);

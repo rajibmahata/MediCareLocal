@@ -25,6 +25,8 @@ public sealed class ReplyToReviewHandler(IUnitOfWork unitOfWork, IReviewReposito
 {
     private static readonly ReplyToReviewValidator Validator = new();
 
+    private static readonly Error Withdrawn = new(ErrorCode.ReviewNotAllowed, "The patient has withdrawn the consent, so there is no reply.");
+
     public async Task<Result<Review>> HandleAsync(ReplyToReview command, CancellationToken cancellationToken)
     {
         if (Validator.Validate(command) is { IsValid: false } invalid)
@@ -34,7 +36,7 @@ public sealed class ReplyToReviewHandler(IUnitOfWork unitOfWork, IReviewReposito
 
         var by = caller.Actor.Id ?? throw new InvalidOperationException("Only a doctor or a clinic replies.");
         var reply = new ReviewReply(command.Text.Trim(), by, time.GetUtcNow().UtcDateTime);
-        return await unitOfWork.RunAsync<Result<Review>>(
+        var saved = await unitOfWork.RunAsync<Result<Review>>(
             async (transaction, cancel) =>
             {
                 if (await reviews.SaveReplyAsync(command.ReviewId, reply, cancel) is not { } review)
@@ -46,5 +48,6 @@ public sealed class ReplyToReviewHandler(IUnitOfWork unitOfWork, IReviewReposito
                 return review;
             },
             cancellationToken);
+        return !saved.IsSuccess && await reviews.ReadIsOwnAsync(command.ReviewId, cancellationToken) ? Withdrawn : saved;
     }
 }
