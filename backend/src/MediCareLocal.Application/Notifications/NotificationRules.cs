@@ -12,9 +12,15 @@ public static class NotificationRules
     /// <summary>The first try, and one after each delay.</summary>
     public static readonly int MaxTries = RetryDelays.Count + 1;
 
+    /// <summary>A WhatsApp message that has not arrived after this time is followed by an SMS (section 1).</summary>
+    public static readonly TimeSpan DeliverWhatsappWithin = TimeSpan.FromMinutes(2);
+
     /// <summary>One call to the provider. Well below <see cref="LostAfter"/>, so that a slow send is not sent again.</summary>
     public static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>A message that is still SENDING after this time belongs to a worker that crashed.</summary>
     public static readonly TimeSpan LostAfter = TimeSpan.FromMinutes(2);
+
+    /// <summary>WhatsApp has one try, because after it an SMS is faster than waiting.</summary>
+    public static int MaxTriesOf(NotificationChannel channel) => channel == NotificationChannel.Whatsapp ? 1 : MaxTries;
 }

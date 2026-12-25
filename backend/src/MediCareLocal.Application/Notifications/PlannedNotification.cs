@@ -41,4 +41,8 @@ public sealed class PlannedNotification
     /// <param name="reason">A code such as <c>PERSON_ERASED</c> or <c>BOOKING_CHANGED</c>.</param>
     public static PlannedNotification Skip(Recipient recipient, NotificationChannel channel, string reason) =>
         new(recipient, channel) { SkipReason = SafeText.Constant(reason) };
+
+    /// <summary>The same through another channel. WhatsApp and SMS share the phone number and the text.</summary>
+    public PlannedNotification Through(NotificationChannel channel) =>
+        new(Recipient, channel) { Message = Message, TemplateVersion = TemplateVersion, SkipReason = SkipReason };
 }

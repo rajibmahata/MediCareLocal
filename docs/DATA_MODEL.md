@@ -98,7 +98,7 @@ What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `l
 `eventId`, `type`, `payload` (ids only, no personal data), `status` (PENDING, SENT to the queue, FAILED when it is in the dead letter queue), `attempts`, `nextAttemptAt`, `leaseUntil`
 
 ### notifications
-`eventId`, `recipientType`, `recipientId`, `channel`, `templateId`, `templateVersion`, `locale`, `status` (SENDING, RETRYING, SENT, FAILED, SKIPPED), `skipReason`, `providerMessageId`, `attempts[]` (`at`, `error` as a code)
+`eventId`, `recipientType`, `recipientId`, `channel`, `templateId`, `templateVersion`, `locale`, `status` (SENDING, RETRYING, SENT, DELIVERED, FAILED, SKIPPED), `skipReason`, `providerMessageId`, `fallbackAt` (when an SMS follows a WhatsApp message that is not DELIVERED), `attempts[]` (`at`, `error` as a code)
 
 ### fakeMessages
 Only with the fake sender: `channel`, `to` P, `template`, `locale`, `subject` P, `text` P. Deleted after a day.
@@ -177,6 +177,8 @@ One document for each setting that an admin has changed: `_id` = `booking.holdMi
 | refreshTokens | `expiresAt` TTL | These may be deleted |
 | outbox | `status, nextAttemptAt` | Worker |
 | notifications | `eventId, recipientId, channel` unique | No double sending |
+| notifications | `providerMessageId` | Delivery reports |
+| notifications | `fallbackAt` | WhatsApp messages that did not arrive |
 | fakeMessages | `createdAt`, deletes after a day | Retention |
 | auditLogs | `entityType, entityId, at desc` | Viewer |
 | pinCodes | `pinCode, area, district` unique | Lookup, and no duplicates when the import runs again |

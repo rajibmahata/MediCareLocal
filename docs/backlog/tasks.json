@@ -57,7 +57,7 @@
 
     { "id": "NOTIF-01", "phase": 1, "title": "Outbox publisher and consumer", "agent": "backend-engineer", "deps": ["INFRA-05"], "docs": ["NOTIFICATIONS.md", "ARCHITECTURE.md"], "qa": ["QA-NOTIF-01"], "status": "done",
       "acceptance": ["Lease based reading, safe with two workers", "Publisher confirms are on, consumers acknowledge after saving", "Retry delays and dead letter queue", "Fake sender is the default outside production"] },
-    { "id": "NOTIF-02", "phase": 1, "title": "Channels, consent and fallback", "agent": "backend-engineer", "deps": ["NOTIF-01", "BOOK-03", "PRIV-01"], "docs": ["NOTIFICATIONS.md"], "qa": ["QA-NOTIF-02"], "status": "todo",
+    { "id": "NOTIF-02", "phase": 1, "title": "Channels, consent and fallback", "agent": "backend-engineer", "deps": ["NOTIF-01", "BOOK-03", "PRIV-01"], "docs": ["NOTIFICATIONS.md"], "qa": ["QA-NOTIF-02"], "status": "done",
       "acceptance": ["WhatsApp, SMS and email senders for the provider in D-11", "Fallback rules of section 1", "Delivery webhook with signature check", "If D-11 is still open, build against the fake sender and say so", "Every planner for patients asks PhoneChannel, proven again by QA-PRIV-02"] },
     { "id": "NOTIF-03", "phase": 1, "title": "Templates and reminders", "agent": "backend-engineer", "deps": ["NOTIF-02", "BOOK-06"], "docs": ["NOTIFICATIONS.md"], "qa": ["QA-NOTIF-03"], "status": "todo",
       "acceptance": ["All events of section 2 in three languages, with versions", "Missing variable fails a test, not a message", "Reminder the evening before, inside allowed hours"] },

@@ -26,7 +26,13 @@ internal sealed class TestWorker : IAsyncDisposable
     private readonly IHost _host;
     private readonly string _name;
 
-    public TestWorker(Dependencies dependencies, string name, INotificationSender? sender = null, Type? planner = null, string? certificates = null)
+    public TestWorker(
+        Dependencies dependencies,
+        string name,
+        INotificationSender? sender = null,
+        Type? planner = null,
+        string? certificates = null,
+        INotificationSender? whatsapp = null)
     {
         _name = name;
         var settings = dependencies.Settings;
@@ -47,6 +53,7 @@ internal sealed class TestWorker : IAsyncDisposable
                 options.RetryDelays = [.. Enumerable.Repeat(TimeSpan.FromMilliseconds(50), NotificationRules.RetryDelays.Count)];
                 options.LookAgainDelay = TimeSpan.FromMilliseconds(200);
                 options.PollEvery = TimeSpan.FromMilliseconds(50);
+                options.LookForUndeliveredEvery = TimeSpan.FromMilliseconds(50);
                 options.RecoverAfter = TimeSpan.FromMilliseconds(500);
             });
         planner ??= typeof(TestBookingPlanner);
@@ -62,6 +69,7 @@ internal sealed class TestWorker : IAsyncDisposable
         {
             builder.Services.RemoveAll<INotificationSender>()
                 .AddSingleton(sender)
+                .AddSingleton(whatsapp ?? new ScriptedSender(NotificationChannel.Whatsapp))
                 .AddSingleton<INotificationSender>(new ScriptedSender(NotificationChannel.Email));
         }
 
