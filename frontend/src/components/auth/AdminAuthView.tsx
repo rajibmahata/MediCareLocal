@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { authService, type UserProfile } from '../../services/authService';
+import { demoStaff } from '../../demo/demoStaff';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { useI18n } from '../../shared/i18n/useI18n';
 
 interface AdminAuthViewProps {
-  onSuccess: (user: UserProfile) => void;
+  onSuccess: () => void;
 }
 
 const fieldClass =
@@ -18,9 +18,9 @@ export const AdminAuthView: React.FC<AdminAuthViewProps> = ({ onSuccess }) => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const result = authService.loginAdmin(email, code);
+    const result = demoStaff.signInAdmin(email, code);
     if (result.success) {
-      onSuccess(result.user);
+      onSuccess();
       return;
     }
     setError(result.reason === 'no_account' ? t('auth.signIn.noAccount') : t('auth.code.wrong'));

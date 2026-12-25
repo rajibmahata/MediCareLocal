@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { FlaskConical } from 'lucide-react';
-import { DEMO_CODE } from '../../demo/demoCode';
+import { DEMO_CODE } from '../demoCode';
 import { authService } from '../../services/authService';
-import { OfflineDiagnosticsModal } from '../pwa/OfflineDiagnosticsModal';
-import { QaTestRunnerModal } from '../qa/QaTestRunnerModal';
+import { OfflineDiagnosticsModal } from './OfflineDiagnosticsModal';
+import { QaTestRunnerModal } from './QaTestRunnerModal';
 import { useI18n } from '../../shared/i18n/useI18n';
 
 const VISITOR = 'visitor';

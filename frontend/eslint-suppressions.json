@@ -55,9 +55,6 @@
   "src/components/clinic/ClinicPortal.tsx": {
     "@typescript-eslint/no-unused-vars": {
       "count": 7
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
     }
   },
   "src/components/notifications/NotificationDrawer.tsx": {
@@ -65,25 +62,14 @@
       "count": 4
     }
   },
-  "src/components/patient/BookingFlowModal.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "src/components/patient/ClinicDetailView.tsx": {
     "@typescript-eslint/no-unused-vars": {
       "count": 5
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
     }
   },
   "src/components/patient/DoctorDetailView.tsx": {
     "@typescript-eslint/no-unused-vars": {
       "count": 8
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
     }
   },
   "src/components/patient/MyBookingsView.tsx": {
@@ -101,12 +87,12 @@
       "count": 4
     }
   },
-  "src/components/pwa/OfflineDiagnosticsModal.tsx": {
+  "src/demo/tools/OfflineDiagnosticsModal.tsx": {
     "@typescript-eslint/no-unused-vars": {
       "count": 7
     }
   },
-  "src/components/qa/QaTestRunnerModal.tsx": {
+  "src/demo/tools/QaTestRunnerModal.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
     },
