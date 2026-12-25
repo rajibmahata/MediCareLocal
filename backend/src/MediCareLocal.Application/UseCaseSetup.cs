@@ -23,6 +23,9 @@ public static class UseCaseSetup
             .AddScoped<DeleteCategoryHandler>()
             .AddScoped<SearchClinicsHandler>()
             .AddScoped<SuggestAreasHandler>()
+            .AddScoped<GetPublicClinicHandler>()
+            .AddScoped<GetPublicDoctorHandler>()
+            .AddScoped<ListFreeSlotsHandler>()
             .AddScoped<StaffPasswordCheck>()
             .AddScoped<StaffLoginHandler>()
             .AddScoped<EnrolTotpHandler>()
@@ -62,5 +65,6 @@ public static class UseCaseSetup
         services
             .AddScoped<ScheduleChanges>()
             .AddScoped<FillScheduleHandler>()
+            .AddScoped<RefreshRankingHandler>()
             .AddScoped<FreeExpiredHoldsHandler>();
 }

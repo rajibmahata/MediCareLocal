@@ -22,7 +22,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | DOC-02 | Add doctor and link to clinics | backend-engineer | CLINIC-01, DOC-01 | QA-DOC-02, QA-DOC-04 | Done |
 | DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | Done |
 | SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | Done |
-| SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | To do |
+| SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | Done |
 | BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | Done |
 | BOOK-02 | Hold a slot | backend-engineer | BOOK-01, AUTH-01 | QA-BOOK-02 | Done |
 | BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | To do |
@@ -195,10 +195,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### SEARCH-02: Filters and ranking
 
-- [ ] Filters of FR-SRC-4 for Phase 1: specialty, availability, rating, fee. Add categoryId, available, maxFee and minRating to searchClinics, and nextFreeAt to ClinicCard
-- [ ] Public pages of a clinic and a doctor, and the free slots of a doctor (FR-SRC-3): getPublicClinic, getPublicDoctor, listFreeSlots
-- [ ] Ranking formula BR-9, stored in rankScore
-- [ ] Next free time for each doctor, using the India date
+- [x] Filters of FR-SRC-4 for Phase 1: specialty, availability, rating, fee. Add categoryId, available, maxFee and minRating to searchClinics, and nextFreeAt to ClinicCard
+- [x] Public pages of a clinic and a doctor, and the free slots of a doctor (FR-SRC-3): getPublicClinic, getPublicDoctor, listFreeSlots
+- [x] Ranking formula BR-9, stored in rankScore
+- [x] Next free time for each doctor, using the India date
 
 ### BOOK-01: Weekly pattern, sessions and slots
 
@@ -433,6 +433,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] ZAP baseline on staging
 - [ ] Every line of SECURITY_PRIVACY section 7 has a passing test
 - [ ] The owner has decided on a limit for slots held from one address (section Abuse)
+- [ ] The owner has decided if the Nginx access log masks the doctor in the address of a doctor page (section Logs)
 
 ### LAUNCH-03: Human check and go live
 

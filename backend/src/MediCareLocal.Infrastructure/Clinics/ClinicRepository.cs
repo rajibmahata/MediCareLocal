@@ -121,7 +121,7 @@ internal sealed class ClinicRepository(IMongoDatabase database, MongoSession ses
                 Location = ToLocation(stored.Location.Coordinates),
                 ServiceRadiusKm = stored.ServiceRadiusKm,
                 RegistrationNumber = stored.RegistrationNumber,
-                OpeningHours = [.. stored.OpeningHours.Select(hours => new OpeningHours(hours.Weekday, ToTime(hours.Opens), ToTime(hours.Closes)))],
+                OpeningHours = ToOpeningHours(stored.OpeningHours),
                 Languages = stored.Languages,
                 Facilities = stored.Facilities,
             },
@@ -141,6 +141,9 @@ internal sealed class ClinicRepository(IMongoDatabase database, MongoSession ses
 
     private static GeoJsonPoint<GeoJson2DGeographicCoordinates> ToPoint(Location location) =>
         GeoJson.Point(GeoJson.Geographic(location.Longitude, location.Latitude));
+
+    internal static IReadOnlyList<OpeningHours> ToOpeningHours(IReadOnlyList<OpeningHoursPart> parts) =>
+        [.. parts.Select(part => new OpeningHours(part.Weekday, ToTime(part.Opens), ToTime(part.Closes)))];
 
     private static OpeningHoursPart[] ToParts(IReadOnlyList<OpeningHours> openingHours) =>
         [.. openingHours.Select(hours => new OpeningHoursPart(hours.Weekday, ToText(hours.Opens), ToText(hours.Closes)))];

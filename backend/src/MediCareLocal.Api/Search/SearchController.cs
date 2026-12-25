@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using MediCareLocal.Api.Errors;
 using MediCareLocal.Api.Http;
@@ -24,6 +25,8 @@ namespace MediCareLocal.Api.Search;
 public sealed class SearchController : ControllerBase
 {
     private const int UsualLimit = 20;
+    private const string Today = "today";
+    private const string Week = "week";
 
     [HttpGet("clinics", Name = "searchClinics")]
     [ProducesResponseType<ClinicSearchResponse>(StatusCodes.Status200OK)]
@@ -36,10 +39,21 @@ public sealed class SearchController : ControllerBase
         [FromQuery] string? area = null,
         [FromQuery] double? lat = null,
         [FromQuery] double? lng = null,
+        [FromQuery] string? categoryId = null,
+        [FromQuery, AllowedValues(null, Today, Week)] string? available = null,
+        [FromQuery] int? maxFee = null,
+        [FromQuery] double? minRating = null,
         [FromQuery] string? cursor = null,
         [FromQuery] int limit = UsualLimit)
     {
-        var result = await handler.HandleAsync(new SearchClinics(pinCode, area, lat, lng, cursor, limit), cancellationToken);
+        AvailableIn? period = available switch
+        {
+            Today => AvailableIn.Today,
+            Week => AvailableIn.Week,
+            _ => null,
+        };
+        var filter = new DoctorFilter(categoryId, period, maxFee, minRating);
+        var result = await handler.HandleAsync(new SearchClinics(pinCode, area, lat, lng, filter, cursor, limit), cancellationToken);
         return result.IsSuccess ? ClinicSearchResponse.From(result.Value) : new ErrorResult(result.Error);
     }
 
@@ -66,7 +80,7 @@ public sealed record ClinicSearchResponse(
 }
 
 public sealed record ClinicCardResponse(
-    string Id, string Slug, string Name, double? DistanceKm, int DoctorCount, LocalTextBody[] Specialties)
+    string Id, string Slug, string Name, double? DistanceKm, int DoctorCount, LocalTextBody[] Specialties, DateTimeOffset? NextFreeAt)
 {
     internal static ClinicCardResponse From(ClinicCard card) => new(
         card.Clinic.Id,
@@ -74,7 +88,8 @@ public sealed record ClinicCardResponse(
         card.Clinic.Name,
         Distance.Rounded(card.Clinic.DistanceKm),
         card.DoctorCount,
-        [.. card.Specialties.Select(LocalTextBody.From)]);
+        [.. card.Specialties.Select(LocalTextBody.From)],
+        card.NextFreeAt);
 }
 
 public sealed record AreaResponse(

@@ -23,7 +23,7 @@ Only Nginx has public ports. Everything else talks on the internal Docker networ
 |---|---|---|
 | Frontend | One React PWA, four portals by role | Hold business rules that the API does not also enforce |
 | Core API | All rules, all writes from users | Send messages directly |
-| Worker | Outbox publishing, notifications, hold sweeper, day end closing, retention jobs | Expose HTTP, apart from health |
+| Worker | Outbox publishing, notifications, hold sweeper, ranking of doctors, day end closing, retention jobs | Expose HTTP, apart from health |
 | AI service | Turns text into search filters | Write to MongoDB, or read personal data |
 | MongoDB | Single source of truth | Be reachable from the internet |
 | RabbitMQ | Work queue between worker parts | Be treated as storage |
