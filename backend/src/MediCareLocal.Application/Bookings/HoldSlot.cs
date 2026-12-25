@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Security.Cryptography;
 using MediCareLocal.Application.Auth;
 using MediCareLocal.Application.Results;
+using MediCareLocal.Application.Settings;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Domain.Auth;
 
@@ -26,7 +27,7 @@ public sealed class HoldSlotHandler(
     IUnitOfWork unitOfWork,
     ISlotRepository slots,
     IPatientRepository patients,
-    IBookingSettings settings,
+    ISettings settings,
     ISecrets secrets,
     ICaller caller,
     TimeProvider time)
@@ -37,16 +38,17 @@ public sealed class HoldSlotHandler(
     private static readonly Error OneAtATime = new(ErrorCode.HoldLimitReached, "This person holds a slot already.");
     private static readonly Error NotActive = new(ErrorCode.Forbidden, "The account of this patient is not active.");
 
-    public Task<Result<HeldSlot>> HandleAsync(HoldSlot command, CancellationToken cancellationToken)
+    public async Task<Result<HeldSlot>> HandleAsync(HoldSlot command, CancellationToken cancellationToken)
     {
         var device = string.IsNullOrEmpty(command.Device) ? NewSecret() : command.Device;
         var token = NewSecret();
-        return unitOfWork.RunAsync(
-            (transaction, cancel) => HoldAsync(transaction, command.SlotId, device, token, cancel), cancellationToken);
+        var holdTime = TimeSpan.FromMinutes((await settings.ReadAsync(cancellationToken)).HoldMinutes);
+        return await unitOfWork.RunAsync(
+            (transaction, cancel) => HoldAsync(transaction, command.SlotId, device, token, holdTime, cancel), cancellationToken);
     }
 
     private async Task<Result<HeldSlot>> HoldAsync(
-        ITransaction transaction, string slotId, string device, string token, CancellationToken cancellationToken)
+        ITransaction transaction, string slotId, string device, string token, TimeSpan holdTime, CancellationToken cancellationToken)
     {
         var patientId = caller.Tenant.PatientId;
         if (patientId is not null
@@ -57,7 +59,7 @@ public sealed class HoldSlotHandler(
 
         // Read here, because the work runs again after a collision, and the time goes on.
         var now = time.GetUtcNow().UtcDateTime;
-        var hold = new NewHold(slotId, secrets.Hash(HoldSecrets.Token, token), now, now + settings.HoldTime);
+        var hold = new NewHold(slotId, secrets.Hash(HoldSecrets.Token, token), now, now + holdTime);
         if (!await slots.HoldAsync(hold, cancellationToken) || !await slots.IsPublicAsync(slotId, cancellationToken))
         {
             return Unavailable;

@@ -18,11 +18,15 @@ internal sealed class PinCodeRepository(IMongoDatabase database, MongoSession se
             .Find(session.ForRead(), document => document.PinCode.StartsWith(digits))
             .Project(document => new { document.PinCode, document.Area, document.District, document.State, document.Location })
             .ToListAsync(cancellationToken);
-        return [.. found.Select(area => PinArea.Stored(
-            new PinAreaKey(area.PinCode, area.Area, area.District),
-            area.State,
-            area.Location is { Coordinates: var point } ? Location.InIndia(point.Latitude, point.Longitude) : null))];
+        return [.. found.Select(area => ToArea(area.PinCode, area.Area, area.District, area.State, area.Location))];
     }
+
+    internal static PinArea ToArea(
+        string pinCode, string area, string district, string state, GeoJsonPoint<GeoJson2DGeographicCoordinates>? location) =>
+        PinArea.Stored(
+            new PinAreaKey(pinCode, area, district),
+            state,
+            location is { Coordinates: var point } ? Location.InIndia(point.Latitude, point.Longitude) : null);
 
     public Task SaveAsync(IReadOnlyCollection<PinArea> areas, CancellationToken cancellationToken)
     {

@@ -33,10 +33,10 @@
     { "id": "DOC-03", "phase": 1, "title": "Certificate upload and verification", "agent": "backend-engineer", "deps": ["DOC-02"], "docs": ["SECURITY_PRIVACY.md", "WORKFLOWS.md"], "qa": ["QA-DOC-03"], "status": "done",
       "acceptance": ["Type checked by content, 5 MB limit, encrypted, random name", "Admin only view, with an audit record", "Verify or reject with reason", "Deleted 30 days after the decision", "Changing the registration number returns the doctor to PENDING", "Verification is refused until the doctor has given the consent staff_account (D-20)", "The admin sees other doctors with the same registration number, because a clinic can write the name of a council in another way"] },
 
-    { "id": "SEARCH-01", "phase": 1, "title": "Search by PIN, area or location", "agent": "backend-engineer", "deps": ["CLINIC-02", "DOC-03"], "docs": ["PRD.md", "DATA_MODEL.md", "api/openapi.yaml"], "qa": ["QA-SEARCH-01", "QA-SEARCH-04"], "status": "todo",
+    { "id": "SEARCH-01", "phase": 1, "title": "Search by PIN, area or location", "agent": "backend-engineer", "deps": ["CLINIC-02", "DOC-03"], "docs": ["PRD.md", "DATA_MODEL.md", "api/openapi.yaml"], "qa": ["QA-SEARCH-01", "QA-SEARCH-04"], "status": "done",
       "acceptance": ["Only ACTIVE clinics and VERIFIED doctors", "Distance and doctor count for each clinic", "Empty result returns the nearest areas", "explain() shows that an index is used", "An approved clinic is found within 5 seconds, and a suspended or closed one is gone (rest of QA-CLINIC-02)"] },
     { "id": "SEARCH-02", "phase": 1, "title": "Filters and ranking", "agent": "backend-engineer", "deps": ["SEARCH-01", "BOOK-01"], "docs": ["PRD.md"], "qa": ["QA-SEARCH-02", "QA-SEARCH-03"], "status": "todo",
-      "acceptance": ["Filters of FR-SRC-4 for Phase 1: specialty, availability, rating, fee", "Ranking formula BR-9, stored in rankScore", "Next free time for each doctor, using the India date"] },
+      "acceptance": ["Filters of FR-SRC-4 for Phase 1: specialty, availability, rating, fee. Add categoryId, available, maxFee and minRating to searchClinics, and nextFreeAt to ClinicCard", "Public pages of a clinic and a doctor, and the free slots of a doctor (FR-SRC-3): getPublicClinic, getPublicDoctor, listFreeSlots", "Ranking formula BR-9, stored in rankScore", "Next free time for each doctor, using the India date"] },
 
     { "id": "BOOK-01", "phase": 1, "title": "Weekly pattern, sessions and slots", "agent": "backend-engineer", "deps": ["DOC-02"], "docs": ["WORKFLOWS.md", "DATA_MODEL.md"], "qa": ["QA-BOOK-01"], "status": "done",
       "acceptance": ["Pattern for each clinic, days off, one-time sessions", "Worker creates 30 days ahead and can run twice safely", "Overlap across clinics is refused, also for parallel requests", "The mode field exists, and only SLOT is accepted"] },
@@ -76,10 +76,10 @@
     { "id": "SUP-01", "phase": 2, "title": "Support tickets", "agent": "backend-engineer", "deps": ["AUTH-04", "NOTIF-03"], "docs": ["PRD.md", "SECURITY_PRIVACY.md"], "qa": ["QA-SUP-01"], "status": "todo",
       "acceptance": ["Create, reply, close, own tickets only", "Included in export and erasure"] },
 
-    { "id": "ADMIN-01", "phase": 1, "title": "Admin queues, settings and admins", "agent": "backend-engineer", "deps": ["CLINIC-02", "DOC-03"], "docs": ["PRD.md"], "qa": ["QA-ADMIN-01", "QA-ADMIN-02", "QA-ADMIN-03"], "status": "todo",
+    { "id": "ADMIN-01", "phase": 1, "title": "Admin queues, settings and admins", "agent": "backend-engineer", "deps": ["CLINIC-02", "DOC-03"], "docs": ["PRD.md"], "qa": ["QA-ADMIN-01", "QA-ADMIN-02", "QA-ADMIN-03"], "status": "done",
       "acceptance": ["Queue with age", "The queue shows which clinics cannot be approved yet, because their owner has not opened the invitation or accepted the notice", "Settings with limits, read by the features", "Admins with permissions, last root admin protected"] },
     { "id": "ADMIN-02", "phase": 1, "title": "Audit search and failed messages", "agent": "backend-engineer", "deps": ["ADMIN-01", "NOTIF-02"], "docs": ["PRD.md"], "qa": ["QA-ADMIN-04"], "status": "todo",
-      "acceptance": ["Filter by actor, entity and date with cursor paging", "Failed messages can be sent again"] },
+      "acceptance": ["Filter by actor, entity and date with cursor paging", "Failed messages can be sent again", "The log says which permission of an admin was given or taken away, not only that the list changed", "Admins can list and search clinics and doctors in every status (screen A3). No endpoint does that yet"] },
 
     { "id": "MIG-01", "phase": 1, "title": "Remove medical data and demo shortcuts", "agent": "frontend-engineer", "deps": ["INFRA-02"], "docs": ["EXISTING_APP.md", "DECISIONS.md"], "qa": ["QA-MIG-02"], "status": "done",
       "acceptance": ["Every line of EXISTING_APP.md section 4 is done", "Specialty helper follows D-14", "Demo tools and demo people are only in a demo build, marked on the screen as a demo", "One product name, read from configuration"] },
@@ -90,7 +90,7 @@
     { "id": "UI-01", "phase": 1, "title": "Shared components and languages", "agent": "frontend-engineer", "deps": ["MIG-01"], "docs": ["DESIGN_BRIEF.md"], "qa": ["QA-UI-01", "QA-I18N-01", "QA-I18N-02"], "status": "in-progress",
       "acceptance": ["Components of section 5 with all states, on one preview page", "All text of the existing screens uses translation keys, in English, Hindi and Bengali, with a switch that is remembered", "Tokens replace fixed colours in shared components"] },
     { "id": "UI-02", "phase": 1, "title": "Connect patient search, clinic and doctor screens", "agent": "frontend-engineer", "deps": ["UI-01", "MIG-02", "SEARCH-02"], "docs": ["DESIGN_BRIEF.md", "api/openapi.yaml"], "qa": ["QA-UI-01"], "status": "todo",
-      "acceptance": ["Screens P1 to P4 with all states", "Location refused still works by PIN", "Filters are kept in the address"] },
+      "acceptance": ["Screens P1 to P4 with all states", "Location refused still works by PIN", "Filters are kept in the address, but never the location of the person. A location is sent with at most 3 decimals", "The area that a name was matched with is shown (matchedArea)"] },
     { "id": "UI-03", "phase": 1, "title": "Connect booking, my bookings and review screens", "agent": "frontend-engineer", "deps": ["UI-02", "BOOK-04", "REV-01", "AUTH-03"], "docs": ["DESIGN_BRIEF.md", "WORKFLOWS.md"], "qa": ["QA-UI-02"], "status": "todo",
       "acceptance": ["Screens P5 to P8", "Hold timer uses the server time", "Time taken and hold expired both offer the next times", "Playwright test from PIN to serial number", "The link of a message, /bookings#token=..., opens the booking after the login (getBookingByLink)"] },
     { "id": "UI-04", "phase": 1, "title": "Connect the clinic portal", "agent": "frontend-engineer", "deps": ["UI-01", "MIG-02", "BOOK-05", "DOC-03", "REV-02", "AUTH-03"], "docs": ["DESIGN_BRIEF.md"], "qa": ["QA-UI-03"], "status": "todo",
@@ -98,7 +98,7 @@
     { "id": "UI-05", "phase": 1, "title": "Connect the doctor portal", "agent": "frontend-engineer", "deps": ["UI-01", "MIG-02", "BOOK-06", "REV-02", "AUTH-03"], "docs": ["DESIGN_BRIEF.md"], "qa": ["QA-UI-04"], "status": "todo",
       "acceptance": ["Screens D1 to D5, with DoctorPortal.tsx split into parts", "Affected patients shown before saving", "Calendar file for the calendar of the doctor", "After the first login the doctor is asked for the consent staff_account, and link requests of clinics can be accepted and refused"] },
     { "id": "UI-06", "phase": 1, "title": "Connect the admin portal", "agent": "frontend-engineer", "deps": ["UI-01", "MIG-02", "ADMIN-02", "AUTH-03"], "docs": ["DESIGN_BRIEF.md"], "qa": ["QA-ADMIN-01", "QA-ADMIN-03"], "status": "todo",
-      "acceptance": ["Screens A1 to A6 and A8", "Data requests part of A7. Support comes with SUP-01"] },
+      "acceptance": ["Screens A1 to A6 and A8", "Data requests part of A7. Support comes with SUP-01", "The language picker of all portals offers only the languages of GET /public/settings"] },
     { "id": "UI-07", "phase": 1, "title": "Privacy screens and PWA", "agent": "frontend-engineer", "deps": ["UI-03", "PRIV-02"], "docs": ["DESIGN_BRIEF.md", "SECURITY_PRIVACY.md"], "qa": ["QA-PWA-01"], "status": "todo",
       "acceptance": ["Screen P9", "Install, offline and update behaviour of section 6", "Logout clears personal data on the device"] },
     { "id": "UI-08", "phase": 2, "title": "Support screens", "agent": "frontend-engineer", "deps": ["UI-06", "UI-03", "SUP-01"], "docs": ["DESIGN_BRIEF.md"], "qa": ["QA-SUP-01"], "status": "todo",

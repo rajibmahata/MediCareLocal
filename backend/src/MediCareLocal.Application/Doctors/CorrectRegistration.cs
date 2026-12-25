@@ -22,7 +22,7 @@ internal sealed class CorrectRegistrationValidator : AbstractValidator<CorrectRe
 /// The doctor who calls corrects the own name and registration, and an admin checks them again. A clinic cannot
 /// do it, because the doctor may work at others too, and would leave the search there.
 /// </summary>
-public sealed class CorrectRegistrationHandler(IUnitOfWork unitOfWork, IDoctorRepository doctors)
+public sealed class CorrectRegistrationHandler(IUnitOfWork unitOfWork, IDoctorRepository doctors, TimeProvider time)
 {
     private static readonly CorrectRegistrationValidator Validator = new();
 
@@ -47,7 +47,7 @@ public sealed class CorrectRegistrationHandler(IUnitOfWork unitOfWork, IDoctorRe
         }
 
         var (before, statusBefore) = (doctor.Identity, doctor.Status);
-        if (!doctor.Correct(name, registration))
+        if (!doctor.Correct(name, registration, time.GetUtcNow().UtcDateTime))
         {
             return DoctorErrors.WrongStatus;
         }

@@ -22,7 +22,8 @@ public sealed class Clinic(
     double? pinDistanceKm,
     ClinicStatus status,
     string? statusReason,
-    ClinicDecision? lastDecision = null)
+    ClinicDecision? lastDecision = null,
+    DateTime? submittedAt = null)
 {
     /// <summary>A map pin that is further away from the centre of the PIN code is shown to the admin.</summary>
     public const double FarFromPinCentreKm = 10;
@@ -51,14 +52,26 @@ public sealed class Clinic(
     /// <summary>The latest decision of an admin. Empty until there is one.</summary>
     public ClinicDecision? LastDecision { get; private set; } = lastDecision;
 
+    /// <summary>Since when the clinic waits for a decision, or when it did so the last time.</summary>
+    public DateTime? SubmittedAt { get; private set; } = submittedAt;
+
     public bool IsFarFromPinCentre => PinDistanceKm > FarFromPinCentreKm;
 
     /// <param name="id">The new id.</param>
     /// <param name="email">Of the owner.</param>
     /// <param name="profile">What the clinic told us.</param>
     /// <param name="pinCentre">The centre of the PIN code, when it is known.</param>
-    public static Clinic Register(string id, string email, ClinicProfile profile, Location? pinCentre) =>
-        new(id, PublicSlug.Of(profile.Name, id, "clinic"), email, profile, DistanceKm(profile, pinCentre), ClinicStatus.Pending, statusReason: null);
+    /// <param name="now">The wait for a decision starts here.</param>
+    public static Clinic Register(string id, string email, ClinicProfile profile, Location? pinCentre, DateTime now) =>
+        new(
+            id,
+            PublicSlug.Of(profile.Name, id, "clinic"),
+            email,
+            profile,
+            DistanceKm(profile, pinCentre),
+            ClinicStatus.Pending,
+            statusReason: null,
+            submittedAt: now);
 
     /// <summary>
     /// Changes the profile. An admin approves the name and the PIN code, so those stay as they are after
@@ -87,7 +100,7 @@ public sealed class Clinic(
     }
 
     /// <summary>Asks for a new decision after a rejection. Returns false in every other status.</summary>
-    public bool Resubmit(Location? pinCentre)
+    public bool Resubmit(Location? pinCentre, DateTime now)
     {
         if (Status != ClinicStatus.Rejected)
         {
@@ -95,6 +108,7 @@ public sealed class Clinic(
         }
 
         Status = ClinicStatus.Pending;
+        SubmittedAt = now;
         StatusReason = null;
         PinDistanceKm = DistanceKm(Profile, pinCentre);
         return true;
@@ -148,7 +162,7 @@ public sealed class Clinic(
     }
 
     /// <summary>The consent was given again. An admin decides again too. Returns false when the clinic is not closed.</summary>
-    public bool Reopen()
+    public bool Reopen(DateTime now)
     {
         if (Status != ClinicStatus.Closed)
         {
@@ -156,6 +170,7 @@ public sealed class Clinic(
         }
 
         Status = ClinicStatus.Pending;
+        SubmittedAt = now;
         return true;
     }
 

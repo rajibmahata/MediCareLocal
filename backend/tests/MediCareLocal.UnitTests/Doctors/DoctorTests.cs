@@ -8,6 +8,7 @@ public sealed class DoctorTests
     private const string ClinicId = "65f0c0ffee65f0c0ffee65c1";
     private const string StaffId = "65f0c0ffee65f0c0ffee65a1";
 
+    private static readonly DateTime Now = new(2026, 12, 24, 10, 0, 0, DateTimeKind.Utc);
     private static readonly DoctorProfile Profile = new() { ExperienceYears = 5 };
 
     [Theory]
@@ -79,12 +80,12 @@ public sealed class DoctorTests
     {
         var doctor = new Doctor(Id, "slug", Identity("Dr Sen"), Profile, status, "A reason", hidesUsed: 0);
 
-        Assert.False(doctor.Reopen());
+        Assert.False(doctor.Reopen(Now));
         Assert.True(doctor.Close());
         Assert.False(doctor.Close());
         Assert.False(doctor.Change(Profile with { ExperienceYears = 6 }));
         Assert.Equal(5, doctor.Profile.ExperienceYears);
-        Assert.True(doctor.Reopen());
+        Assert.True(doctor.Reopen(Now));
         Assert.Equal(VerificationStatus.Pending, doctor.Status);
         Assert.Equal("A reason", doctor.StatusReason);
     }
@@ -127,7 +128,7 @@ public sealed class DoctorTests
         var doctor = WithStatus(status, "A reason");
         var other = MedicalRegistration.Of("999", "WBMC")!;
 
-        Assert.Equal(isAllowed, doctor.Correct("Dr Roy", other));
+        Assert.Equal(isAllowed, doctor.Correct("Dr Roy", other, Now));
 
         Assert.Equal(isAllowed ? VerificationStatus.Pending : status, doctor.Status);
         Assert.Equal(isAllowed ? "999" : "12345", doctor.Identity.Registration.Number);
@@ -140,7 +141,7 @@ public sealed class DoctorTests
     {
         var doctor = WithStatus(VerificationStatus.Verified, null);
 
-        Assert.True(doctor.Correct("Dr Sen", MedicalRegistration.Of("12345", "WBMC")!));
+        Assert.True(doctor.Correct("Dr Sen", MedicalRegistration.Of("12345", "WBMC")!, Now));
 
         Assert.Equal(VerificationStatus.Verified, doctor.Status);
     }
@@ -155,9 +156,30 @@ public sealed class DoctorTests
     {
         var doctor = WithStatus(status, null);
 
-        Assert.Equal(isAllowed, doctor.ReceiveCertificate());
+        Assert.Equal(isAllowed, doctor.ReceiveCertificate(Now));
 
         Assert.Equal(isAllowed ? VerificationStatus.Pending : status, doctor.Status);
+    }
+
+    [Fact]
+    public void SubmittedAt_IsWhenTheLatestWaitStarted()
+    {
+        var doctor = NewDoctor("Dr Sen");
+        doctor.ReceiveCertificate(Now.AddHours(1));
+        doctor.Correct("Dr Roy", doctor.Identity.Registration, Now.AddHours(2));
+        Assert.Equal(Now, doctor.SubmittedAt);
+
+        doctor.Decide(new DoctorDecision(ClinicId, DoctorAction.Reject, StaffId, Now), "A reason");
+        doctor.ReceiveCertificate(Now.AddHours(3));
+        Assert.Equal(Now.AddHours(3), doctor.SubmittedAt);
+
+        doctor.Decide(new DoctorDecision(ClinicId, DoctorAction.Approve, StaffId, Now), reason: null);
+        doctor.Correct("Dr Sen", doctor.Identity.Registration, Now.AddHours(4));
+        Assert.Equal(Now.AddHours(4), doctor.SubmittedAt);
+
+        doctor.Close();
+        doctor.Reopen(Now.AddHours(5));
+        Assert.Equal(Now.AddHours(5), doctor.SubmittedAt);
     }
 
     [Fact]
@@ -199,7 +221,7 @@ public sealed class DoctorTests
     private static Doctor WithStatus(VerificationStatus status, string? reason) =>
         new(Id, "slug", Identity("Dr Sen"), Profile, status, reason, hidesUsed: 0);
 
-    private static Doctor NewDoctor(string name) => Doctor.Add(Id, Identity(name), Profile);
+    private static Doctor NewDoctor(string name) => Doctor.Add(Id, Identity(name), Profile, Now);
 
     private static DoctorIdentity Identity(string name) =>
         new(name, "65f0c0ffee65f0c0ffee65ca", "MBBS", Specialisation: null, MedicalRegistration.Of("12345", "WBMC")!);
