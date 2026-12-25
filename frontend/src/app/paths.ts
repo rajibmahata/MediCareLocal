@@ -3,10 +3,11 @@ import type { SessionUser } from '../shared/session/types';
 /** Every address of the app. */
 export const paths = {
   home: '/',
-  clinic: (clinicId: string) => `/clinics/${encodeURIComponent(clinicId)}`,
-  doctor: (clinicId: string, doctorId: string) => `${paths.clinic(clinicId)}/doctors/${encodeURIComponent(doctorId)}`,
-  book: (clinicId: string, doctorId: string, slotId: string, date: string) =>
-    `${paths.doctor(clinicId, doctorId)}/book/${encodeURIComponent(slotId)}?date=${date}`,
+  search: '/search',
+  clinic: (slug: string) => `/clinics/${encodeURIComponent(slug)}`,
+  doctor: (clinicSlug: string, doctorSlug: string) => `${paths.clinic(clinicSlug)}/doctors/${encodeURIComponent(doctorSlug)}`,
+  book: (clinicSlug: string, doctorSlug: string, slotId: string, date: string) =>
+    `${paths.doctor(clinicSlug, doctorSlug)}/book/${encodeURIComponent(slotId)}?date=${date}`,
   bookings: '/bookings',
   account: '/account',
   privacy: '/privacy',

@@ -57,12 +57,13 @@ test('a person can search and open a clinic by keyboard', async ({ page }) => {
   await openIn(page, 'en');
   await page.getByLabel(texts.en['patient.home.searchLabel']).focus();
   await page.keyboard.type('560034');
-  await expect(page.getByRole('button', { name: texts.en['patient.home.viewClinic'] }).first()).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Demo Family Clinic' })).toBeVisible();
   const reached = await (async () => {
     for (let i = 0; i < 60; i++) {
       await page.keyboard.press('Tab');
       const text = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
-      if (text.includes(texts.en['patient.home.viewClinic'])) return true;
+      if (text === 'Demo Family Clinic') return true;
     }
     return false;
   })();

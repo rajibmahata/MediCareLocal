@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookingFlowModal } from '../components/patient/BookingFlowModal';
 import { DEMO_CODE } from '../demo/demoCode';
+import { demoSearch } from '../demo/demoSearch';
 import { authService } from '../services/authService';
 import { dbService } from '../services/db';
+import { indiaDay } from '../shared/day';
 import en from '../shared/i18n/locales/en.json';
 import { show } from './page';
 
@@ -14,9 +16,9 @@ let page: Awaited<ReturnType<typeof show>>;
 const consent = () => page.element.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
 
 async function openForm() {
-  const slot = (await dbService.getSlotsByDoctor('doc-001')).find((s) => s.status === 'open')!;
-  const doctor = (await dbService.getDoctorById('doc-001'))!;
-  const clinic = (await dbService.getClinicById(slot.clinicId))!;
+  const doctor = await demoSearch.getDoctor('doc-001');
+  const clinic = doctor.clinics![0];
+  const [slot] = await demoSearch.getSlots({ doctorSlug: doctor.slug, clinicId: clinic.id, date: indiaDay(clinic.nextFreeAt!) });
   page = await show(<BookingFlowModal slot={slot} doctor={doctor} clinic={clinic} onClose={() => {}} onBookingSuccess={() => {}} />);
   await page.until(() => expect(page.button(en['patient.booking.confirm']).disabled).toBe(false));
 }

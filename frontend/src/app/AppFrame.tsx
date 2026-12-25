@@ -23,7 +23,7 @@ export const AppFrame: React.FC = () => {
   const setIsSignInOpen = (isSignInOpen: boolean) => setFrame((now) => ({ ...now, isSignInOpen }));
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const isBooking = useMatch('/clinics/:clinicId/doctors/:doctorId/book/:slotId') !== null;
+  const isBooking = useMatch('/clinics/:clinicSlug/doctors/:doctorSlug/book/:slotId') !== null;
   const context: FrameContext = { openSignIn: () => setIsSignInOpen(true) };
 
   // The next person on this device must not land on the previous person's screen.
@@ -33,7 +33,7 @@ export const AppFrame: React.FC = () => {
     if (departures > 0) void navigate(paths.home, { replace: true });
   }, [departures, navigate]);
 
-  const openTab = (Object.keys(tabs) as PatientTab[]).find((tab) => tabs[tab] === pathname) ?? null;
+  const openTab = (Object.keys(tabs) as PatientTab[]).find((tab) => tabs[tab] === (pathname === paths.search ? paths.home : pathname)) ?? null;
 
   return (
     <NativeAppShell

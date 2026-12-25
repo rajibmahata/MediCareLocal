@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { AlertCircle, ArrowLeft, Building2, Calendar, CheckCircle2, Ticket, User } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import type { Slot, Doctor, Clinic } from '../../types';
+import type { Schemas } from '../../shared/api/client';
+import { hasCode } from '../../shared/api/errors';
 import { useProfile } from '../../features/account/hooks';
 import { useConfirmBooking, useHold } from '../../features/booking/hooks';
 import type { PhoneProof } from '../../features/login/data';
@@ -16,12 +17,14 @@ import { PhoneCodeStep } from '../shared/PhoneCodeStep';
 import { Button } from '../../shared/components/Button';
 import { HoldTimer } from '../../shared/components/HoldTimer';
 import { TextField } from '../../shared/components/TextField';
+import { EmptyState } from '../../shared/components/ScreenState';
+import { localText } from '../../shared/i18n/localText';
 import { useI18n } from '../../shared/i18n/useI18n';
 
 interface BookingFlowModalProps {
-  slot: Slot;
-  doctor: Doctor;
-  clinic: Clinic;
+  slot: Schemas['Slot'];
+  doctor: Schemas['PublicDoctor'];
+  clinic: Schemas['ClinicCard'];
   onClose: () => void;
   onBookingSuccess: () => void;
 }
@@ -33,7 +36,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
   onClose,
   onBookingSuccess,
 }) => {
-  const { t, format } = useI18n();
+  const { t, format, language } = useI18n();
   const { user } = useSession();
   const { data: profile } = useProfile();
   const hold = useHold(slot.id);
@@ -60,10 +63,6 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
   const confirmedBooking = confirmBooking.data ?? null;
   const failure = hold.error ?? signIn.error ?? confirmBooking.error;
   const problem = isOffline ? t('patient.booking.offline') : failure && errorText(t, failure);
-
-  const platformFee = 49;
-  const consultFee = slot.price || doctor.consultationFee || 800;
-  const totalAmount = consultFee + platformFee;
 
   const handleRetry = async () => {
     signIn.reset();
@@ -137,6 +136,18 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
     void confetti({ particleCount: 90, spread: 70, origin: { y: 0.55 } });
   };
 
+  // Until UI-03, only the demo can book. Nobody should type their details for nothing.
+  if (hasCode(hold.error, 'NOT_CONNECTED')) {
+    return (
+      <EmptyState
+        icon={Calendar}
+        title={t('ui.notReady.title')}
+        text={t('ui.notReady.help')}
+        action={{ label: t('patient.booking.backToDoctor'), onPress: onClose }}
+      />
+    );
+  }
+
   return (
     <div className="w-full max-w-2xl mx-auto space-y-4 pb-12 animate-in fade-in-50 duration-200">
       {/* Top App Bar with Back Navigation */}
@@ -194,11 +205,11 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
             </div>
             <div className="flex items-center space-x-2 text-slate-600">
               <Building2 className="w-4 h-4 text-[#003d9b] shrink-0" />
-              <span className="truncate">{clinic.name} &bull; {clinic.area}</span>
+              <span className="truncate">{clinic.name}</span>
             </div>
             <div className="flex items-center space-x-2 text-slate-600">
               <Calendar className="w-4 h-4 text-[#003d9b] shrink-0" />
-              <span>{slot.date ? format.date(slot.date) : t('common.label.today')} &bull; {format.time(slot.startTime)}</span>
+              <span>{format.date(slot.startAt)} &bull; {format.timeOfDay(slot.startAt)}</span>
             </div>
             <div className="flex items-center space-x-2 text-slate-600">
               <User className="w-4 h-4 text-[#003d9b] shrink-0" />
@@ -268,8 +279,8 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
                 </span>
               </div>
               <h4 className="text-sm font-extrabold text-[#0b1c30] mt-1 truncate">{doctor.name}</h4>
-              <p className="text-xs text-slate-600 truncate">{doctor.specialization}</p>
-              <p className="text-xs text-[#003d9b] font-semibold truncate mt-0.5">{clinic.name} &bull; {clinic.area}</p>
+              <p className="text-xs text-slate-600 truncate">{doctor.category ? localText(doctor.category, language) : doctor.specialisation}</p>
+              <p className="text-xs text-[#003d9b] font-semibold truncate mt-0.5">{clinic.name}</p>
             </div>
           </div>
 
@@ -281,7 +292,7 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
               </div>
               <div>
                 <span className="font-bold text-[#0b1c30] block text-xs sm:text-sm">
-                  {slot.date ? format.date(slot.date) : t('common.label.today')}, {format.time(slot.startTime)}
+                  {format.date(slot.startAt)}, {format.timeOfDay(slot.startAt)}
                 </span>
                 <span className="text-[11px] text-slate-600">{t('patient.booking.visitType')}</span>
               </div>
@@ -335,19 +346,13 @@ export const BookingFlowModal: React.FC<BookingFlowModalProps> = ({
               error={formErrors.email}
             />
 
-            {/* Price Breakdown */}
+            {/* For information only. The patient pays at the clinic. */}
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 text-xs">
-              <div className="flex justify-between text-slate-600">
+              <div className="flex flex-wrap justify-between gap-x-4 text-sm text-slate-700">
                 <span>{t('common.field.fee')}</span>
-                <span className="font-semibold text-slate-800">{format.money(consultFee)}</span>
-              </div>
-              <div className="flex justify-between text-slate-600">
-                <span>{t('patient.booking.platformFee')}</span>
-                <span className="font-semibold text-slate-800">{format.money(platformFee)}</span>
-              </div>
-              <div className="flex justify-between border-t border-slate-200 pt-2 font-extrabold text-sm text-[#0b1c30]">
-                <span>{t('patient.booking.total')}</span>
-                <span className="text-[#003d9b]">{format.money(totalAmount)}</span>
+                <span className="font-semibold text-slate-800">
+                  {doctor.consultationFee == null ? t('patient.doctor.askFee') : t('patient.doctor.payAtClinic', { fee: format.money(doctor.consultationFee) })}
+                </span>
               </div>
             </div>
 

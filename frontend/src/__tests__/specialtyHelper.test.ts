@@ -1,27 +1,32 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CATEGORIES } from '../services/categories';
-import { suggestSpecialty } from '../services/specialtyHelper';
+import { suggestSpecialty, SPECIALTY } from '../services/specialtyHelper';
 
 describe('specialty helper', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it.each([
-    ['tooth hurts', 'cat-dent'],
-    ['Skin rash', 'cat-derma'],
-    ['my baby has fever', 'cat-ped'],
-    ['बुखार', 'cat-gp'],
-    ['দাঁত', 'cat-dent'],
-    ['কান', 'cat-ent'],
-    ['பல் வலி', 'cat-dent'],
-    ['చర్మం', 'cat-derma'],
-    ['गुडघा', 'cat-ortho'],
+    ['tooth hurts', SPECIALTY.teeth],
+    ['Skin rash', SPECIALTY.skin],
+    ['my baby has fever', SPECIALTY.children],
+    ['बुखार', SPECIALTY.general],
+    ['দাঁত', SPECIALTY.teeth],
+    ['কান', SPECIALTY.earNoseThroat],
+    ['பல் வலி', SPECIALTY.teeth],
+    ['చర్మం', SPECIALTY.skin],
+    ['गुडघा', SPECIALTY.bones],
   ])('suggests a kind of doctor for "%s"', (text, categoryId) => {
     expect(suggestSpecialty(text).categoryId).toBe(categoryId);
-    expect(DEFAULT_CATEGORIES.some((c) => c.id === categoryId)).toBe(true);
+  });
+
+  it('knows the specialties that a new database starts with', () => {
+    const starters = readFileSync(path.resolve(__dirname, '../../../backend/src/MediCareLocal.Infrastructure/Mongo/Migrations/StarterCategories.cs'), 'utf8');
+    expect(Object.values(SPECIALTY)).toEqual(starters.match(/676a[0-9a-f]{20}/g));
   });
 
   it('does not find a word inside another word', () => {
-    expect(suggestSpecialty('heart').categoryId).toBe('cat-cardio');
+    expect(suggestSpecialty('heart').categoryId).toBe(SPECIALTY.heart);
     expect(suggestSpecialty('hello there')).toEqual({ categoryId: null, urgent: false });
   });
 

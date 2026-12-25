@@ -9,7 +9,7 @@ test('shows no demo tools, and forms for the real sign-in', async ({ page }) => 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: appConfig.name })).toBeVisible();
   await expect(page.getByText(/demo/i)).toHaveCount(0);
-  await expect(page.getByText('Not ready yet')).toBeVisible();
+  await expect(page.getByLabel(en['patient.home.searchLabel'])).toHaveValue('');
 
   await page.getByRole('button', { name: 'Sign in' }).click();
   const dialog = page.getByRole('dialog');

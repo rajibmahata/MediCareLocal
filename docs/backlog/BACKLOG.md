@@ -44,7 +44,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | MIG-02 | Data layer that can use the real API | frontend-engineer | MIG-01, AUTH-03 | QA-MIG-03 | Done |
 | MIG-03 | Delete the Express server and browser database | frontend-engineer | UI-03, UI-04, UI-05, UI-06, UI-07 | QA-MIG-04 | To do |
 | UI-01 | Shared components and languages | frontend-engineer | MIG-01 | QA-UI-01, QA-I18N-01, QA-I18N-02 | Done |
-| UI-02 | Connect patient search, clinic and doctor screens | frontend-engineer | UI-01, MIG-02, SEARCH-02 | QA-UI-01 | To do |
+| UI-02 | Connect patient search, clinic and doctor screens | frontend-engineer | UI-01, MIG-02, SEARCH-02 | QA-UI-01 | In progress |
 | UI-03 | Connect booking, my bookings and review screens | frontend-engineer | UI-02, BOOK-04, REV-01, AUTH-03 | QA-UI-02 | To do |
 | UI-04 | Connect the clinic portal | frontend-engineer | UI-01, MIG-02, BOOK-05, DOC-03, REV-02, AUTH-03 | QA-UI-03 | To do |
 | UI-05 | Connect the doctor portal | frontend-engineer | UI-01, MIG-02, BOOK-06, REV-02, AUTH-03 | QA-UI-04 | To do |

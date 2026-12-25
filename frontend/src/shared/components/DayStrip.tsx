@@ -5,7 +5,8 @@ import { focusRing } from './styles';
 export interface DayChoice {
   /** "2026-12-24" */
   date: string;
-  freeCount: number;
+  /** Empty when we do not know it yet. The day can be chosen then. */
+  freeCount?: number;
   isClosed?: boolean;
 }
 
@@ -20,7 +21,7 @@ export const DayStrip: React.FC<DayStripProps> = ({ days, chosen, onChoose }) =>
   return (
     <div role="group" aria-label={t('ui.days.label')} className="flex gap-2 overflow-x-auto p-1">
       {days.map((day) => {
-        const isFree = !day.isClosed && day.freeCount > 0;
+        const isFree = !day.isClosed && day.freeCount !== 0;
         const isChosen = day.date === chosen;
         return (
           <button
@@ -35,7 +36,10 @@ export const DayStrip: React.FC<DayStripProps> = ({ days, chosen, onChoose }) =>
           >
             <span>{format.weekday(day.date)}</span>
             <span className="text-base font-bold">{format.shortDate(day.date)}</span>
-            <span>{day.isClosed ? t('ui.days.closed') : isFree ? t('ui.days.free', { count: format.number(day.freeCount) }) : t('ui.days.full')}</span>
+            {day.isClosed && <span>{t('ui.days.closed')}</span>}
+            {!day.isClosed && day.freeCount !== undefined && (
+              <span>{isFree ? t('ui.days.free', { count: format.number(day.freeCount) }) : t('ui.days.full')}</span>
+            )}
           </button>
         );
       })}
