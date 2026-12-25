@@ -44,7 +44,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | MIG-02 | Data layer that can use the real API | frontend-engineer | MIG-01, AUTH-03 | QA-MIG-03 | Done |
 | MIG-03 | Delete the Express server and browser database | frontend-engineer | UI-03, UI-04, UI-05, UI-06, UI-07 | QA-MIG-04 | To do |
 | UI-01 | Shared components and languages | frontend-engineer | MIG-01 | QA-UI-01, QA-I18N-01, QA-I18N-02 | Done |
-| UI-02 | Connect patient search, clinic and doctor screens | frontend-engineer | UI-01, MIG-02, SEARCH-02 | QA-UI-01 | In progress |
+| UI-02 | Connect patient search, clinic and doctor screens | frontend-engineer | UI-01, MIG-02, SEARCH-02 | QA-UI-01 | Done |
 | UI-03 | Connect booking, my bookings and review screens | frontend-engineer | UI-02, BOOK-04, REV-01, AUTH-03 | QA-UI-02 | To do |
 | UI-04 | Connect the clinic portal | frontend-engineer | UI-01, MIG-02, BOOK-05, DOC-03, REV-02, AUTH-03 | QA-UI-03 | To do |
 | UI-05 | Connect the doctor portal | frontend-engineer | UI-01, MIG-02, BOOK-06, REV-02, AUTH-03 | QA-UI-04 | To do |
@@ -367,10 +367,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### UI-02: Connect patient search, clinic and doctor screens
 
-- [ ] Screens P1 to P4 with all states
-- [ ] Location refused still works by PIN
-- [ ] Filters are kept in the address, but never the location of the person. A location is sent with at most 3 decimals
-- [ ] The area that a name was matched with is shown (matchedArea)
+- [x] Screens P1 to P4 with all states
+- [x] Location refused still works by PIN
+- [x] Filters are kept in the address, but never the location of the person. A location is sent with at most 3 decimals
+- [x] The area that a name was matched with is shown (matchedArea)
 
 ### UI-03: Connect booking, my bookings and review screens
 
