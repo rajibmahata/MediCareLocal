@@ -61,15 +61,16 @@ public sealed class StaffConsent(
 
     private async Task<Listing?> FindListingAsync(UserRole role, CancellationToken cancellationToken)
     {
+        var now = time.GetUtcNow().UtcDateTime;
         if (role == UserRole.Doctor)
         {
             return await doctors.FindOwnAsync(cancellationToken) is { } doctor
-                ? new Listing("DOCTOR", "doctor", doctor.Id, "verificationStatus", doctor.Close, doctor.Reopen, cancel => doctors.SaveAsync(doctor, cancel), Clinic: null)
+                ? new Listing("DOCTOR", "doctor", doctor.Id, "verificationStatus", doctor.Close, () => doctor.Reopen(now), cancel => doctors.SaveAsync(doctor, cancel), Clinic: null)
                 : null;
         }
 
         return await clinics.FindOwnAsync(cancellationToken) is { } clinic
-            ? new Listing("CLINIC", "clinic", clinic.Id, "status", clinic.Close, clinic.Reopen, cancel => clinics.SaveAsync(clinic, cancel), clinic)
+            ? new Listing("CLINIC", "clinic", clinic.Id, "status", clinic.Close, () => clinic.Reopen(now), cancel => clinics.SaveAsync(clinic, cancel), clinic)
             : null;
     }
 

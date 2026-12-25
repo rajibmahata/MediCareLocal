@@ -1,5 +1,6 @@
 using MediCareLocal.Application.Auth;
 using MediCareLocal.Application.Results;
+using MediCareLocal.Application.Settings;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Domain;
 using MediCareLocal.Domain.Auth;
@@ -19,7 +20,7 @@ public sealed class ConfirmBookingHandler(
     ISlotRepository slots,
     IBookingRepository bookings,
     IPatientRepository patients,
-    IBookingSettings settings,
+    ISettings settings,
     ISecrets secrets,
     ICaller caller,
     TimeProvider time)
@@ -67,7 +68,7 @@ public sealed class ConfirmBookingHandler(
         await patients.SaveAsync(patient, cancellationToken);
 
         var now = time.GetUtcNow().UtcDateTime;
-        if (await bookings.CountUpcomingAsync(patientId, now, cancellationToken) >= settings.MaxUpcomingBookings)
+        if (await bookings.CountUpcomingAsync(patientId, now, cancellationToken) >= (await settings.ReadAsync(cancellationToken)).MaxUpcomingBookings)
         {
             return TooMany;
         }

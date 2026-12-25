@@ -38,7 +38,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | Done |
 | PRIV-02 | Export and erasure | backend-engineer | PRIV-01, REV-01, NOTIF-01 | QA-PRIV-03, QA-PRIV-04 | To do |
 | PRIV-03 | Practise the breach runbook | security-privacy-reviewer | OPS-01 | QA-PRIV-05 | To do |
-| ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | To do |
+| ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | Done |
 | ADMIN-02 | Audit search and failed messages | backend-engineer | ADMIN-01, NOTIF-02 | QA-ADMIN-04 | To do |
 | MIG-01 | Remove medical data and demo shortcuts | frontend-engineer | INFRA-02 | QA-MIG-02 | Done |
 | MIG-02 | Data layer that can use the real API | frontend-engineer | MIG-01, AUTH-03 | QA-MIG-03 | Done |
@@ -326,15 +326,17 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### ADMIN-01: Admin queues, settings and admins
 
-- [ ] Queue with age
-- [ ] The queue shows which clinics cannot be approved yet, because their owner has not opened the invitation or accepted the notice
-- [ ] Settings with limits, read by the features
-- [ ] Admins with permissions, last root admin protected
+- [x] Queue with age
+- [x] The queue shows which clinics cannot be approved yet, because their owner has not opened the invitation or accepted the notice
+- [x] Settings with limits, read by the features
+- [x] Admins with permissions, last root admin protected
 
 ### ADMIN-02: Audit search and failed messages
 
 - [ ] Filter by actor, entity and date with cursor paging
 - [ ] Failed messages can be sent again
+- [ ] The log says which permission of an admin was given or taken away, not only that the list changed
+- [ ] Admins can list and search clinics and doctors in every status (screen A3). No endpoint does that yet
 
 ### MIG-01: Remove medical data and demo shortcuts
 
@@ -394,6 +396,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 - [ ] Screens A1 to A6 and A8
 - [ ] Data requests part of A7. Support comes with SUP-01
+- [ ] The language picker of all portals offers only the languages of GET /public/settings
 
 ### UI-07: Privacy screens and PWA
 

@@ -1,3 +1,4 @@
+using MediCareLocal.Application.Admin;
 using MediCareLocal.Application.Auth;
 using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Clinics;
@@ -6,8 +7,10 @@ using MediCareLocal.Application.Notifications;
 using MediCareLocal.Application.Privacy;
 using MediCareLocal.Application.Schedules;
 using MediCareLocal.Application.Search;
+using MediCareLocal.Application.Settings;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure.Access;
+using MediCareLocal.Infrastructure.Admin;
 using MediCareLocal.Infrastructure.Auth;
 using MediCareLocal.Infrastructure.Bookings;
 using MediCareLocal.Infrastructure.Certificates;
@@ -21,6 +24,7 @@ using MediCareLocal.Infrastructure.Notifications;
 using MediCareLocal.Infrastructure.Privacy;
 using MediCareLocal.Infrastructure.Schedules;
 using MediCareLocal.Infrastructure.Search;
+using MediCareLocal.Infrastructure.Settings;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -68,12 +72,6 @@ public static class DependencyInjection
             .Validate(o => o.HasKnownProvider(), "Messaging:Provider is missing or unknown. The only one so far is fake.")
             .ValidateOnStart();
 
-        services.AddOptions<BookingOptions>()
-            .Bind(configuration.GetSection(BookingOptions.Section))
-            .Validate(o => o.HasGoodHoldTime(), "Booking:HoldMinutes must be from 2 to 15.")
-            .Validate(o => o.HasGoodBookingLimit(), "Booking:MaxUpcomingBookings must be from 1 to 20.")
-            .ValidateOnStart();
-
         services.AddSingleton<IMongoClient>(provider =>
             new MongoClient(provider.GetRequiredService<IOptions<MongoOptions>>().Value.ConnectionString));
         services.AddSingleton(provider =>
@@ -97,10 +95,12 @@ public static class DependencyInjection
         services.AddScoped<ICertificateRepository, CertificateRepository>();
         services.AddScoped<IScheduleRepository, ScheduleRepository>();
         services.AddScoped<ISlotRepository, SlotRepository>();
+        services.AddScoped<ISettings, SettingsRepository>();
+        services.AddScoped<ISettingsRepository, SettingsRepository>();
+        services.AddScoped<IWaitingApprovals, WaitingApprovals>();
         services.AddScoped<IPatientRepository, PatientRepository>();
         services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<IQueueRepository, QueueRepository>();
-        services.AddSingleton<IBookingSettings, BookingSettings>();
         services.AddScoped<IConsentRepository, ConsentRepository>();
         services.AddScoped<IDataRequestRepository, DataRequestRepository>();
         services.AddSingleton<IConsentLookup, ConsentLookup>();

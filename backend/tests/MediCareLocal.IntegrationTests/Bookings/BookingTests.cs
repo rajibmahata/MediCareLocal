@@ -421,6 +421,21 @@ public sealed class BookingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Confirm_AfterAnAdminChangedTheLimit_UsesIt()
+    {
+        await _database.GetCollection<BsonDocument>("settings").InsertOneAsync(
+            new BsonDocument { { "_id", "booking.maxUpcoming" }, { "value", 1 } }, cancellationToken: Cancel);
+        var (firstSlot, firstToken) = await Held();
+        var (secondSlot, secondToken) = await Held();
+
+        using var first = await Confirm(firstSlot, firstToken);
+        using var second = await Confirm(secondSlot, secondToken);
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        await ApiErrorTests.ReadError(second, HttpStatusCode.Conflict, "BOOKING_LIMIT_REACHED");
+    }
+
+    [Fact]
     public async Task List_ShowsOnlyOwnBookings_LatestFirst_PageByPage()
     {
         var sameTime = DateTime.UtcNow.AddDays(3);

@@ -27,6 +27,7 @@ ACCEPTED means settled. PROPOSED means a working default that the owner has not 
 | D-21 | When an admin creates a clinic, its owner accepts the privacy notice after the first login, and the clinic cannot be approved before that | PROPOSED |
 | D-22 | Only the doctor corrects the own name and registration, not the clinic, and an admin then checks the doctor again | PROPOSED |
 | D-23 | The front desk changes a booking only on the date of the visit, and marks a no-show only from its start time on. At day end a booking that still waits for a new time is cancelled without a message | PROPOSED |
+| D-24 | An admin with the support permission can remove a lost authenticator app of doctors and clinic staff. For admins only a root admin can. The old password ends too | PROPOSED |
 
 ## D-01 Booking mode
 Many small clinics give walk-in tokens and do not use times. The `mode` field (`SLOT` or `TOKEN`) exists on every session from the first release, so adding tokens later needs no migration. Phase 1 builds `SLOT` only.
@@ -83,6 +84,9 @@ A doctor can work at several clinics. If a clinic could change the number, one c
 
 ## D-23 Rules of the day queue
 A no-show closes a booking, and the patient gets no message about it. So a tap before the visit starts, or on the wrong date, would take a booking away without anybody noticing. Nothing opens again after its date, so an undo does not work across midnight. A booking that needs a new time stays open until the day ends and not only until its session ends, so the patient has longer to choose. **To reverse:** change `MoveInQueue` and `CloseAtDayEnd` in `Booking`, and publish `BOOKING_CANCELLED` in `CloseDayHandler`.
+
+## D-24 Lost authenticator app
+Without a way back, a clinic whose owner loses the phone is locked out for good. The setup of a new app asks for the password only, so a reset that kept the password would help whoever stole it. The person must therefore choose a new password with a link that only their mailbox gets. **The cost:** somebody who lost the phone and the mailbox at once cannot get back in without a new account. **To make it stricter:** give the endpoint `resetStaffTotp` the policy `rootAdmin`.
 
 ## D-12 Children
 The DPDP Act needs verifiable consent from a parent for a child. The account belongs to an adult and the booking stores only a self or family flag. Confirm with a lawyer.

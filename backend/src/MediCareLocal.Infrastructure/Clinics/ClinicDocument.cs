@@ -50,6 +50,9 @@ internal sealed class ClinicDocument
 
     public DateTime? DecidedAt { get; init; }
 
+    /// <summary>Since when the clinic waits for a decision, or when it did so the last time.</summary>
+    public DateTime? SubmittedAt { get; init; }
+
     public required DateTime CreatedAt { get; init; }
 
     public required DateTime UpdatedAt { get; init; }

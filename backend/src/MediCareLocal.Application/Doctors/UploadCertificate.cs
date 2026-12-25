@@ -68,7 +68,7 @@ public sealed class UploadCertificateHandler(
         }
 
         var wasRejected = doctor.Status == VerificationStatus.Rejected;
-        if (!doctor.ReceiveCertificate())
+        if (!doctor.ReceiveCertificate(certificate.UploadedAt))
         {
             return DoctorErrors.WrongStatus;
         }

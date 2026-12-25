@@ -10,6 +10,7 @@ internal sealed class StaffUserRepository(IMongoDatabase database, MongoSession 
 {
     // Far more than the platform has. It keeps the query small.
     private const int MostApprovers = 100;
+    private const int MostAdmins = 500;
 
     private readonly IMongoCollection<StaffUserDocument> _staff = database.GetCollection<StaffUserDocument>(StaffUserDocument.Collection);
 
@@ -18,14 +19,25 @@ internal sealed class StaffUserRepository(IMongoDatabase database, MongoSession 
     public Task<StaffUser?> FindByEmailAsync(string email, CancellationToken cancellationToken) =>
         FindOneAsync(Builders<StaffUserDocument>.Filter.Eq(user => user.Email, email), cancellationToken);
 
-    public Task<StaffUser?> FindAsync(string id, CancellationToken cancellationToken) =>
-        FindOneAsync(Builders<StaffUserDocument>.Filter.Eq(user => user.Id, ObjectId.Parse(id)), cancellationToken);
+    public async Task<StaffUser?> FindAsync(string id, CancellationToken cancellationToken) =>
+        ObjectId.TryParse(id, out var userId)
+            ? await FindOneAsync(Builders<StaffUserDocument>.Filter.Eq(user => user.Id, userId), cancellationToken)
+            : null;
 
     public Task<StaffUser?> FindOfDoctorAsync(string doctorId, CancellationToken cancellationToken) =>
         FindOneAsync(Builders<StaffUserDocument>.Filter.Eq(user => user.DoctorId, ObjectId.Parse(doctorId)), cancellationToken);
 
     public Task<StaffUser?> FindRootAdminAsync(CancellationToken cancellationToken) =>
         FindOneAsync(Builders<StaffUserDocument>.Filter.Eq(user => user.Role, UserRole.RootAdmin), cancellationToken);
+
+    public async Task<IReadOnlyList<StaffUser>> FindRootAdminsAsync(CancellationToken cancellationToken)
+    {
+        var found = await _staff.Find(session.ForRead(), user => user.Role == UserRole.RootAdmin)
+            .SortBy(user => user.Id)
+            .Limit(MostAdmins)
+            .ToListAsync(cancellationToken);
+        return [.. found.Select(ToUser)];
+    }
 
     public Task AddAsync(StaffUser user, CancellationToken cancellationToken)
     {
@@ -66,6 +78,7 @@ internal sealed class StaffUserRepository(IMongoDatabase database, MongoSession 
                 .Set(stored => stored.FailedLogins, user.FailedLogins)
                 .Set(stored => stored.LockedUntil, user.LockedUntil)
                 .Set(stored => stored.Status, user.Status)
+                .Set(stored => stored.Permissions, user.Scope.Permissions)
                 .Set(stored => stored.UpdatedAt, Now),
             cancellationToken: cancellationToken);
 
@@ -74,6 +87,16 @@ internal sealed class StaffUserRepository(IMongoDatabase database, MongoSession 
         var id = ObjectId.Parse(user.Id);
         return _staff.DeleteOneAsync(
             session.ForWrite(), stored => stored.Id == id && stored.PasswordHash == null, cancellationToken: cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<StaffUser>> ReadAdminsAsync(CancellationToken cancellationToken)
+    {
+        var found = await _staff.Find(user => user.Role == UserRole.RootAdmin || user.Role == UserRole.Admin)
+            .SortByDescending(user => user.Role)
+            .ThenBy(user => user.Email)
+            .Limit(MostAdmins)
+            .ToListAsync(cancellationToken);
+        return [.. found.Select(ToUser)];
     }
 
     public async Task<IReadOnlyList<StaffContact>> ReadApproversAsync(CancellationToken cancellationToken)
@@ -113,21 +136,21 @@ internal sealed class StaffUserRepository(IMongoDatabase database, MongoSession 
     private async Task<StaffUser?> FindOneAsync(FilterDefinition<StaffUserDocument> filter, CancellationToken cancellationToken)
     {
         var stored = await _staff.Find(session.ForRead(), filter).FirstOrDefaultAsync(cancellationToken);
-        return stored is null
-            ? null
-            : new StaffUser(
-                stored.Id.ToString(),
-                stored.Email,
-                stored.Role,
-                new StaffScope(stored.ClinicId?.ToString(), stored.DoctorId?.ToString(), stored.Permissions),
-                stored.PasswordHash,
-                stored.TotpSecret,
-                stored.TotpConfirmedAt,
-                stored.TotpLastStep,
-                stored.FailedLogins,
-                stored.LockedUntil,
-                stored.Status);
+        return stored is null ? null : ToUser(stored);
     }
+
+    private static StaffUser ToUser(StaffUserDocument stored) => new(
+        stored.Id.ToString(),
+        stored.Email,
+        stored.Role,
+        new StaffScope(stored.ClinicId?.ToString(), stored.DoctorId?.ToString(), stored.Permissions),
+        stored.PasswordHash,
+        stored.TotpSecret,
+        stored.TotpConfirmedAt,
+        stored.TotpLastStep,
+        stored.FailedLogins,
+        stored.LockedUntil,
+        stored.Status);
 
     private static ObjectId? ToObjectId(string? id) => id is null ? null : ObjectId.Parse(id);
 }

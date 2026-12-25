@@ -56,6 +56,16 @@ docker compose exec worker dotnet MediCareLocal.Worker.dll create-root-admin you
 
 It prints a link that sets the password and works once, for 72 hours. Keep it secret. Until the link is used, run the command again for a new link or to correct the email. After that it refuses. On the server, add `-f compose.yaml -f compose.prod.yaml` after `docker compose`.
 
+### A root admin lost the authenticator app
+
+The app refuses this for the only root admin. Use the command on the server:
+
+```bash
+docker compose exec worker dotnet MediCareLocal.Worker.dll reset-root-admin-totp you@example.com
+```
+
+It ends the old password and all sessions, and prints a link that sets a new password and works once, for 1 hour. If the link is lost, run the command again. After that, log in and set up the authenticator app again.
+
 ## 3. Production server
 
 - 4 CPU, 8 GB memory, 100 GB disk, Ubuntu 24.04, **India region**.

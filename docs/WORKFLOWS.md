@@ -21,7 +21,7 @@ stateDiagram-v2
 
 1. The clinic fills in name, email, phone, address and PIN, moves the map pin, and accepts the privacy notice.
 2. The email and phone are confirmed.
-3. An admin checks address against PIN, contact details and duplicates. Target: 48 hours.
+3. An admin checks address against PIN, contact details and duplicates. Target: 48 hours. The queue shows the longest wait first and marks what is older. It also shows what cannot be approved yet, and why. A clinic or doctor that comes back waits from then on.
 4. The clinic is told the result. A rejection says what to fix.
 5. Only an ACTIVE clinic appears in search.
 
@@ -117,7 +117,7 @@ stateDiagram-v2
 - One device holds one slot at a time. When a patient is logged in, the patient does too, also on two devices. The next hold is possible after the release, or when the time is over.
 - An expired hold is free for everyone at once. The worker opens such slots every minute, but only to tidy up.
 - Only a slot of a visible doctor (section 2) that has not started can be held. Every other slot gets the same answer, `SLOT_UNAVAILABLE`.
-- The hold time is the setting `HOLD_MINUTES` in `.env`, from 2 to 15, until an admin can change it (ADMIN-01).
+- The hold time is a setting that an admin can change, from 2 to 15 minutes. A change counts for the next hold.
 
 ## 5. Booking
 
@@ -141,7 +141,7 @@ stateDiagram-v2
 - A patient confirms with the token of the hold and an `Idempotency-Key`. The slot, the serial number, the booking, the message and the audit record are saved together, or not at all.
 - The same key gives the same booking again, also when the answer was lost. The same key for another slot is refused with `VALIDATION_FAILED`, so that nobody thinks that the second time is booked.
 - Refused: an expired hold (`HOLD_EXPIRED`), a token that does not hold the slot (`HOLD_INVALID`, also some time after the hold has expired), a visit that has started or a doctor who is no longer visible (`SLOT_UNAVAILABLE`), and an account that is not ACTIVE (`FORBIDDEN`).
-- A patient can have at most 5 upcoming bookings, which are CONFIRMED ones in the future (`BOOKING_LIMIT_REACHED`).
+- A patient can have at most 5 upcoming bookings (a setting, from 1 to 20), which are CONFIRMED ones in the future (`BOOKING_LIMIT_REACHED`).
 - When a patient withdraws the consent `account_booking`, every booking that has not started is cancelled and its time is free again. The clinic is told.
 - RESCHEDULED closes the old booking and creates a new CONFIRMED one with a new serial number, in one transaction.
 - The front desk moves a booking to WAITING, IN_PROGRESS, DONE or NO_SHOW, only on the date of the visit in India. NO_SHOW is possible from the start time of the visit on. A step cannot be left out.

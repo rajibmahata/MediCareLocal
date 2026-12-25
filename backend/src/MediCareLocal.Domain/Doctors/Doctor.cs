@@ -23,7 +23,8 @@ public sealed class Doctor(
     VerificationStatus status,
     string? statusReason,
     int hidesUsed,
-    DoctorDecision? lastDecision = null)
+    DoctorDecision? lastDecision = null,
+    DateTime? submittedAt = null)
 {
     public string Id { get; } = id;
 
@@ -42,11 +43,14 @@ public sealed class Doctor(
     /// <summary>The latest decision of an admin. Empty until there is one.</summary>
     public DoctorDecision? LastDecision { get; private set; } = lastDecision;
 
+    /// <summary>Since when the doctor waits for a decision, or when they did so the last time.</summary>
+    public DateTime? SubmittedAt { get; private set; } = submittedAt;
+
     /// <summary>How many of the 10 hides of reviews are gone.</summary>
     public int HidesUsed { get; } = hidesUsed;
 
-    public static Doctor Add(string id, DoctorIdentity identity, DoctorProfile profile) =>
-        new(id, PublicSlug.Of(identity.Name, id, "doctor"), identity, profile, VerificationStatus.Pending, statusReason: null, hidesUsed: 0);
+    public static Doctor Add(string id, DoctorIdentity identity, DoctorProfile profile, DateTime now) =>
+        new(id, PublicSlug.Of(identity.Name, id, "doctor"), identity, profile, VerificationStatus.Pending, statusReason: null, hidesUsed: 0, submittedAt: now);
 
     /// <summary>Returns false, and changes nothing, when the account is closed.</summary>
     public bool Change(DoctorProfile profile)
@@ -65,7 +69,7 @@ public sealed class Doctor(
     /// Returns false, and changes nothing, for a SUSPENDED doctor, who could leave the suspension this way, and
     /// for a closed one.
     /// </summary>
-    public bool Correct(string name, MedicalRegistration registration)
+    public bool Correct(string name, MedicalRegistration registration, DateTime now)
     {
         if (Status is VerificationStatus.Suspended or VerificationStatus.Closed)
         {
@@ -83,7 +87,7 @@ public sealed class Doctor(
         }
 
         Identity = Identity with { Name = name, Registration = registration };
-        ReturnToPending();
+        ReturnToPending(now);
         return true;
     }
 
@@ -91,14 +95,14 @@ public sealed class Doctor(
     /// A new certificate came in, which answers a rejection. Returns false when no admin is going to look at it:
     /// the doctor is VERIFIED, SUSPENDED or CLOSED.
     /// </summary>
-    public bool ReceiveCertificate()
+    public bool ReceiveCertificate(DateTime now)
     {
         if (Status is not (VerificationStatus.Pending or VerificationStatus.Rejected))
         {
             return false;
         }
 
-        ReturnToPending();
+        ReturnToPending(now);
         return true;
     }
 
@@ -150,7 +154,7 @@ public sealed class Doctor(
     }
 
     /// <summary>The consent was given again. An admin decides again too. Returns false when the account is not closed.</summary>
-    public bool Reopen()
+    public bool Reopen(DateTime now)
     {
         if (Status != VerificationStatus.Closed)
         {
@@ -158,13 +162,19 @@ public sealed class Doctor(
         }
 
         Status = VerificationStatus.Pending;
+        SubmittedAt = now;
         return true;
     }
 
     // The reason of a rejection is answered. A PENDING doctor can still have the reason of an old suspension,
-    // which stays for the admin who decides next.
-    private void ReturnToPending()
+    // which stays for the admin who decides next. Such a doctor also keeps the place in the queue.
+    private void ReturnToPending(DateTime now)
     {
+        if (Status != VerificationStatus.Pending)
+        {
+            SubmittedAt = now;
+        }
+
         if (Status == VerificationStatus.Rejected)
         {
             StatusReason = null;
