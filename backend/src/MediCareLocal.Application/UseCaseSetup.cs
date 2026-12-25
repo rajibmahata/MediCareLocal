@@ -4,6 +4,7 @@ using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Doctors;
 using MediCareLocal.Application.Privacy;
 using MediCareLocal.Application.Schedules;
+using MediCareLocal.Application.Search;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediCareLocal.Application;
@@ -20,6 +21,8 @@ public static class UseCaseSetup
             .AddScoped<CreateCategoryHandler>()
             .AddScoped<UpdateCategoryHandler>()
             .AddScoped<DeleteCategoryHandler>()
+            .AddScoped<SearchClinicsHandler>()
+            .AddScoped<SuggestAreasHandler>()
             .AddScoped<StaffPasswordCheck>()
             .AddScoped<StaffLoginHandler>()
             .AddScoped<EnrolTotpHandler>()

@@ -88,6 +88,8 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, MongoUnitOfWork>();
         services.AddScoped<IPinCodeRepository, PinCodeRepository>();
         services.AddSingleton<IPinCodeFile, PinCodeCsv>();
+        services.AddScoped<IAreaDirectory, AreaDirectory>();
+        services.AddScoped<IClinicSearch, ClinicSearch>();
         services.AddScoped<IClinicRepository, ClinicRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IDoctorRepository, DoctorRepository>();
