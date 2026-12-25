@@ -20,22 +20,22 @@ namespace MediCareLocal.Api.Admin;
 public sealed class ApprovalQueueController : ControllerBase
 {
     [HttpGet(Name = "getApprovalQueue")]
-    [ProducesResponseType<QueueResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApprovalQueueResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<ActionResult<QueueResponse>> Read(
+    public async Task<ActionResult<ApprovalQueueResponse>> Read(
         [FromServices] ReadApprovalQueueHandler handler,
         CancellationToken cancellationToken,
         [FromQuery] string? cursor = null,
         [FromQuery][Range(1, 50, ErrorMessage = "1 to 50.")] int limit = 20)
     {
         var result = await handler.HandleAsync(cursor, limit, cancellationToken);
-        return result.IsSuccess ? QueueResponse.From(result.Value) : new ErrorResult(result.Error);
+        return result.IsSuccess ? ApprovalQueueResponse.From(result.Value) : new ErrorResult(result.Error);
     }
 }
 
-public sealed record QueueResponse(QueueItemResponse[] Items, string? NextCursor)
+public sealed record ApprovalQueueResponse(ApprovalItemResponse[] Items, string? NextCursor)
 {
-    internal static QueueResponse From(QueuePage page) => new([.. page.Items.Select(QueueItemResponse.From)], page.NextCursor);
+    internal static ApprovalQueueResponse From(QueuePage page) => new([.. page.Items.Select(ApprovalItemResponse.From)], page.NextCursor);
 }
 
 /// <summary>Why an approval is refused now, with the names of the errors that it would give.</summary>
@@ -47,7 +47,7 @@ public enum ApprovalBlocker
     CertificateMissing,
 }
 
-public sealed record QueueItemResponse(
+public sealed record ApprovalItemResponse(
     [property: JsonConverter(typeof(UpperSnakeCaseEnum<ApprovalType>))] ApprovalType Type,
     string Id,
     string Name,
@@ -56,7 +56,7 @@ public sealed record QueueItemResponse(
     string[] Warnings,
     ApprovalBlocker[] Blockers)
 {
-    internal static QueueItemResponse From(QueueItem item) => new(
+    internal static ApprovalItemResponse From(QueueItem item) => new(
         item.Waiting.Type,
         item.Waiting.Id,
         item.Waiting.Name,
