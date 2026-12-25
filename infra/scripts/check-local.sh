@@ -92,7 +92,9 @@ docker compose down >/dev/null 2>&1
 docker compose up -d --wait --wait-timeout 180 >/dev/null 2>&1 || fail "the stack does not start again"
 [[ $(mongo 'print(db.stackCheck.countDocuments({ _id: process.env.MARK + "-commit" }))') == 1 ]] || fail "MongoDB lost data"
 pass "MongoDB kept its data"
-docker compose exec -T rabbitmq rabbitmqctl -q list_vhosts | grep -qx "$mark" || fail "RabbitMQ lost data"
+# Not in a pipe: grep -q stops at the first match, and docker compose then fails on the next line.
+vhosts=$(docker compose exec -T rabbitmq rabbitmqctl -q list_vhosts)
+grep -qx "$mark" <<<"$vhosts" || fail "RabbitMQ lost data"
 pass "RabbitMQ kept its data"
 expect_status 200 "$app/"
 

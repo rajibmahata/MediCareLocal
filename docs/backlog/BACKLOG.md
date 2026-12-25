@@ -25,20 +25,20 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | Done |
 | BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | Done |
 | BOOK-02 | Hold a slot | backend-engineer | BOOK-01, AUTH-01 | QA-BOOK-02 | Done |
-| BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | To do |
-| BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | To do |
-| BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | To do |
+| BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | Done |
+| BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | Done |
+| BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | Done |
 | BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | To do |
 | BOOK-07 | Suspension flags future bookings | backend-engineer | BOOK-06, CLINIC-02 | QA-CLINIC-04 | To do |
 | NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | Done |
-| NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | To do |
+| NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | Done |
 | NOTIF-03 | Templates and reminders | backend-engineer | NOTIF-02, BOOK-06 | QA-NOTIF-03 | To do |
 | REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | To do |
 | REV-02 | Reply, hide and show | backend-engineer | REV-01 | QA-REV-02, QA-REV-03 | To do |
 | PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | Done |
 | PRIV-02 | Export and erasure | backend-engineer | PRIV-01, REV-01, NOTIF-01 | QA-PRIV-03, QA-PRIV-04 | To do |
 | PRIV-03 | Practise the breach runbook | security-privacy-reviewer | OPS-01 | QA-PRIV-05 | To do |
-| ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | To do |
+| ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | Done |
 | ADMIN-02 | Audit search and failed messages | backend-engineer | ADMIN-01, NOTIF-02 | QA-ADMIN-04 | To do |
 | MIG-01 | Remove medical data and demo shortcuts | frontend-engineer | INFRA-02 | QA-MIG-02 | Done |
 | MIG-02 | Data layer that can use the real API | frontend-engineer | MIG-01, AUTH-03 | QA-MIG-03 | Done |
@@ -218,25 +218,27 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-03: Confirm a booking with serial number
 
-- [ ] Slot, counter, booking, outbox and audit in one transaction
-- [ ] Idempotency-Key is required
-- [ ] Transient transaction errors are retried
-- [ ] The hold owner is removed in the same transaction, so the patient can hold another slot
-- [ ] Refused when the doctor, clinic or link is no longer visible since the hold
-- [ ] My bookings list
-- [ ] A booking of a patient who is not ACTIVE is refused, and withdrawing the consent account_booking cancels future bookings in the same transaction
+- [x] Slot, counter, booking, outbox and audit in one transaction
+- [x] Idempotency-Key is required
+- [x] Transient transaction errors are retried
+- [x] The hold owner is removed in the same transaction, so the patient can hold another slot
+- [x] Refused when the doctor, clinic or link is no longer visible since the hold
+- [x] My bookings list
+- [x] A booking of a patient who is not ACTIVE is refused, and withdrawing the consent account_booking cancels future bookings in the same transaction
 
 ### BOOK-04: Cancel and reschedule
 
-- [ ] Cancel frees the slot in the same transaction
-- [ ] Reschedule needs a hold on the new slot and is all or nothing
-- [ ] A signed link from a message opens the booking after an OTP
+- [x] Cancel frees the slot in the same transaction
+- [x] Reschedule needs a hold on the new slot and is all or nothing
+- [x] A signed link from a message opens the booking after an OTP
+- [x] A limit stops one phone from booking and cancelling again and again, because each time sends paid messages to the clinic
 
 ### BOOK-05: Day queue and day end job
 
-- [ ] Queue for one session, sorted by time and serial number
-- [ ] Only allowed status changes, with undo for 10 seconds
-- [ ] Day end job uses the India date and can run twice
+- [x] Queue for one session, sorted by time and serial number
+- [x] Only allowed status changes, with undo for 10 seconds
+- [x] Day end job uses the India date and can run twice
+- [x] queueVersion of the session (booking-integrity skill) is raised by every status change, also in BookingCancellation of BOOK-03
 
 ### BOOK-06: Doctor changes a session
 
@@ -269,11 +271,11 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### NOTIF-02: Channels, consent and fallback
 
-- [ ] WhatsApp, SMS and email senders for the provider in D-11
-- [ ] Fallback rules of section 1
-- [ ] Delivery webhook with signature check
-- [ ] If D-11 is still open, build against the fake sender and say so
-- [ ] Every planner for patients asks PhoneChannel, proven again by QA-PRIV-02
+- [x] WhatsApp, SMS and email senders for the provider in D-11
+- [x] Fallback rules of section 1
+- [x] Delivery webhook with signature check
+- [x] If D-11 is still open, build against the fake sender and say so
+- [x] Every planner for patients asks PhoneChannel, proven again by QA-PRIV-02
 
 ### NOTIF-03: Templates and reminders
 
@@ -284,6 +286,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 ### REV-01: Submit a review
 
 - [ ] Own DONE booking, once, within 30 days
+- [ ] The review link (REVIEW_REQUEST) is sent for every way to DONE: the tap, the correction of a no-show and the day end. It waits until the 10 seconds to undo are over, and is not sent when the booking is no longer DONE
 - [ ] Rating totals and rankScore change in the same transaction
 - [ ] Public name is first name and last initial
 - [ ] Withdrawing the consent public_review removes the text and keeps the rating, in SetConsentHandler
@@ -323,15 +326,17 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### ADMIN-01: Admin queues, settings and admins
 
-- [ ] Queue with age
-- [ ] The queue shows which clinics cannot be approved yet, because their owner has not opened the invitation or accepted the notice
-- [ ] Settings with limits, read by the features
-- [ ] Admins with permissions, last root admin protected
+- [x] Queue with age
+- [x] The queue shows which clinics cannot be approved yet, because their owner has not opened the invitation or accepted the notice
+- [x] Settings with limits, read by the features
+- [x] Admins with permissions, last root admin protected
 
 ### ADMIN-02: Audit search and failed messages
 
 - [ ] Filter by actor, entity and date with cursor paging
 - [ ] Failed messages can be sent again
+- [ ] The log says which permission of an admin was given or taken away, not only that the list changed
+- [ ] Admins can list and search clinics and doctors in every status (screen A3). No endpoint does that yet
 
 ### MIG-01: Remove medical data and demo shortcuts
 
@@ -373,11 +378,13 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Hold timer uses the server time
 - [ ] Time taken and hold expired both offer the next times
 - [ ] Playwright test from PIN to serial number
+- [ ] The link of a message, /bookings#token=..., opens the booking after the login (getBookingByLink)
 
 ### UI-04: Connect the clinic portal
 
 - [ ] Screens C1 to C7
 - [ ] Day screen refreshes at least every 15 seconds and shows when it is out of date
+- [ ] In for a patient who was not marked as waiting: the API needs WAITING before IN_PROGRESS, so decide how one tap does both and how undo works then
 
 ### UI-05: Connect the doctor portal
 
@@ -390,6 +397,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 - [ ] Screens A1 to A6 and A8
 - [ ] Data requests part of A7. Support comes with SUP-01
+- [ ] The language picker of all portals offers only the languages of GET /public/settings
 
 ### UI-07: Privacy screens and PWA
 

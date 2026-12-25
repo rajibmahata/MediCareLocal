@@ -509,40 +509,68 @@ paths:
     get:
       tags: [bookings]
       operationId: listMyBookings
+      summary: The visits of the caller, also past and cancelled ones, with the latest visit first
       x-policy: patient
       parameters: [{ $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }]
       responses:
         '200': { description: Own bookings, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Booking' } }, nextCursor: { type: [string, 'null'] } } } } } }
+        '422': { $ref: '#/components/responses/Error' }
     post:
       tags: [bookings]
       operationId: confirmBooking
+      summary: Turns a hold into a booking with a serial number. The same Idempotency-Key gives the same booking, and never a second one
       x-policy: patient
       parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [slotId, holdToken, bookingFor], properties: { slotId: { type: string }, holdToken: { type: string }, bookingFor: { type: string, enum: [SELF, FAMILY] } } } } } }
       responses:
         '201': { description: Confirmed, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } } }
-        '409': { $ref: '#/components/responses/Error' }
-        '410': { $ref: '#/components/responses/Error' }
+        '400': { description: 'The request cannot be read, or has a field that is not in the contract', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: The account of this patient is closed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'HOLD_INVALID when the token does not hold this slot, also some time after the hold has expired. SLOT_UNAVAILABLE when the visit has started or can no longer be booked. BOOKING_LIMIT_REACHED when the patient has too many upcoming bookings', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '410': { description: HOLD_EXPIRED, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'The Idempotency-Key is missing, or was used for another booking', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: 'Too many requests from this address, or too many new bookings with this phone in 24 hours', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /bookings/by-link:
+    get:
+      tags: [bookings]
+      operationId: getBookingByLink
+      summary: The booking of a link in a message. The link alone shows nothing, because the patient of the booking must log in with an OTP
+      x-policy: patient
+      parameters:
+        - { name: X-Booking-Link, in: header, required: true, description: 'The part of the address after #token=', schema: { type: string } }
+      responses:
+        '200': { description: The booking, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } } }
+        '400': { description: 'LINK_INVALID: the link was not made here, or is not complete', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: The booking belongs to another patient, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: The header is missing, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /bookings/{bookingId}/cancel:
     post:
       tags: [bookings]
       operationId: cancelBooking
+      summary: Cancels a booking and frees its time. A patient can do it until the visit starts. Cancelling again gives the same answer and changes nothing
       x-policy: patientOrClinicStaff
       parameters: [{ $ref: '#/components/parameters/BookingId' }]
       responses:
         '200': { description: Cancelled, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } } }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the visit has started, is over or was moved', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /bookings/{bookingId}/reschedule:
     post:
       tags: [bookings]
       operationId: rescheduleBooking
+      summary: Moves a booking to another time of the same doctor at the same clinic. Needs a hold on the new time. The answer is a new booking with a new serial number, and the old one is RESCHEDULED
       x-policy: patient
       parameters: [{ $ref: '#/components/parameters/BookingId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [slotId, holdToken], properties: { slotId: { type: string }, holdToken: { type: string } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [slotId, holdToken], properties: { slotId: { type: string }, holdToken: { type: string } } } } } }
       responses:
         '201': { description: New booking, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '400': { description: 'The request cannot be read, or has a field that is not in the contract', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: The account of this patient is closed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the old visit has started, is over, or was cancelled or moved. HOLD_INVALID and SLOT_UNAVAILABLE as in confirmBooking. The old booking stays as it was', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '410': { description: HOLD_EXPIRED, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'The Idempotency-Key is missing or was used for another booking, or the new time is not of the same doctor and clinic', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: 'Too many requests from this address, or too many new bookings with this phone in 24 hours', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /sessions/{sessionId}/queue:
     get:
       tags: [bookings]
@@ -550,18 +578,21 @@ paths:
       x-policy: doctorOrClinicStaff
       parameters: [{ $ref: '#/components/parameters/SessionId' }]
       responses:
-        '200': { description: Queue, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/QueueItem' } } } } }
+        '200': { description: 'Sorted by time, then by serial number. Without CANCELLED and RESCHEDULED bookings', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/QueueItem' } } } } }
         '404': { $ref: '#/components/responses/Error' }
   /bookings/{bookingId}/status:
     post:
       tags: [bookings]
       operationId: changeBookingStatus
+      summary: Moves a booking along the arrows of WORKFLOWS section 5. With undo, status is the change to take back, up to 10 seconds after it
       x-policy: clinicStaff
       parameters: [{ $ref: '#/components/parameters/BookingId' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [WAITING, IN_PROGRESS, DONE, NO_SHOW] }, undo: { type: boolean, default: false } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [status], properties: { status: { type: string, enum: [WAITING, IN_PROGRESS, DONE, NO_SHOW] }, undo: { type: boolean, default: false } } } } } }
       responses:
         '200': { description: Changed, content: { application/json: { schema: { $ref: '#/components/schemas/QueueItem' } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '400': { description: 'The request cannot be read, or has a field that is not in the contract', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the status or the date does not allow it, or the time to undo is over', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # ---------- reviews ----------
   /bookings/{bookingId}/review:
@@ -620,6 +651,16 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, properties: { name: { type: string }, email: { type: string, format: email }, locale: { $ref: '#/components/schemas/Locale' } } } } } }
       responses:
         '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Patient' } } } }
+  /public/settings:
+    get:
+      tags: [search]
+      operationId: getPublicSettings
+      summary: The settings that the app needs before a login
+      security: []
+      x-policy: public
+      responses:
+        '200': { description: Settings, content: { application/json: { schema: { type: object, required: [locales], properties: { locales: { type: array, description: The languages that people can choose, items: { $ref: '#/components/schemas/Locale' } } } } } } }
+        '429': { $ref: '#/components/responses/Error' }
   /public/consent-notices:
     get:
       tags: [privacy]
@@ -690,10 +731,12 @@ paths:
     get:
       tags: [admin]
       operationId: getApprovalQueue
+      summary: Clinics and doctors that wait for a decision, also those that cannot be approved yet
       x-policy: admin.approve
       parameters: [{ $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }]
       responses:
-        '200': { description: Oldest first, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [type, id, name, submittedAt], properties: { type: { type: string, enum: [CLINIC, DOCTOR] }, id: { type: string }, name: { type: string }, submittedAt: { type: string, format: date-time }, warnings: { type: array, items: { type: string } } } } }, nextCursor: { type: [string, 'null'] } } } } } }
+        '200': { description: The longest wait first, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ApprovalItem' } }, nextCursor: { type: [string, 'null'] } } } } } }
+        '422': { $ref: '#/components/responses/Error' }
   /admin/clinics:
     post:
       tags: [admin]
@@ -707,6 +750,16 @@ paths:
         '409': { description: IN_USE when the email belongs to another account, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /admin/clinics/{clinicId}:
+    get:
+      tags: [admin]
+      operationId: reviewClinic
+      summary: What an admin needs for a decision
+      x-policy: admin.approve
+      parameters: [{ name: clinicId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: Clinic, content: { application/json: { schema: { $ref: '#/components/schemas/ClinicReview' } } } }
+        '404': { $ref: '#/components/responses/Error' }
   /admin/clinics/{clinicId}/decision:
     post:
       tags: [admin]
@@ -809,35 +862,72 @@ paths:
     patch:
       tags: [admin]
       operationId: updateSettings
+      summary: Changes the settings that are sent. A change counts at once. English is always one of the languages
       x-policy: admin.settings
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
       responses:
         '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
+        '400': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
   /admin/admins:
     get:
       tags: [admin]
       operationId: listAdmins
+      summary: Root admins and admins, also those who have not opened the invitation
       x-policy: rootAdmin
       responses:
         '200': { description: Admins, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Admin' } } } } }
     post:
       tags: [admin]
       operationId: createAdmin
+      summary: Invites an admin. The same email and permissions again send a new link, until the person has set a password
       x-policy: rootAdmin
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, permissions], properties: { email: { type: string, format: email }, permissions: { $ref: '#/components/schemas/Permissions' } } } } } }
       responses:
         '201': { description: Invited, content: { application/json: { schema: { $ref: '#/components/schemas/Admin' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { description: IN_USE when the email belongs to another account, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /admin/admins/{adminId}:
     patch:
       tags: [admin]
       operationId: updateAdmin
+      summary: Changes permissions, or closes and opens the account. New permissions count at the next access token, 15 minutes later at most
       x-policy: rootAdmin
       parameters: [{ name: adminId, in: path, required: true, schema: { type: string } }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { permissions: { $ref: '#/components/schemas/Permissions' }, active: { type: boolean } } } } } }
       responses:
         '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Admin' } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'LAST_ROOT_ADMIN when nobody else could manage the admins, INVALID_STATE_CHANGE for permissions of a root admin, who has them all', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /admin/admins/{adminId}/totp-reset:
+    post:
+      tags: [admin]
+      operationId: resetAdminTotp
+      summary: For an admin who lost the authenticator app. Ends the password and all sessions too, and sends a link for a new password
+      x-policy: rootAdmin
+      parameters: [{ name: adminId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '204': { description: Reset }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the account has no second factor or is suspended, LAST_ROOT_ADMIN for the only root admin, who uses the command on the server', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/Error' }
+  /admin/staff/totp-reset:
+    post:
+      tags: [admin]
+      operationId: resetStaffTotp
+      summary: The same for a doctor or the staff of a clinic. The email of an admin gives 404
+      x-policy: admin.support
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } } }
+      responses:
+        '204': { description: Reset }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: INVALID_STATE_CHANGE when the account has no second factor or is suspended, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /admin/audit:
     get:
       tags: [admin]
@@ -1040,6 +1130,23 @@ components:
         registrationNumber: { type: [string, 'null'] }
         pinDistanceKm: { type: [number, 'null'], description: From the map pin to the centre of the PIN code. Empty when we do not know the centre }
         warnings: { type: array, items: { type: string }, description: 'MAP_PIN_FAR: more than 10 km from the centre of the PIN code. PIN_CENTRE_UNKNOWN: the distance could not be checked' }
+    ClinicReview:
+      type: object
+      required: [clinic, ownerConfirmed]
+      properties:
+        clinic: { $ref: '#/components/schemas/Clinic' }
+        ownerConfirmed: { type: boolean, description: The owner has opened the invitation and accepted the privacy notice. Without it there is no approval }
+    ApprovalItem:
+      type: object
+      required: [type, id, name, submittedAt, overdue, warnings, blockers]
+      properties:
+        type: { type: string, enum: [CLINIC, DOCTOR] }
+        id: { type: string }
+        name: { type: string }
+        submittedAt: { type: string, format: date-time, description: Since when it waits. A clinic or doctor that comes back waits from then on }
+        overdue: { type: boolean, description: It waits longer than 48 hours }
+        warnings: { type: array, items: { type: string }, description: As in Clinic }
+        blockers: { type: array, description: Why an approval is refused now. The same codes as the errors of the decision. A rejection is possible, items: { type: string, enum: [OWNER_NOT_CONFIRMED, DOCTOR_NOT_CONFIRMED, CERTIFICATE_MISSING] } }
     ClinicCard: { type: object, required: [id, slug, name, distanceKm, doctorCount], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, distanceKm: { type: [number, 'null'], description: 'In a straight line. Empty when we do not know where the PIN code is' }, doctorCount: { type: integer, description: 'All verified doctors, also with filters' }, specialties: { type: array, items: { $ref: '#/components/schemas/LocalText' } }, nextFreeAt: { type: [string, 'null'], format: date-time, description: 'Of the doctors who match the filters' } } }
     PublicClinic: { type: object, required: [id, slug, name, address, location, doctors], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, phone: { type: string }, address: { $ref: '#/components/schemas/Address' }, location: { $ref: '#/components/schemas/GeoPoint' }, openingHours: { type: array, items: { $ref: '#/components/schemas/OpeningHours' } }, doctors: { type: array, items: { $ref: '#/components/schemas/DoctorCard' } } } }
     DoctorCard: { type: object, required: [id, slug, name, category], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, category: { oneOf: [{ $ref: '#/components/schemas/LocalText' }, { type: 'null' }], description: Empty when the category is hidden }, ratingAverage: { type: [number, 'null'], description: With one decimal }, ratingCount: { type: integer }, nextFreeAt: { type: [string, 'null'], format: date-time } } }
@@ -1111,7 +1218,7 @@ components:
     Hold: { type: object, required: [slotId, holdToken, expiresAt, serverTime], properties: { slotId: { type: string }, holdToken: { type: string }, expiresAt: { type: string, format: date-time }, serverTime: { type: string, format: date-time } } }
     BookingStatus: { type: string, enum: [CONFIRMED, WAITING, IN_PROGRESS, DONE, NO_SHOW, CANCELLED, NEEDS_RESCHEDULE, RESCHEDULED] }
     Booking: { type: object, required: [id, serialNumber, status, startAt, doctorName, clinicName], properties: { id: { type: string }, serialNumber: { type: integer }, status: { $ref: '#/components/schemas/BookingStatus' }, startAt: { type: string, format: date-time }, serviceDate: { type: string, format: date }, doctorName: { type: string }, clinicName: { type: string }, clinicAddress: { $ref: '#/components/schemas/Address' }, bookingFor: { type: string, enum: [SELF, FAMILY] }, canReview: { type: boolean } } }
-    QueueItem: { type: object, required: [bookingId, serialNumber, status, startAt, patientName], properties: { bookingId: { type: string }, serialNumber: { type: integer }, status: { $ref: '#/components/schemas/BookingStatus' }, startAt: { type: string, format: date-time }, patientName: { type: string }, phoneLast4: { type: string } } }
+    QueueItem: { type: object, required: [bookingId, serialNumber, status, startAt, patientName], properties: { bookingId: { type: string }, serialNumber: { type: integer }, status: { $ref: '#/components/schemas/BookingStatus' }, startAt: { type: string, format: date-time }, patientName: { type: string, description: Empty when the account of the patient is closed }, phoneLast4: { type: string, description: Missing when the account of the patient is closed } } }
     Review: { type: object, required: [id, rating, author, createdAt, visible], properties: { id: { type: string }, rating: { type: integer }, text: { type: string }, author: { type: string }, createdAt: { type: string, format: date-time }, visible: { type: boolean }, reply: { type: [object, 'null'], properties: { text: { type: string }, at: { type: string, format: date-time } } } } }
     Patient: { type: object, required: [id, name, email, phone, locale], properties: { id: { type: string }, name: { type: string }, email: { type: string }, phone: { type: string }, locale: { $ref: '#/components/schemas/Locale' } } }
     ConsentPurpose: { type: string, enum: [account_booking, whatsapp_messages, public_review, staff_account] }
@@ -1132,5 +1239,15 @@ components:
         reviewVersion: { type: string }
     Settings: { type: object, properties: { holdMinutes: { type: integer, minimum: 2, maximum: 15 }, hideLimit: { type: integer, minimum: 0, maximum: 10 }, maxUpcomingBookings: { type: integer, minimum: 1, maximum: 20 }, locales: { type: array, items: { $ref: '#/components/schemas/Locale' } } } }
     Permissions: { type: array, items: { type: string, enum: [admin.approve, admin.settings, admin.audit, admin.support, admin.privacy] } }
-    Admin: { type: object, required: [id, email, permissions, active], properties: { id: { type: string }, email: { type: string }, permissions: { $ref: '#/components/schemas/Permissions' }, active: { type: boolean } } }
+    Admin:
+      type: object
+      required: [id, email, role, permissions, active, hasPassword, hasTotp]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [ADMIN, ROOT_ADMIN] }
+        permissions: { $ref: '#/components/schemas/Permissions', description: 'Empty for a root admin, who has them all' }
+        active: { type: boolean }
+        hasPassword: { type: boolean, description: False while the invitation is open }
+        hasTotp: { type: boolean, description: The second factor is set up }
     AuditRecord: { type: object, required: [id, actorType, actorId, action, entityType, entityId, at], properties: { id: { type: string }, actorType: { type: string }, actorId: { type: string }, action: { type: string }, entityType: { type: string }, entityId: { type: string }, changedFields: { type: array, items: { type: string } }, traceId: { type: string }, at: { type: string, format: date-time } } }

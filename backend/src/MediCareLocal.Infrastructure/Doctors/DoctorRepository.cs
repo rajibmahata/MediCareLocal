@@ -70,6 +70,7 @@ internal sealed class DoctorRepository(IMongoDatabase database, MongoSession ses
                 Languages = profile.Languages,
                 VerificationStatus = doctor.Status,
                 VerificationReason = doctor.StatusReason,
+                SubmittedAt = doctor.SubmittedAt,
                 CreatedAt = now,
                 UpdatedAt = now,
             },
@@ -157,6 +158,7 @@ internal sealed class DoctorRepository(IMongoDatabase database, MongoSession ses
                 .Set(stored => stored.Languages, profile.Languages)
                 .Set(stored => stored.VerificationStatus, doctor.Status)
                 .Set(stored => stored.VerificationReason, doctor.StatusReason)
+                .Set(stored => stored.SubmittedAt, doctor.SubmittedAt)
                 .Set(stored => stored.DecisionId, decision is null ? null : ObjectId.Parse(decision.Id))
                 .Set(stored => stored.Decision, decision?.Action)
                 .Set(stored => stored.DecidedBy, decision is null ? null : ObjectId.Parse(decision.By))
@@ -218,5 +220,6 @@ internal sealed class DoctorRepository(IMongoDatabase database, MongoSession ses
             stored.HideActionsUsed,
             stored is { DecisionId: { } decisionId, Decision: { } action, DecidedBy: { } by, DecidedAt: { } at }
                 ? new DoctorDecision(decisionId.ToString(), action, by.ToString(), at)
-                : null);
+                : null,
+            stored.SubmittedAt);
 }

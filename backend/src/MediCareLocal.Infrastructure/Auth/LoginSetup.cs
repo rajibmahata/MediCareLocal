@@ -15,13 +15,10 @@ public static class LoginSetup
             .ValidateOnStart();
         services.AddStaffAccounts(configuration, isProduction);
 
-        services.AddSingleton<IPasswords, Passwords>();
         services.AddSingleton<ILeakedPasswords>(provider =>
             ActivatorUtilities.CreateInstance<LeakedPasswords>(provider, LeakedPasswords.NewClient()));
         services.AddSingleton<IAccessTokens, AccessTokens>();
         services.AddScoped<IOtpRepository, OtpRepository>();
-        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-        services.AddScoped<IPatientRepository, PatientRepository>();
         services.AddSingleton<IOtpSender, OtpSender>();
         return services;
     }

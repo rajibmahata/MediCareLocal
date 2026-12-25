@@ -7,6 +7,9 @@ public enum SendStatus
     /// <summary>The provider accepted the message.</summary>
     Sent,
 
+    /// <summary>It has arrived. Most providers say this later, in a <see cref="DeliveryReport"/>.</summary>
+    Delivered,
+
     /// <summary>It did not work now, and can work later.</summary>
     Failed,
 
@@ -31,6 +34,8 @@ public sealed class SendResult
     public string? Error { get; }
 
     public static SendResult Sent(string? providerMessageId) => new(SendStatus.Sent, providerMessageId, null);
+
+    public static SendResult Delivered(string? providerMessageId) => new(SendStatus.Delivered, providerMessageId, null);
 
     /// <param name="error">A code such as <c>PROVIDER_UNAVAILABLE</c>, never the text of the provider.</param>
     public static SendResult Failed(string error) => new(SendStatus.Failed, null, SafeText.Constant(error));

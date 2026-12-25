@@ -5,7 +5,7 @@ using MediCareLocal.Domain.Clinics;
 namespace MediCareLocal.Application.Clinics;
 
 /// <summary>Sends the rejected clinic of the caller back to the admins, after it has corrected its details.</summary>
-public sealed class ResubmitClinicHandler(IUnitOfWork unitOfWork, IClinicRepository clinics, PinCentres pinCentres)
+public sealed class ResubmitClinicHandler(IUnitOfWork unitOfWork, IClinicRepository clinics, PinCentres pinCentres, TimeProvider time)
 {
     private static readonly Error NotRejected = new(ErrorCode.InvalidStateChange, "Only a rejected clinic can be sent again.");
 
@@ -19,7 +19,8 @@ public sealed class ResubmitClinicHandler(IUnitOfWork unitOfWork, IClinicReposit
             return ClinicErrors.NotFound;
         }
 
-        if (!clinic.Resubmit(await pinCentres.FindAsync(clinic.Profile.PinCode, cancellationToken)))
+        var pinCentre = await pinCentres.FindAsync(clinic.Profile.PinCode, cancellationToken);
+        if (!clinic.Resubmit(pinCentre, time.GetUtcNow().UtcDateTime))
         {
             return NotRejected;
         }

@@ -14,7 +14,7 @@ internal static class EndpointAccess
     // The admin policies reach the data of everyone on purpose. All others reach the data of one owner.
     private static readonly string[] TenantPolicies = [.. Policies.Roles.Keys.Except([Policies.RootAdmin]), Policies.Authenticated];
 
-    private static readonly string[] KnownPolicies = [.. Policies.Roles.Keys, .. AdminPermissions.All, Policies.Authenticated];
+    private static readonly string[] KnownPolicies = [.. Policies.Roles.Keys, .. AdminPermissions.All, Policies.Authenticated, Policies.ProviderSignature];
 
     /// <summary>Endpoints that are neither open on purpose nor closed by exactly one known policy.</summary>
     public static string[] WithoutPolicy(WebApplicationFactory<Program> api) =>

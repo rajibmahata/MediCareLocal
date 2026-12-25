@@ -26,7 +26,7 @@ internal abstract class NewClinicValidator<T> : AbstractValidator<T>
 }
 
 /// <summary>Adds a PENDING clinic and invites its owner. The use cases call it inside their own transaction.</summary>
-public sealed class NewClinics(IClinicRepository clinics, PinCentres pinCentres, StaffInvitations invitations)
+public sealed class NewClinics(IClinicRepository clinics, PinCentres pinCentres, StaffInvitations invitations, TimeProvider time)
 {
     /// <returns>The clinic and the id of its owner, or IN_USE when the email belongs to another account.</returns>
     internal async Task<Result<(Clinic Clinic, string OwnerId)>> AddAsync(
@@ -41,7 +41,7 @@ public sealed class NewClinics(IClinicRepository clinics, PinCentres pinCentres,
             Location = request.Pin.ToLocation()!,
         };
         var centre = await pinCentres.FindAsync(profile.PinCode, cancellationToken);
-        var clinic = Clinic.Register(EntityId.New(), StaffEmail.Normalize(request.Email), profile, centre);
+        var clinic = Clinic.Register(EntityId.New(), StaffEmail.Normalize(request.Email), profile, centre, time.GetUtcNow().UtcDateTime);
 
         var owner = await invitations.InviteAsync(
             transaction, clinic.Email, UserRole.ClinicAdmin, StaffScope.OfClinic(clinic.Id), cancellationToken);

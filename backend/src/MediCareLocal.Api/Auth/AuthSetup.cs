@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MediCareLocal.Api.Notifications;
 using MediCareLocal.Domain.Auth;
 using MediCareLocal.Infrastructure.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -21,7 +22,9 @@ internal static class AuthSetup
             });
 
         var policies = services.AddAuthorizationBuilder()
-            .AddPolicy(Policies.Authenticated, policy => policy.RequireAuthenticatedUser());
+            .AddPolicy(Policies.Authenticated, policy => policy.RequireAuthenticatedUser())
+            .AddPolicy(Policies.ProviderSignature, policy => policy.AddRequirements(new ProviderSignature()));
+        services.AddSingleton<IAuthorizationHandler, ProviderSignatureHandler>();
         foreach (var (name, roles) in Policies.Roles)
         {
             policies.AddPolicy(name, policy => policy.RequireRole(roles.Select(AccessTokens.NameOf)));

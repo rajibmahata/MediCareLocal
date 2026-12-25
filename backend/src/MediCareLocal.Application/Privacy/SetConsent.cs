@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediCareLocal.Application.Auth;
+using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Results;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Domain;
@@ -31,6 +32,7 @@ public sealed class SetConsentHandler(
     IDataRequestRepository dataRequests,
     StaffConsent staffConsent,
     UserSessions sessions,
+    BookingCancellation bookings,
     ICaller caller,
     TimeProvider time)
 {
@@ -132,6 +134,9 @@ public sealed class SetConsentHandler(
         patient.Close();
         transaction.Audit(new AuditEntry("PATIENT_CLOSED", "patient", patient.Id, "status"));
         await sessions.EndAllAsync(transaction, UserType.Patient, patient.Id, cancellationToken);
+
+        // A booking that is confirmed at this moment also writes the patient, so one of the two runs again.
+        await bookings.CancelUpcomingAsync(transaction, patient.Id, now, cancellationToken);
 
         var erasure = DataRequest.EraseAfterWithdrawal(EntityId.New(), ConsentSubject.Patient, patient.Id, now);
         await dataRequests.AddAsync(erasure, cancellationToken);
