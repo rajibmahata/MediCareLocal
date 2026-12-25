@@ -99,6 +99,7 @@ public static class DependencyInjection
         services.AddScoped<ISlotRepository, SlotRepository>();
         services.AddScoped<IPatientRepository, PatientRepository>();
         services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<IQueueRepository, QueueRepository>();
         services.AddSingleton<IBookingSettings, BookingSettings>();
         services.AddScoped<IConsentRepository, ConsentRepository>();
         services.AddScoped<IDataRequestRepository, DataRequestRepository>();

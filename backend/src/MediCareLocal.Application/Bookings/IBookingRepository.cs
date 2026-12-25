@@ -23,7 +23,10 @@ public interface IBookingRepository
 
     Task AddAsync(Booking booking, CancellationToken cancellationToken);
 
-    /// <summary>Saves the new status, when the booking still has the one it had before.</summary>
+    /// <summary>
+    /// Saves the new status, when the booking still has the one it had before. It also raises <c>queueVersion</c> of the
+    /// session, so that it collides with a change of the session.
+    /// </summary>
     /// <returns>False when somebody else has changed it.</returns>
     Task<bool> SaveStatusAsync(Booking booking, CancellationToken cancellationToken);
 
