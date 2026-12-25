@@ -624,6 +624,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Moves a booking along the arrows of WORKFLOWS section 5. With undo, status is the change to take back, up to 10 seconds after it */
         post: operations["changeBookingStatus"];
         delete?: never;
         options?: never;
@@ -1401,7 +1402,9 @@ export interface components {
             status: components["schemas"]["BookingStatus"];
             /** Format: date-time */
             startAt: string;
+            /** @description Empty when the account of the patient is closed */
             patientName: string;
+            /** @description Missing when the account of the patient is closed */
             phoneLast4?: string;
         };
         Review: {
@@ -2967,7 +2970,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Queue */
+            /** @description Sorted by time, then by serial number. Without CANCELLED and RESCHEDULED bookings */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3008,7 +3011,25 @@ export interface operations {
                     "application/json": components["schemas"]["QueueItem"];
                 };
             };
-            409: components["responses"]["Error"];
+            /** @description The request cannot be read, or has a field that is not in the contract */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the status or the date does not allow it, or the time to undo is over */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     submitReview: {

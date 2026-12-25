@@ -27,7 +27,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | BOOK-02 | Hold a slot | backend-engineer | BOOK-01, AUTH-01 | QA-BOOK-02 | Done |
 | BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | Done |
 | BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | Done |
-| BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | To do |
+| BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | Done |
 | BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | To do |
 | BOOK-07 | Suspension flags future bookings | backend-engineer | BOOK-06, CLINIC-02 | QA-CLINIC-04 | To do |
 | NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | Done |
@@ -234,10 +234,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-05: Day queue and day end job
 
-- [ ] Queue for one session, sorted by time and serial number
-- [ ] Only allowed status changes, with undo for 10 seconds
-- [ ] Day end job uses the India date and can run twice
-- [ ] queueVersion of the session (booking-integrity skill) is raised by every status change, also in BookingCancellation of BOOK-03
+- [x] Queue for one session, sorted by time and serial number
+- [x] Only allowed status changes, with undo for 10 seconds
+- [x] Day end job uses the India date and can run twice
+- [x] queueVersion of the session (booking-integrity skill) is raised by every status change, also in BookingCancellation of BOOK-03
 
 ### BOOK-06: Doctor changes a session
 
@@ -285,6 +285,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 ### REV-01: Submit a review
 
 - [ ] Own DONE booking, once, within 30 days
+- [ ] The review link (REVIEW_REQUEST) is sent for every way to DONE: the tap, the correction of a no-show and the day end. It waits until the 10 seconds to undo are over, and is not sent when the booking is no longer DONE
 - [ ] Rating totals and rankScore change in the same transaction
 - [ ] Public name is first name and last initial
 - [ ] Withdrawing the consent public_review removes the text and keeps the rating, in SetConsentHandler
@@ -378,6 +379,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 - [ ] Screens C1 to C7
 - [ ] Day screen refreshes at least every 15 seconds and shows when it is out of date
+- [ ] In for a patient who was not marked as waiting: the API needs WAITING before IN_PROGRESS, so decide how one tap does both and how undo works then
 
 ### UI-05: Connect the doctor portal
 

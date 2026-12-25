@@ -127,13 +127,14 @@ stateDiagram-v2
   CONFIRMED --> WAITING: patient arrives
   CONFIRMED --> CANCELLED: patient or clinic cancels
   CONFIRMED --> NEEDS_RESCHEDULE: doctor changes session
-  CONFIRMED --> NO_SHOW: day end
+  CONFIRMED --> NO_SHOW: did not come, or day end
   WAITING --> IN_PROGRESS: called in
   WAITING --> CANCELLED: patient leaves
-  WAITING --> NO_SHOW: day end
-  IN_PROGRESS --> DONE: visit ends
+  WAITING --> NO_SHOW: not there when called, or day end
+  IN_PROGRESS --> DONE: visit ends, or day end
+  NO_SHOW --> DONE: front desk corrects a mistake
   NEEDS_RESCHEDULE --> RESCHEDULED: patient picks a new time
-  NEEDS_RESCHEDULE --> CANCELLED: patient declines, or session time passes
+  NEEDS_RESCHEDULE --> CANCELLED: patient declines, or day end
   CONFIRMED --> RESCHEDULED: patient picks a new time
 ```
 
@@ -148,8 +149,10 @@ stateDiagram-v2
 - Moving a booking is possible with 5 upcoming bookings too.
 - One phone can make at most 10 new bookings in 24 hours (`RATE_LIMITED`), and moving a booking counts as one. This stops somebody who books and cancels again and again, because each time sends paid messages to the clinic. A patient can always cancel, and can always move a booking that is NEEDS_RESCHEDULE.
 - The link in a message to the patient opens that booking after a login with an OTP. The link alone shows nothing.
-- At day end, IN_PROGRESS becomes DONE. CONFIRMED and WAITING become NO_SHOW. The front desk can correct a wrong NO_SHOW to DONE until the end of the next day.
-- Serial numbers are given in booking order and are never reused. The queue is sorted by time, then by serial number.
+- The front desk moves a booking to WAITING, IN_PROGRESS, DONE or NO_SHOW, only on the date of the visit in India. NO_SHOW is possible from the start time of the visit on. A step cannot be left out.
+- A wrong tap can be taken back for 10 seconds, and only the latest one. The booking is then as it was before, and the audit log keeps both. Nothing opens again after its date.
+- The day ends at midnight in India. The worker looks every 5 minutes for bookings that are still open after their date. IN_PROGRESS becomes DONE. CONFIRMED and WAITING become NO_SHOW. NEEDS_RESCHEDULE becomes CANCELLED, without a message, because the time of the visit is over. The front desk can correct a wrong NO_SHOW to DONE until the end of the next day.
+- Serial numbers are given in booking order and are never reused. The queue of a session is sorted by time, then by serial number. It leaves out CANCELLED and RESCHEDULED bookings, and shows no name or phone when the account of the patient is closed.
 
 **Example.** Meena and Arun tap 7:30 pm at the same moment. Meena gets the hold. Arun sees "This time was just taken" with the next free times. Meena closes the app without confirming. Five minutes later the time is free, and Arun can book it.
 

@@ -45,6 +45,7 @@ About the booking events:
 - A booking that was moved sends one BOOKING_CONFIRMED, for the new booking. Its texts name the old and the new time (`booking_rescheduled`, `booking_rescheduled_clinic`), and nobody gets a BOOKING_CANCELLED for the old one.
 - Known gap: when a moved booking is moved or cancelled again before the worker has sent the first message, that message is skipped as out of date. The next one names only the latest change, so nobody is told about the oldest time. The bookings in the app are right.
 - The link to the patient opens the booking after a login: `/bookings#token=...` (`BookingLink`).
+- The day end job sends no message, also when it cancels a booking that waited for a new time (WORKFLOWS section 5).
 - The messages to the clinic do not name the patient. The clinic sees the name after the login.
 
 ## 3. Starter templates in English

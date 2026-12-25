@@ -57,6 +57,7 @@ public static class UseCaseSetup
             .AddScoped<RescheduleBookingHandler>()
             .AddScoped<OpenBookingLinkHandler>()
             .AddScoped<BookingCancellation>()
+            .AddScoped<ChangeBookingStatusHandler>()
             .AddScoped<UserSessions>()
             .AddScoped<StaffSuspension>()
             .AddScoped<RefreshSessionHandler>()
@@ -67,5 +68,6 @@ public static class UseCaseSetup
         services
             .AddScoped<ScheduleChanges>()
             .AddScoped<FillScheduleHandler>()
-            .AddScoped<FreeExpiredHoldsHandler>();
+            .AddScoped<FreeExpiredHoldsHandler>()
+            .AddScoped<CloseDayHandler>();
 }

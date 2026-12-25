@@ -8,8 +8,6 @@ GET /public/doctors/{slug}
 GET /sessions/{sessionId}/change-preview
 POST /sessions/{sessionId}/cancel
 GET /public/doctors/{slug}/slots
-GET /sessions/{sessionId}/queue
-POST /bookings/{bookingId}/status
 POST /bookings/{bookingId}/review
 GET /public/doctors/{slug}/reviews
 PUT /reviews/{reviewId}/reply

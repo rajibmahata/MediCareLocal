@@ -20,6 +20,7 @@ Build everything below in Phase 1. Adding consent to a live product later is muc
 |---|---|---|---|
 | Name, email, phone | Patient | Booking and messages | No |
 | Doctor, clinic, date and time of booking | Patient | Booking | No |
+| Status of a booking with its times: arrived, called in, done, no-show | Patient | Queue at the clinic | No. The clinic and the doctor see it with the name and the last 4 digits of the phone |
 | Review text | Patient | Public feedback | Yes, with first name and last initial |
 | Name, qualification, registration number | Doctor | Public listing | Yes |
 | Working hours and days off at each clinic | Doctor | Free times for a booking | Free times only |

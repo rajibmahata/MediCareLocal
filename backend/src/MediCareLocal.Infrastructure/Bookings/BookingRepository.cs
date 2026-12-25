@@ -22,6 +22,8 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
 
     private readonly IMongoCollection<BookingDocument> _bookings = database.GetCollection<BookingDocument>(BookingDocument.Collection);
 
+    private readonly IMongoCollection<SessionDocument> _sessions = database.GetCollection<SessionDocument>(SessionDocument.Collection);
+
     private readonly IMongoCollection<CounterDocument> _counters = database.GetCollection<CounterDocument>(CounterDocument.Collection);
 
     private readonly IMongoCollection<DoctorDocument> _doctors = database.GetCollection<DoctorDocument>(DoctorDocument.Collection);
@@ -119,7 +121,7 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
     public async Task<bool> SaveStatusAsync(Booking booking, CancellationToken cancellationToken)
     {
         var id = ObjectId.Parse(booking.Id);
-        var before = booking.History[^2].Status;
+        var before = booking.LoadedStatus;
         var filter = Builders<BookingDocument>.Filter;
         var saved = await _bookings.UpdateOneAsync(
             session.ForWrite(),
@@ -130,7 +132,20 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
                 .Set(stored => stored.SlotActive, booking.KeepsSlot)
                 .Set(stored => stored.UpdatedAt, Now),
             cancellationToken: cancellationToken);
-        return saved.MatchedCount == 1;
+        if (saved.MatchedCount == 0)
+        {
+            return false;
+        }
+
+        // A change of the session at the same moment writes the session too, so one of the two runs again and sees
+        // the other. This is not a change of the session that people see, so updatedAt stays as it is.
+        var sessionId = ObjectId.Parse(booking.Slot.SessionId);
+        await _sessions.UpdateOneAsync(
+            session.ForWrite(),
+            stored => stored.Id == sessionId,
+            Builders<SessionDocument>.Update.Inc(stored => stored.QueueVersion, 1),
+            cancellationToken: cancellationToken);
+        return true;
     }
 
     public async Task<BookingView?> ReadAsync(string bookingId, CancellationToken cancellationToken)
@@ -166,7 +181,7 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
         return await WithNamesAsync(found, cancellationToken);
     }
 
-    private static Booking ToBooking(BookingDocument stored) => new(
+    internal static Booking ToBooking(BookingDocument stored) => new(
         stored.Id.ToString(),
         stored.PatientId.ToString(),
         new BookedSlot(

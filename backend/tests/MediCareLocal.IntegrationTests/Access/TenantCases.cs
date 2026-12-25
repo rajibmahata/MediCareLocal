@@ -218,28 +218,7 @@ internal static class TenantCases
 
         new("listSessions", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
         {
-            var start = IndiaTime.ToUtc(ScheduleText.ToDate(Tomorrow), new TimeOnly(18, 0));
-            var session = new SessionDocument
-            {
-                Id = ObjectId.Parse(EntityId.New()),
-                AffiliationId = ObjectId.Parse(EntityId.New()),
-                ClinicId = ObjectId.Parse(owner.ClinicId),
-                DoctorId = ObjectId.Parse(owner.DoctorId),
-                ServiceDate = Tomorrow,
-
-                // Cancelled, so that two of one doctor can have the same time.
-                StartAt = start,
-                EndAt = start.AddHours(3),
-                Mode = SessionMode.Slot,
-                SlotMinutes = 15,
-                FromPattern = false,
-                Status = SessionStatus.Cancelled,
-                CancelReason = CancelReason.ByHand,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
-            };
-            await database.GetCollection<SessionDocument>(SessionDocument.Collection)
-                .InsertOneAsync(session, cancellationToken: TestContext.Current.CancellationToken);
+            var session = await SaveCancelledSession(database, owner);
             return new TenantAttempt(session.Id.ToString(), new HttpRequestMessage(HttpMethod.Get, $"/api/v1/sessions?from={Tomorrow}&to={Tomorrow}"));
         }),
 
@@ -305,6 +284,24 @@ internal static class TenantCases
             reschedule.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
             return new TenantAttempt(booking.Id.ToString(), reschedule);
         }),
+
+        new("getQueue", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            var session = await SaveCancelledSession(database, owner);
+            var booking = await BookingData.SaveBooking(database, owner, session.StartAt, sessionId: session.Id.ToString());
+            var queue = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/sessions/{session.Id}/queue");
+            return new TenantAttempt(session.Id.ToString(), queue, booking.Id.ToString());
+        }),
+
+        new("changeBookingStatus", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            var booking = await BookingData.SaveBooking(database, owner, DateTime.UtcNow);
+            var arrival = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/bookings/{booking.Id}/status")
+            {
+                Content = JsonContent.Create(new { status = "WAITING" }),
+            };
+            return new TenantAttempt(booking.Id.ToString(), arrival);
+        }),
     ];
 
     /// <summary>Endpoints that need no case, each with the reason. Keep it short: every line is a place that nobody checks.</summary>
@@ -328,6 +325,33 @@ internal static class TenantCases
             .Find(link => link.ClinicId == clinic && link.DoctorId == doctor)
             .FirstOrDefaultAsync(TestContext.Current.CancellationToken);
         return there?.Id.ToString() ?? await SaveLink(database, owner.ClinicId, owner.DoctorId, AffiliationStatus.Active);
+    }
+
+    private static async Task<SessionDocument> SaveCancelledSession(IMongoDatabase database, TenantOwner owner)
+    {
+        var start = IndiaTime.ToUtc(ScheduleText.ToDate(Tomorrow), new TimeOnly(18, 0));
+        var session = new SessionDocument
+        {
+            Id = ObjectId.Parse(EntityId.New()),
+            AffiliationId = ObjectId.Parse(EntityId.New()),
+            ClinicId = ObjectId.Parse(owner.ClinicId),
+            DoctorId = ObjectId.Parse(owner.DoctorId),
+            ServiceDate = Tomorrow,
+
+            // Cancelled, so that two of one doctor can have the same time.
+            StartAt = start,
+            EndAt = start.AddHours(3),
+            Mode = SessionMode.Slot,
+            SlotMinutes = 15,
+            FromPattern = false,
+            Status = SessionStatus.Cancelled,
+            CancelReason = CancelReason.ByHand,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+        };
+        await database.GetCollection<SessionDocument>(SessionDocument.Collection)
+            .InsertOneAsync(session, cancellationToken: TestContext.Current.CancellationToken);
+        return session;
     }
 
     private static async Task<ConsentDocument> SaveConsent(IMongoDatabase database, TenantOwner owner)
