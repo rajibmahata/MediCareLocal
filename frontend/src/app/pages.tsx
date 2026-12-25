@@ -1,15 +1,19 @@
 import React from 'react';
-import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { SetPasswordPage } from '../components/auth/SetPasswordPage';
+import { ActiveBookingBanner } from '../components/patient/ActiveBookingBanner';
 import { BookingFlowModal } from '../components/patient/BookingFlowModal';
-import { ClinicDetailView } from '../components/patient/ClinicDetailView';
 import { CustomerAccountView } from '../components/patient/CustomerAccountView';
-import { DoctorDetailView } from '../components/patient/DoctorDetailView';
 import { MyBookingsView } from '../components/patient/MyBookingsView';
-import { PatientHome } from '../components/patient/PatientHome';
 import { PrivacyConsentCenter } from '../components/privacy/PrivacyConsentCenter';
-import { useClinic, useSlots } from '../features/search/hooks';
+import { ClinicScreen } from '../features/search/ClinicScreen';
+import { DoctorScreen } from '../features/search/DoctorScreen';
+import { HomeScreen } from '../features/search/HomeScreen';
+import { useChosenSlot, useClinic, useDoctor } from '../features/search/hooks';
+import { ResultsScreen } from '../features/search/ResultsScreen';
+import { readSearch, writeSearch, type Search } from '../features/search/searchAddress';
 import { EmptyState, ErrorState, LoadingCards } from '../shared/components/ScreenState';
+import { indiaDay, isDay } from '../shared/day';
 import { useI18n } from '../shared/i18n/useI18n';
 import { Loaded } from '../shared/query/Loaded';
 import { useSession } from '../shared/session/session';
@@ -18,49 +22,75 @@ import { paths } from './paths';
 
 // Each page connects an address to a screen. The screens know nothing about addresses.
 
+/** Goes to the page before this one, or to another one when the person came here from outside. */
+function useBack(otherwise: string): () => void {
+  const navigate = useNavigate();
+  return () => {
+    // The router counts the pages of the app in this tab. The first one has nothing of the app before it.
+    const { idx } = (window.history.state ?? {}) as { idx?: number };
+    void (idx ? navigate(-1) : navigate(otherwise, { replace: true }));
+  };
+}
+
+const searchPath = (search: Search) => `${paths.search}?${writeSearch(search)}`;
+
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   return (
-    <PatientHome
-      onSelectClinic={(clinic) => void navigate(paths.clinic(clinic.id))}
-      onSelectDoctor={(doctor, clinic) => void navigate(paths.doctor(clinic.id, doctor.id))}
-      onOpenMyBookings={() => void navigate(paths.bookings)}
-      onOpenAccount={() => void navigate(paths.account)}
+    <>
+      <ActiveBookingBanner onOpen={() => void navigate(paths.bookings)} />
+      <HomeScreen
+        onSearch={(search) => void navigate(searchPath(search))}
+        onOpenMyBookings={() => void navigate(paths.bookings)}
+        onOpenAccount={() => void navigate(paths.account)}
+      />
+    </>
+  );
+};
+
+export const SearchPage: React.FC = () => {
+  const [address] = useSearchParams();
+  const { pathname, search: query } = useLocation();
+  const navigate = useNavigate();
+  // The same search again is not a new page, or the back button would seem to do nothing.
+  const open = (path: string) => void navigate(path, { replace: path === pathname + query });
+  return (
+    <ResultsScreen
+      search={readSearch(address)}
+      onSearch={(search) => open(searchPath(search))}
+      onOpenClinic={(slug) => void navigate(paths.clinic(slug))}
     />
   );
 };
 
 export const ClinicPage: React.FC = () => {
-  const { clinicId = '' } = useParams();
+  const { clinicSlug = '' } = useParams();
   const navigate = useNavigate();
+  const back = useBack(paths.home);
   return (
-    <Loaded query={useClinic(clinicId)}>
-      {({ clinic, doctors }) => (
-        <ClinicDetailView
-          clinic={clinic}
-          doctors={doctors}
-          onBack={() => void navigate(paths.home)}
-          onSelectDoctor={(doctor) => void navigate(paths.doctor(clinic.id, doctor.id))}
-        />
-      )}
+    <Loaded query={useClinic(clinicSlug)}>
+      {(clinic) => <ClinicScreen clinic={clinic} onBack={back} onOpenDoctor={(slug) => void navigate(paths.doctor(clinicSlug, slug))} />}
     </Loaded>
   );
 };
 
 export const DoctorPage: React.FC = () => {
-  const { clinicId = '', doctorId = '' } = useParams();
+  const { clinicSlug = '', doctorSlug = '' } = useParams();
   const navigate = useNavigate();
+  const back = useBack(paths.clinic(clinicSlug));
   return (
-    <Loaded query={useClinic(clinicId)}>
-      {({ clinic, doctors }) => {
-        const doctor = doctors.find((d) => d.id === doctorId);
-        if (!doctor) return <NotFoundPage />;
+    <Loaded query={useDoctor(doctorSlug)}>
+      {(doctor) => {
+        const clinic = doctor.clinics?.find((one) => one.slug === clinicSlug);
+        if (!clinic) return <NotFoundPage />;
         return (
-          <DoctorDetailView
+          <DoctorScreen
             doctor={doctor}
             clinic={clinic}
-            onBack={() => void navigate(paths.clinic(clinicId))}
-            onBookSlot={(slot) => void navigate(paths.book(clinicId, doctorId, slot.id, slot.date))}
+            onBack={back}
+            onOpenClinic={() => void navigate(paths.clinic(clinicSlug))}
+            onChangeClinic={(slug) => void navigate(paths.doctor(slug, doctorSlug), { replace: true })}
+            onBookSlot={(slot) => void navigate(paths.book(clinicSlug, doctorSlug, slot.id, indiaDay(slot.startAt)))}
           />
         );
       }}
@@ -68,32 +98,50 @@ export const DoctorPage: React.FC = () => {
   );
 };
 
+/** The time of an address that is not in the list of free times, or not a time at all. */
+const NotFreeTime: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+  const { t } = useI18n();
+  return (
+    <EmptyState
+      title={t('patient.booking.notFree')}
+      text={t('patient.booking.notFreeHelp')}
+      action={{ label: t('patient.booking.backToDoctor'), onPress: onBack }}
+    />
+  );
+};
+
 export const BookingPage: React.FC = () => {
-  const { clinicId = '', doctorId = '', slotId = '' } = useParams();
+  const { clinicSlug = '', doctorSlug = '', slotId = '' } = useParams();
   const [search] = useSearchParams();
   const navigate = useNavigate();
-  const clinicQuery = useClinic(clinicId);
-  const slotsQuery = useSlots({ clinicId, doctorId, date: search.get('date') ?? '' });
+  const back = useBack(paths.doctor(clinicSlug, doctorSlug));
+  const doctorQuery = useDoctor(doctorSlug);
+  const clinic = doctorQuery.data?.clinics?.find((one) => one.slug === clinicSlug);
+  const date = search.get('date') ?? '';
+  const slotQuery = useChosenSlot(clinic && isDay(date) ? { doctorSlug, clinicId: clinic.id, date } : null, slotId);
   return (
-    <Loaded query={clinicQuery}>
-      {({ clinic, doctors }) => (
-        <Loaded query={slotsQuery}>
-          {(slots) => {
-            const doctor = doctors.find((d) => d.id === doctorId);
-            const slot = slots.find((s) => s.id === slotId);
-            if (!doctor || !slot) return <NotFoundPage />;
-            return (
-              <BookingFlowModal
-                slot={slot}
-                doctor={doctor}
-                clinic={clinic}
-                onClose={() => void navigate(paths.doctor(clinicId, doctorId), { replace: true })}
-                onBookingSuccess={() => void navigate(paths.bookings, { replace: true })}
-              />
-            );
-          }}
-        </Loaded>
-      )}
+    <Loaded query={doctorQuery}>
+      {(doctor) => {
+        if (!clinic) return <NotFoundPage />;
+        if (!isDay(date)) return <NotFreeTime onBack={back} />;
+        return (
+          <Loaded query={slotQuery}>
+            {(slot) =>
+              slot ? (
+                <BookingFlowModal
+                  slot={slot}
+                  doctor={doctor}
+                  clinic={clinic}
+                  onClose={back}
+                  onBookingSuccess={() => void navigate(paths.bookings, { replace: true })}
+                />
+              ) : (
+                <NotFreeTime onBack={back} />
+              )
+            }
+          </Loaded>
+        );
+      }}
     </Loaded>
   );
 };

@@ -34,7 +34,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | Done |
 | NOTIF-03 | Templates and reminders | backend-engineer | NOTIF-02, BOOK-06 | QA-NOTIF-03 | To do |
 | REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | Done |
-| REV-02 | Reply, hide and show | backend-engineer | REV-01 | QA-REV-02, QA-REV-03 | To do |
+| REV-02 | Reply, hide and show | backend-engineer | REV-01 | QA-REV-02, QA-REV-03 | Done |
 | PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | Done |
 | PRIV-02 | Export and erasure | backend-engineer | PRIV-01, REV-01, NOTIF-01 | QA-PRIV-03, QA-PRIV-04 | To do |
 | PRIV-03 | Practise the breach runbook | security-privacy-reviewer | OPS-01 | QA-PRIV-05 | To do |
@@ -44,7 +44,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | MIG-02 | Data layer that can use the real API | frontend-engineer | MIG-01, AUTH-03 | QA-MIG-03 | Done |
 | MIG-03 | Delete the Express server and browser database | frontend-engineer | UI-03, UI-04, UI-05, UI-06, UI-07 | QA-MIG-04 | To do |
 | UI-01 | Shared components and languages | frontend-engineer | MIG-01 | QA-UI-01, QA-I18N-01, QA-I18N-02 | Done |
-| UI-02 | Connect patient search, clinic and doctor screens | frontend-engineer | UI-01, MIG-02, SEARCH-02 | QA-UI-01 | To do |
+| UI-02 | Connect patient search, clinic and doctor screens | frontend-engineer | UI-01, MIG-02, SEARCH-02 | QA-UI-01 | Done |
 | UI-03 | Connect booking, my bookings and review screens | frontend-engineer | UI-02, BOOK-04, REV-01, AUTH-03 | QA-UI-02 | To do |
 | UI-04 | Connect the clinic portal | frontend-engineer | UI-01, MIG-02, BOOK-05, DOC-03, REV-02, AUTH-03 | QA-UI-03 | To do |
 | UI-05 | Connect the doctor portal | frontend-engineer | UI-01, MIG-02, BOOK-06, REV-02, AUTH-03 | QA-UI-04 | To do |
@@ -293,11 +293,11 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### REV-02: Reply, hide and show
 
-- [ ] Limit enforced by a conditional atomic update on the doctor
-- [ ] Rating does not change on hide
-- [ ] Profile returns the hidden count
-- [ ] No delete endpoint
-- [ ] The public list, GET /public/doctors/{slug}/reviews, shows only visible reviews of a visible doctor, and the reply
+- [x] Limit enforced by a conditional atomic update on the doctor
+- [x] Rating does not change on hide
+- [x] Profile returns the hidden count
+- [x] No delete endpoint
+- [x] The public list, GET /public/doctors/{slug}/reviews, shows only visible reviews of a visible doctor, and the reply
 
 ### PRIV-01: Consent records
 
@@ -368,10 +368,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### UI-02: Connect patient search, clinic and doctor screens
 
-- [ ] Screens P1 to P4 with all states
-- [ ] Location refused still works by PIN
-- [ ] Filters are kept in the address, but never the location of the person. A location is sent with at most 3 decimals
-- [ ] The area that a name was matched with is shown (matchedArea)
+- [x] Screens P1 to P4 with all states
+- [x] Location refused still works by PIN
+- [x] Filters are kept in the address, but never the location of the person. A location is sent with at most 3 decimals
+- [x] The area that a name was matched with is shown (matchedArea)
 
 ### UI-03: Connect booking, my bookings and review screens
 
@@ -386,12 +386,14 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 ### UI-04: Connect the clinic portal
 
 - [ ] Screens C1 to C7
+- [ ] The reviews screen uses GET /reviews, warns against names of patients and medical details in a reply, and offers no reply when canReply is false
 - [ ] Day screen refreshes at least every 15 seconds and shows when it is out of date
 - [ ] In for a patient who was not marked as waiting: the API needs WAITING before IN_PROGRESS, so decide how one tap does both and how undo works then
 
 ### UI-05: Connect the doctor portal
 
 - [ ] Screens D1 to D5, with DoctorPortal.tsx split into parts
+- [ ] The reviews screen uses GET /reviews, warns against names of patients and medical details in a reply, and offers no reply when canReply is false
 - [ ] Affected patients shown before saving
 - [ ] Calendar file for the calendar of the doctor
 - [ ] After the first login the doctor is asked for the consent staff_account, and link requests of clinics can be accepted and refused

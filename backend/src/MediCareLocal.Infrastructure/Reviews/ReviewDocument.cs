@@ -24,6 +24,16 @@ internal sealed class ReviewDocument
 
     public required bool Visible { get; init; }
 
+    /// <summary>Empty while the review is visible.</summary>
+    public DateTime? HiddenAt { get; init; }
+
+    public ObjectId? HiddenBy { get; init; }
+
+    public ReviewReplyDocument? Reply { get; init; }
+
+    /// <summary>When the patient withdrew the consent. It stays for good, so that no new reply can name the patient.</summary>
+    public DateTime? TextRemovedAt { get; init; }
+
     public required DateTime CreatedAt { get; init; }
 
     public required DateTime UpdatedAt { get; init; }

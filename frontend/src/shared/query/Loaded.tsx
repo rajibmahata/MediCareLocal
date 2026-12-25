@@ -6,7 +6,7 @@ import { EmptyState, ErrorState, LoadingCards, OfflineState } from '../component
 import { useI18n } from '../i18n/useI18n';
 
 interface LoadedProps<T> {
-  query: UseQueryResult<T>;
+  query: Pick<UseQueryResult<T>, 'data' | 'isPending' | 'error'> & { refetch: () => unknown };
   children: (data: T) => React.ReactNode;
 }
 

@@ -11,6 +11,7 @@ namespace MediCareLocal.Domain.Reviews;
 /// <param name="AuthorDisplayName">See <see cref="ReviewAuthor"/>. Empty when the patient has withdrawn the consent.</param>
 /// <param name="Visible">False when the doctor or the clinic hides it. The rating still counts.</param>
 /// <param name="CreatedAt">In UTC.</param>
+/// <param name="Reply">The latest one. Empty when nobody has replied, or when the patient has withdrawn the consent.</param>
 public sealed record Review(
     string Id,
     string BookingId,
@@ -21,4 +22,5 @@ public sealed record Review(
     string? Text,
     string? AuthorDisplayName,
     bool Visible,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    ReviewReply? Reply = null);

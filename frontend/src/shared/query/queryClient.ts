@@ -24,6 +24,8 @@ export function createQueryClient(): QueryClient {
       // Without a connection a request fails at once, and the screen can say so.
       queries: {
         networkMode: 'always',
+        // With "always" the library does not do this by itself, and an offline screen would stay.
+        refetchOnReconnect: true,
         retry: (count, error) => count < 2 && hasCode(error, 'NO_CONNECTION', 'INTERNAL_ERROR'),
       },
       mutations: { networkMode: 'always' },

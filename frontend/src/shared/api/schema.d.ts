@@ -662,7 +662,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The visible reviews of a verified doctor, the newest first, each with the reply */
         get: operations["listPublicReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reviews of the doctor, or of the visits at the clinic, that calls. Also hidden ones, so that they can be shown again. The newest first */
+        get: operations["listOwnReviews"];
         put?: never;
         post?: never;
         delete?: never;
@@ -679,6 +697,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** One reply for each review, of the doctor or the clinic. A new one replaces it. The text is public, so ask for no names of patients and no medical details */
         put: operations["replyToReview"];
         post?: never;
         delete?: never;
@@ -695,7 +714,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Hiding uses one of 10. Showing again does not give it back */
+        /** Hiding uses one of the hides of the doctor, at most 10. Showing again does not give it back. Hiding a hidden review changes nothing */
         put: operations["setReviewVisibility"];
         post?: never;
         delete?: never;
@@ -1541,6 +1560,14 @@ export interface components {
             email: string;
             phone: string;
             locale: components["schemas"]["Locale"];
+        };
+        OwnReview: components["schemas"]["Review"] & {
+            doctorId: string;
+            doctorName: string;
+            /** @description Of this doctor */
+            hidesUsed: number;
+            /** @description False when the patient has withdrawn the consent */
+            canReply: boolean;
         };
         /** @enum {string} */
         ConsentPurpose: "account_booking" | "whatsapp_messages" | "public_review" | "staff_account";
@@ -3242,11 +3269,44 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["Review"][];
+                        /** @description Hidden reviews of the doctor. They still count in the rating */
                         hiddenCount: number;
                         nextCursor?: string | null;
                     };
                 };
             };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    listOwnReviews: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Own reviews */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["OwnReview"][];
+                        /** @description For each doctor */
+                        hideLimit: number;
+                        nextCursor?: string | null;
+                    };
+                };
+            };
+            422: components["responses"]["Error"];
         };
     };
     replyToReview: {
@@ -3275,7 +3335,18 @@ export interface operations {
                     "application/json": components["schemas"]["Review"];
                 };
             };
+            400: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            /** @description REVIEW_NOT_ALLOWED when the patient has withdrawn the consent public_review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
         };
     };
     setReviewVisibility: {
@@ -3308,7 +3379,17 @@ export interface operations {
                     };
                 };
             };
-            409: components["responses"]["Error"];
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description HIDE_LIMIT_REACHED when the doctor has no hide left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getMe: {

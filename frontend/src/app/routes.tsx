@@ -15,6 +15,7 @@ import {
   NotFoundPage,
   PasswordPage,
   PrivacyPage,
+  SearchPage,
 } from './pages';
 import { paths } from './paths';
 
@@ -31,9 +32,10 @@ export const routes: RouteObject[] = [
         errorElement: <BrokenPage />,
         children: [
           { path: paths.home, element: forPatients(<HomePage />) },
-          { path: '/clinics/:clinicId', element: forPatients(<ClinicPage />) },
-          { path: '/clinics/:clinicId/doctors/:doctorId', element: forPatients(<DoctorPage />) },
-          { path: '/clinics/:clinicId/doctors/:doctorId/book/:slotId', element: forPatients(<BookingPage />) },
+          { path: paths.search, element: forPatients(<SearchPage />) },
+          { path: '/clinics/:clinicSlug', element: forPatients(<ClinicPage />) },
+          { path: '/clinics/:clinicSlug/doctors/:doctorSlug', element: forPatients(<DoctorPage />) },
+          { path: '/clinics/:clinicSlug/doctors/:doctorSlug/book/:slotId', element: forPatients(<BookingPage />) },
           { path: paths.bookings, element: forPatients(<BookingsPage />) },
           { path: paths.account, element: forPatients(<AccountPage />) },
           { path: paths.privacy, element: <PrivacyPage /> },

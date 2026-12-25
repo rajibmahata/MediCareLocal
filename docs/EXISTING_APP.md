@@ -28,7 +28,7 @@ Do not put it online for real people in this state.
 
 | Part | Decision |
 |---|---|
-| Screens in `src/components/patient`, `clinic`, `doctor`, `admin`, `privacy` | **Keep**, clean and connect |
+| Screens in `src/components/patient`, `clinic`, `doctor`, `admin`, `privacy` | **Keep**, clean and connect. Search, clinic and doctor pages for patients are connected and live in `src/features/search` |
 | Look and colours in `src/index.css` | **Keep** as tokens |
 | Texts in `src/services/i18n.ts` | **Keep** and extend. Most screens still have fixed English text |
 | `src/utils/validation.ts`, `src/services/validation.ts` | **Merge** into one. Useful for forms. The server checks again |

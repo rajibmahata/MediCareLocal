@@ -1,23 +1,18 @@
 import React from 'react';
 import { ChevronRight, MapPin } from 'lucide-react';
+import type { Schemas } from '../api/client';
+import { localText } from '../i18n/localText';
 import { useI18n } from '../i18n/useI18n';
-import { RatingSummary } from './RatingSummary';
+import { NextFreeTime } from './NextFreeTime';
 import { VerifiedMark } from './VerifiedMark';
 import { card, focusRing } from './styles';
 
-export interface ClinicCardData {
-  name: string;
-  area: string;
-  isVerified: boolean;
-  isOpenToday: boolean;
-  distanceKm?: number;
-  doctorCount: number;
-  rating: number;
-  reviewCount: number;
-}
+export type ClinicCardData = Omit<Schemas['ClinicCard'], 'id' | 'slug'>;
 
+/** A clinic in a list. The API lists only clinics that we have checked. */
 export const ClinicCard: React.FC<{ clinic: ClinicCardData; onOpen: () => void }> = ({ clinic, onOpen }) => {
-  const { t, format } = useI18n();
+  const { t, format, language } = useI18n();
+  const specialties = clinic.specialties ?? [];
   return (
     <article className={`${card} relative space-y-2 has-[button:hover]:border-primary`}>
       <h3 className="text-lg font-bold break-words">
@@ -27,16 +22,18 @@ export const ClinicCard: React.FC<{ clinic: ClinicCardData; onOpen: () => void }
           <ChevronRight className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
         </button>
       </h3>
-      <VerifiedMark isVerified={clinic.isVerified} of="clinic" />
-      <p className="flex flex-wrap items-center gap-x-2 text-base text-on-surface-variant">
-        <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 break-words">{clinic.area}</span>
-        {clinic.distanceKm !== undefined && <span>{t('ui.clinic.distance', { km: format.number(clinic.distanceKm, { maximumFractionDigits: 1 }) })}</span>}
-      </p>
-      <RatingSummary rating={clinic.rating} count={clinic.reviewCount} />
-      <p className="text-base font-semibold">
-        {clinic.isOpenToday ? t('ui.clinic.doctors', { count: format.number(clinic.doctorCount) }) : t('ui.clinic.closed')}
-      </p>
+      <VerifiedMark isVerified of="clinic" />
+      {clinic.distanceKm !== null && (
+        <p className="flex items-center gap-2 text-base text-on-surface-variant">
+          <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {t('ui.clinic.distance', { km: format.number(clinic.distanceKm, { maximumFractionDigits: 1 }) })}
+        </p>
+      )}
+      <p className="text-base font-semibold">{t('ui.clinic.doctors', { count: format.number(clinic.doctorCount) })}</p>
+      {specialties.length > 0 && (
+        <p className="text-base break-words text-on-surface-variant">{specialties.map((name) => localText(name, language)).join(' · ')}</p>
+      )}
+      <NextFreeTime at={clinic.nextFreeAt} />
     </article>
   );
 };

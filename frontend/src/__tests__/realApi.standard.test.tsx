@@ -213,13 +213,7 @@ describe('consents of the signed-in person', () => {
   });
 });
 
-describe('what the API cannot do yet', () => {
-  it('says that search is not ready instead of showing an empty list', async () => {
-    app = await openApp('/');
-    await app.until(() => expect(app.text()).toContain(en['ui.notReady.title']));
-    expect(app.text()).not.toContain(en['patient.home.noClinics']);
-  });
-
+describe('sign-out', () => {
   it('says that a failed sign-out did not happen', async () => {
     handlers['POST /auth/refresh'] = () => login('PATIENT');
     await session.start();

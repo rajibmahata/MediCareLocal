@@ -618,32 +618,52 @@ paths:
     get:
       tags: [reviews]
       operationId: listPublicReviews
+      summary: The visible reviews of a verified doctor, the newest first, each with the reply
       security: []
       x-policy: public
       parameters: [{ $ref: '#/components/parameters/Slug' }, { $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }]
       responses:
-        '200': { description: Visible reviews, content: { application/json: { schema: { type: object, required: [items, hiddenCount], properties: { items: { type: array, items: { $ref: '#/components/schemas/Review' } }, hiddenCount: { type: integer }, nextCursor: { type: [string, 'null'] } } } } } }
+        '200': { description: Visible reviews, content: { application/json: { schema: { type: object, required: [items, hiddenCount], properties: { items: { type: array, items: { $ref: '#/components/schemas/Review' } }, hiddenCount: { type: integer, description: Hidden reviews of the doctor. They still count in the rating }, nextCursor: { type: [string, 'null'] } } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /reviews:
+    get:
+      tags: [reviews]
+      operationId: listOwnReviews
+      summary: The reviews of the doctor, or of the visits at the clinic, that calls. Also hidden ones, so that they can be shown again. The newest first
+      x-policy: doctorOrClinicAdmin
+      parameters: [{ $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }]
+      responses:
+        '200': { description: Own reviews, content: { application/json: { schema: { type: object, required: [items, hideLimit], properties: { items: { type: array, items: { $ref: '#/components/schemas/OwnReview' } }, hideLimit: { type: integer, description: For each doctor, in all clinics together }, nextCursor: { type: [string, 'null'] } } } } } }
+        '422': { $ref: '#/components/responses/Error' }
   /reviews/{reviewId}/reply:
     put:
       tags: [reviews]
       operationId: replyToReview
+      summary: One reply for each review, of the doctor or the clinic. A new one replaces it. The text is public, so ask for no names of patients and no medical details
       x-policy: doctorOrClinicAdmin
       parameters: [{ $ref: '#/components/parameters/ReviewId' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string, maxLength: 1000 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [text], properties: { text: { type: string, minLength: 1, maxLength: 1000 } } } } } }
       responses:
         '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/Review' } } } }
+        '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '409': { description: REVIEW_NOT_ALLOWED when the patient has withdrawn the consent public_review, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
   /reviews/{reviewId}/visibility:
     put:
       tags: [reviews]
       operationId: setReviewVisibility
-      summary: Hiding uses one of 10. Showing again does not give it back
+      summary: Hiding uses one of the hides of the doctor, at most 10. Showing again does not give it back. Hiding a hidden review changes nothing
       x-policy: doctorOrClinicAdmin
       parameters: [{ $ref: '#/components/parameters/ReviewId' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [visible], properties: { visible: { type: boolean } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [visible], properties: { visible: { type: boolean } } } } } }
       responses:
         '200': { description: Changed, content: { application/json: { schema: { type: object, required: [visible, hidesUsed, hideLimit], properties: { visible: { type: boolean }, hidesUsed: { type: integer }, hideLimit: { type: integer } } } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: HIDE_LIMIT_REACHED when the doctor has no hide left, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # ---------- privacy ----------
   /me:
@@ -1231,6 +1251,10 @@ components:
     QueueItem: { type: object, required: [bookingId, serialNumber, status, startAt, patientName], properties: { bookingId: { type: string }, serialNumber: { type: integer }, status: { $ref: '#/components/schemas/BookingStatus' }, startAt: { type: string, format: date-time }, patientName: { type: string, description: Empty when the account of the patient is closed }, phoneLast4: { type: string, description: Missing when the account of the patient is closed } } }
     Review: { type: object, required: [id, rating, author, createdAt, visible], properties: { id: { type: string }, rating: { type: integer }, text: { type: string, description: 'Plain text. Escape it. Empty when there is none, or when the patient has withdrawn the consent' }, author: { type: string, description: 'First name and last initial. Empty when the patient has withdrawn the consent' }, createdAt: { type: string, format: date-time }, visible: { type: boolean }, reply: { type: [object, 'null'], properties: { text: { type: string }, at: { type: string, format: date-time } } } } }
     Patient: { type: object, required: [id, name, email, phone, locale], properties: { id: { type: string }, name: { type: string }, email: { type: string }, phone: { type: string }, locale: { $ref: '#/components/schemas/Locale' } } }
+    OwnReview:
+      allOf:
+        - { $ref: '#/components/schemas/Review' }
+        - { type: object, required: [doctorId, doctorName, hidesUsed, canReply], properties: { doctorId: { type: string }, doctorName: { type: string }, hidesUsed: { type: integer, description: Of this doctor }, canReply: { type: boolean, description: False when the patient has withdrawn the consent } } }
     ConsentPurpose: { type: string, enum: [account_booking, whatsapp_messages, public_review, staff_account] }
     Consent: { type: object, required: [purpose, noticeVersion, granted], properties: { purpose: { $ref: '#/components/schemas/ConsentPurpose' }, noticeVersion: { type: string }, granted: { type: boolean }, grantedAt: { type: string, format: date-time }, withdrawnAt: { type: [string, 'null'], format: date-time } } }
     ConsentNotice: { type: object, required: [purpose, version, locale, title, data, use, withdraw, complain], properties: { purpose: { $ref: '#/components/schemas/ConsentPurpose' }, version: { type: string }, locale: { $ref: '#/components/schemas/Locale' }, title: { type: string }, data: { type: string, description: What we hold }, use: { type: string, description: What it is for }, withdraw: { type: string, description: How to withdraw and what happens then }, complain: { type: string } } }

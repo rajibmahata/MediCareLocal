@@ -34,8 +34,18 @@ export async function show(content: ReactNode) {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
         input.dispatchEvent(new Event('input', { bubbles: true }));
       }),
+    choose: (input: HTMLSelectElement, value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(input, value);
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }),
     /** Waits until the check passes. The screen may need several answers for that. */
-    until: (check: () => void) => vi.waitFor(() => act(async () => check())),
+    until: (check: () => void) =>
+      vi.waitFor(async () => {
+        // The check stays outside: act() throws away waiting updates when something fails in it.
+        await act(async () => {});
+        check();
+      }),
     async close() {
       await act(async () => root.unmount());
       stopForgetting();
@@ -48,5 +58,5 @@ export async function show(content: ReactNode) {
 export async function openApp(address: string) {
   const router = createMemoryRouter(routes, { initialEntries: [address] });
   const page = await show(<RouterProvider router={router} />);
-  return { ...page, address: () => router.state.location.pathname, goTo: (path: string) => act(() => router.navigate(path)) };
+  return { ...page, address: () => router.state.location.pathname, query: () => router.state.location.search, goTo: (path: string) => act(() => router.navigate(path)) };
 }

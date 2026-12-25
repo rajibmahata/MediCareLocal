@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectNoSeriousProblem, openIn, outsideTheScreen, texts, visitEveryScreen, type Language } from './screens';
 
 // QA-UI-01: no serious problem on any screen, and everything works at 320 px, at 200 % zoom and by keyboard.
@@ -57,12 +57,13 @@ test('a person can search and open a clinic by keyboard', async ({ page }) => {
   await openIn(page, 'en');
   await page.getByLabel(texts.en['patient.home.searchLabel']).focus();
   await page.keyboard.type('560034');
-  await expect(page.getByRole('button', { name: texts.en['patient.home.viewClinic'] }).first()).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Demo Family Clinic' })).toBeVisible();
   const reached = await (async () => {
     for (let i = 0; i < 60; i++) {
       await page.keyboard.press('Tab');
       const text = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
-      if (text.includes(texts.en['patient.home.viewClinic'])) return true;
+      if (text === 'Demo Family Clinic') return true;
     }
     return false;
   })();
@@ -71,11 +72,43 @@ test('a person can search and open a clinic by keyboard', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Demo Family Clinic', level: 2 })).toBeVisible();
 });
 
+test('a person can filter the clinics and choose a time by keyboard', async ({ page }) => {
+  await openIn(page, 'en', '/search?q=560034');
+  await page.getByRole('button', { name: 'Demo Family Clinic' }).waitFor();
+  const tabTo = async (target: Locator) => {
+    for (let i = 0; i < 80; i++) {
+      if (await target.evaluate((e) => e === document.activeElement)) return;
+      await page.keyboard.press('Tab');
+    }
+    await expect(target).toBeFocused({ timeout: 1 });
+  };
+  const filters = page.getByRole('button', { name: 'Filters' });
+  await tabTo(filters);
+  await page.keyboard.press('Enter');
+  await tabTo(page.getByLabel(texts.en['patient.filter.available']));
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await tabTo(page.getByRole('button', { name: texts.en['ui.filter.apply'] }));
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/search?q=560034&available=week');
+  await expect(filters).toBeFocused();
+
+  await tabTo(page.getByRole('button', { name: 'Demo Family Clinic' }));
+  await page.keyboard.press('Enter');
+  await tabTo(page.getByRole('button', { name: 'Dr. Asha Demo' }));
+  await page.keyboard.press('Enter');
+  const time = page.getByRole('group', { name: texts.en['ui.slots.label'] }).getByRole('button').first();
+  await time.waitFor();
+  await tabTo(time);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/book\//);
+});
+
 // QA-I18N-02
 test('a language chosen by hand stays after a reload and when the location changes', async ({ page, context }) => {
   await page.goto('/');
   await page.getByLabel('Language').selectOption('bn');
-  await expect(page.getByRole('button', { name: texts.bn['app.menu.findCare'] })).toBeVisible();
+  await expect(page.getByRole('button', { name: texts.bn['app.menu.findCare'], exact: true })).toBeVisible();
 
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 28.61, longitude: 77.21 });
@@ -84,7 +117,7 @@ test('a language chosen by hand stays after a reload and when the location chang
 
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
-  await expect(page.getByRole('button', { name: texts.bn['app.menu.findCare'] })).toBeVisible();
+  await expect(page.getByRole('button', { name: texts.bn['app.menu.findCare'], exact: true })).toBeVisible();
 });
 
 test.describe('a browser in Hindi', () => {

@@ -56,13 +56,41 @@ export async function visitEveryScreen(page: Page, language: Language, look: (sc
   };
 
   await page.getByText(t('demo.bar.tools')).click();
-  await page.getByRole('heading', { name: 'Demo Family Clinic' }).waitFor();
+  await page.getByRole('heading', { name: t('patient.home.chooseSpecialty') }).waitFor();
+  await page.getByRole('main').locator('button[aria-pressed]').first().click();
   await look('home');
-  await page.getByRole('button', { name: `${t('patient.home.viewClinic')} Demo Family Clinic` }).click();
+  const searchFor = async (text: string) => {
+    await page.getByLabel(t('patient.home.searchLabel')).fill(text);
+    await press('ui.search.button');
+  };
+  const openDoctor = async () => {
+    await searchFor('560034');
+    await page.getByRole('button', { name: 'Demo Family Clinic' }).click();
+    await page.getByRole('button', { name: 'Dr. Asha Demo' }).click();
+    await page.getByRole('group', { name: t('ui.slots.label') }).waitFor();
+  };
+  await searchFor('1');
+  await look('home with a wrong PIN code');
+  await searchFor('743372');
+  await page.getByText(t('patient.search.nearestAreas')).waitFor();
+  await look('nearest areas');
+  await page.getByRole('button', { name: t('ui.filter.open') }).click();
+  await look('filters');
+  await page.getByRole('dialog').getByRole('button', { name: t('ui.filter.reset') }).click();
+  await page.getByRole('dialog').getByRole('button', { name: t('ui.filter.apply') }).click();
+  await page.getByLabel(t('patient.home.searchLabel')).fill('Kora');
+  await page.getByRole('list', { name: t('patient.home.choosePlace') }).waitFor();
+  await look('places while typing');
+  await searchFor('560034');
+  await page.getByRole('button', { name: 'Demo Family Clinic' }).waitFor();
+  await look('results');
+  await page.getByRole('button', { name: 'Demo Family Clinic' }).click();
+  await page.getByText(t('patient.clinic.allHours')).click();
   await look('clinic');
-  await page.getByRole('main').getByRole('button', { name: t('patient.home.book'), exact: true }).first().click();
+  await page.getByRole('button', { name: 'Dr. Asha Demo' }).click();
+  await page.getByRole('group', { name: t('ui.slots.label') }).waitFor();
   await look('doctor');
-  await page.locator('button:enabled', { hasText: /\d{2}:\d{2}/ }).first().click();
+  await page.getByRole('group', { name: t('ui.slots.label') }).getByRole('button').first().click();
   await page.getByRole('timer').waitFor();
   await look('booking');
   await page.getByRole('button', { name: t('patient.booking.confirm') }).click();
@@ -89,8 +117,8 @@ export async function visitEveryScreen(page: Page, language: Language, look: (sc
   await press('app.menu.privacy');
   await look('privacy');
   await page.getByRole('navigation').getByRole('button', { name: t('app.menu.findCare') }).click();
-  await press('patient.home.book');
-  await page.locator('button:enabled', { hasText: /\d{2}:\d{2}/ }).first().click();
+  await openDoctor();
+  await page.getByRole('group', { name: t('ui.slots.label') }).getByRole('button').first().click();
   await page.getByRole('checkbox').check();
   await press('patient.booking.confirm');
   await page.getByRole('heading', { name: t('patient.booking.confirmed') }).waitFor();

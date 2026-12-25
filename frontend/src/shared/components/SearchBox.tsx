@@ -11,9 +11,10 @@ interface SearchBoxProps {
   onSearch: () => void;
   placeholder?: string;
   isBusy?: boolean;
+  error?: string | null;
 }
 
-export const SearchBox: React.FC<SearchBoxProps> = ({ label, value, onChange, onSearch, placeholder, isBusy }) => {
+export const SearchBox: React.FC<SearchBoxProps> = ({ label, value, onChange, onSearch, placeholder, isBusy, error }) => {
   const { t } = useI18n();
   const id = useId();
   return (
@@ -33,7 +34,10 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ label, value, onChange, on
             inputMode="search"
             enterKeyHint="search"
             autoComplete="off"
+            maxLength={80}
             value={value}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
             placeholder={placeholder}
             onChange={(e) => onChange(e.target.value)}
             className={`${inputBox} pr-12`}
@@ -53,6 +57,7 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ label, value, onChange, on
           {t('ui.search.button')}
         </Button>
       </div>
+      {error && <p id={`${id}-error`} role="alert" className="mt-1 text-sm font-semibold text-status-error-text">{error}</p>}
     </form>
   );
 };

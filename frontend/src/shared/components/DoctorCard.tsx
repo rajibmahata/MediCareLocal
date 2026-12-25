@@ -1,26 +1,18 @@
 import React from 'react';
-import { CalendarClock } from 'lucide-react';
+import type { Schemas } from '../api/client';
+import { localText } from '../i18n/localText';
 import { useI18n } from '../i18n/useI18n';
 import { Avatar } from './Avatar';
+import { NextFreeTime } from './NextFreeTime';
 import { RatingSummary } from './RatingSummary';
 import { VerifiedMark } from './VerifiedMark';
 import { card, focusRing } from './styles';
 
-export interface DoctorCardData {
-  name: string;
-  specialty: string;
-  isVerified: boolean;
-  experienceYears: number;
-  fee: number;
-  rating: number;
-  reviewCount: number;
-  hiddenReviewCount?: number;
-  /** "2026-12-24" and "09:30 AM", or null when no time is free. */
-  nextFree: { date: string; time: string } | null;
-}
+export type DoctorCardData = Omit<Schemas['DoctorCard'], 'id' | 'slug'>;
 
+/** A doctor in a list. The API lists only doctors that we have checked. */
 export const DoctorCard: React.FC<{ doctor: DoctorCardData; onOpen: () => void }> = ({ doctor, onOpen }) => {
-  const { t, format } = useI18n();
+  const { language } = useI18n();
   return (
     <article className={`${card} relative space-y-2 has-[button:hover]:border-primary`}>
       <div className="flex items-start gap-3">
@@ -31,20 +23,12 @@ export const DoctorCard: React.FC<{ doctor: DoctorCardData; onOpen: () => void }
               {doctor.name}
             </button>
           </h3>
-          <p className="text-base text-on-surface-variant">
-            {doctor.specialty} · {t('common.label.years', { count: format.number(doctor.experienceYears) })}
-          </p>
+          {doctor.category && <p className="text-base text-on-surface-variant">{localText(doctor.category, language)}</p>}
         </div>
       </div>
-      <VerifiedMark isVerified={doctor.isVerified} of="doctor" />
-      <RatingSummary rating={doctor.rating} count={doctor.reviewCount} hiddenCount={doctor.hiddenReviewCount} />
-      <p className="text-base font-bold">{t('common.label.feeAmount', { fee: format.money(doctor.fee) })}</p>
-      <p className="flex items-center gap-2 text-base">
-        <CalendarClock className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-        {doctor.nextFree
-          ? t('ui.clinic.nextFree', { time: `${format.shortDate(doctor.nextFree.date)}, ${format.time(doctor.nextFree.time)}` })
-          : t('ui.clinic.noFree')}
-      </p>
+      <VerifiedMark isVerified of="doctor" />
+      <RatingSummary rating={doctor.ratingAverage} count={doctor.ratingCount ?? 0} />
+      <NextFreeTime at={doctor.nextFreeAt} />
     </article>
   );
 };
