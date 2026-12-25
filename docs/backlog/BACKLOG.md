@@ -21,24 +21,24 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | Done |
 | DOC-02 | Add doctor and link to clinics | backend-engineer | CLINIC-01, DOC-01 | QA-DOC-02, QA-DOC-04 | Done |
 | DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | Done |
-| SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | To do |
-| SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | To do |
+| SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | Done |
+| SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | Done |
 | BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | Done |
 | BOOK-02 | Hold a slot | backend-engineer | BOOK-01, AUTH-01 | QA-BOOK-02 | Done |
 | BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | Done |
-| BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | To do |
+| BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | Done |
 | BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | Done |
-| BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | To do |
+| BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | Done |
 | BOOK-07 | Suspension flags future bookings | backend-engineer | BOOK-06, CLINIC-02 | QA-CLINIC-04 | To do |
 | NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | Done |
-| NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | To do |
+| NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | Done |
 | NOTIF-03 | Templates and reminders | backend-engineer | NOTIF-02, BOOK-06 | QA-NOTIF-03 | To do |
 | REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | Done |
 | REV-02 | Reply, hide and show | backend-engineer | REV-01 | QA-REV-02, QA-REV-03 | To do |
 | PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | Done |
 | PRIV-02 | Export and erasure | backend-engineer | PRIV-01, REV-01, NOTIF-01 | QA-PRIV-03, QA-PRIV-04 | To do |
 | PRIV-03 | Practise the breach runbook | security-privacy-reviewer | OPS-01 | QA-PRIV-05 | To do |
-| ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | To do |
+| ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | Done |
 | ADMIN-02 | Audit search and failed messages | backend-engineer | ADMIN-01, NOTIF-02 | QA-ADMIN-04 | To do |
 | MIG-01 | Remove medical data and demo shortcuts | frontend-engineer | INFRA-02 | QA-MIG-02 | Done |
 | MIG-02 | Data layer that can use the real API | frontend-engineer | MIG-01, AUTH-03 | QA-MIG-03 | To do |
@@ -187,17 +187,18 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### SEARCH-01: Search by PIN, area or location
 
-- [ ] Only ACTIVE clinics and VERIFIED doctors
-- [ ] Distance and doctor count for each clinic
-- [ ] Empty result returns the nearest areas
-- [ ] explain() shows that an index is used
-- [ ] An approved clinic is found within 5 seconds, and a suspended or closed one is gone (rest of QA-CLINIC-02)
+- [x] Only ACTIVE clinics and VERIFIED doctors
+- [x] Distance and doctor count for each clinic
+- [x] Empty result returns the nearest areas
+- [x] explain() shows that an index is used
+- [x] An approved clinic is found within 5 seconds, and a suspended or closed one is gone (rest of QA-CLINIC-02)
 
 ### SEARCH-02: Filters and ranking
 
-- [ ] Filters of FR-SRC-4 for Phase 1: specialty, availability, rating, fee
-- [ ] Ranking formula BR-9, stored in rankScore
-- [ ] Next free time for each doctor, using the India date
+- [x] Filters of FR-SRC-4 for Phase 1: specialty, availability, rating, fee. Add categoryId, available, maxFee and minRating to searchClinics, and nextFreeAt to ClinicCard
+- [x] Public pages of a clinic and a doctor, and the free slots of a doctor (FR-SRC-3): getPublicClinic, getPublicDoctor, listFreeSlots
+- [x] Ranking formula BR-9, stored in rankScore
+- [x] Next free time for each doctor, using the India date
 
 ### BOOK-01: Weekly pattern, sessions and slots
 
@@ -227,10 +228,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-04: Cancel and reschedule
 
-- [ ] Cancel frees the slot in the same transaction
-- [ ] Reschedule needs a hold on the new slot and is all or nothing
-- [ ] A signed link from a message opens the booking after an OTP
-- [ ] A limit stops one phone from booking and cancelling again and again, because each time sends paid messages to the clinic
+- [x] Cancel frees the slot in the same transaction
+- [x] Reschedule needs a hold on the new slot and is all or nothing
+- [x] A signed link from a message opens the booking after an OTP
+- [x] A limit stops one phone from booking and cancelling again and again, because each time sends paid messages to the clinic
 
 ### BOOK-05: Day queue and day end job
 
@@ -241,11 +242,11 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-06: Doctor changes a session
 
-- [ ] Preview gives the number of affected bookings
-- [ ] Change, slots, bookings and events in one transaction
-- [ ] Refused while a patient is waiting or in progress
-- [ ] A session that is cancelled here gets the cancelReason BY_HAND, so that the worker does not create it again
-- [ ] A new weekly pattern or a day off can cancel sessions with bookings and flags them, instead of the SESSION_IN_USE of BOOK-01
+- [x] Preview gives the number of affected bookings
+- [x] Change, slots, bookings and events in one transaction
+- [x] Refused while a patient is waiting or in progress
+- [x] A session that is cancelled here gets the cancelReason BY_HAND, so that the worker does not create it again
+- [x] A new weekly pattern or a day off can cancel sessions with bookings and flags them, instead of the SESSION_IN_USE of BOOK-01
 
 ### BOOK-07: Suspension flags future bookings
 
@@ -270,11 +271,11 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### NOTIF-02: Channels, consent and fallback
 
-- [ ] WhatsApp, SMS and email senders for the provider in D-11
-- [ ] Fallback rules of section 1
-- [ ] Delivery webhook with signature check
-- [ ] If D-11 is still open, build against the fake sender and say so
-- [ ] Every planner for patients asks PhoneChannel, proven again by QA-PRIV-02
+- [x] WhatsApp, SMS and email senders for the provider in D-11
+- [x] Fallback rules of section 1
+- [x] Delivery webhook with signature check
+- [x] If D-11 is still open, build against the fake sender and say so
+- [x] Every planner for patients asks PhoneChannel, proven again by QA-PRIV-02
 
 ### NOTIF-03: Templates and reminders
 
@@ -326,15 +327,17 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### ADMIN-01: Admin queues, settings and admins
 
-- [ ] Queue with age
-- [ ] The queue shows which clinics cannot be approved yet, because their owner has not opened the invitation or accepted the notice
-- [ ] Settings with limits, read by the features
-- [ ] Admins with permissions, last root admin protected
+- [x] Queue with age
+- [x] The queue shows which clinics cannot be approved yet, because their owner has not opened the invitation or accepted the notice
+- [x] Settings with limits, read by the features
+- [x] Admins with permissions, last root admin protected
 
 ### ADMIN-02: Audit search and failed messages
 
 - [ ] Filter by actor, entity and date with cursor paging
 - [ ] Failed messages can be sent again
+- [ ] The log says which permission of an admin was given or taken away, not only that the list changed
+- [ ] Admins can list and search clinics and doctors in every status (screen A3). No endpoint does that yet
 
 ### MIG-01: Remove medical data and demo shortcuts
 
@@ -366,7 +369,8 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 - [ ] Screens P1 to P4 with all states
 - [ ] Location refused still works by PIN
-- [ ] Filters are kept in the address
+- [ ] Filters are kept in the address, but never the location of the person. A location is sent with at most 3 decimals
+- [ ] The area that a name was matched with is shown (matchedArea)
 
 ### UI-03: Connect booking, my bookings and review screens
 
@@ -374,6 +378,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Hold timer uses the server time
 - [ ] Time taken and hold expired both offer the next times
 - [ ] Playwright test from PIN to serial number
+- [ ] The link of a message, /bookings#token=..., opens the booking after the login (getBookingByLink)
 - [ ] The review link /bookings?review={bookingId} opens the review form after the login
 - [ ] The review form shows the notice of public_review and saves the consent before the review, and a review without a name shows a translated text instead
 
@@ -394,6 +399,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 - [ ] Screens A1 to A6 and A8
 - [ ] Data requests part of A7. Support comes with SUP-01
+- [ ] The language picker of all portals offers only the languages of GET /public/settings
 
 ### UI-07: Privacy screens and PWA
 
@@ -438,6 +444,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] ZAP baseline on staging
 - [ ] Every line of SECURITY_PRIVACY section 7 has a passing test
 - [ ] The owner has decided on a limit for slots held from one address (section Abuse)
+- [ ] The owner has decided if the Nginx access log masks the doctor in the address of a doctor page (section Logs)
 
 ### LAUNCH-03: Human check and go live
 

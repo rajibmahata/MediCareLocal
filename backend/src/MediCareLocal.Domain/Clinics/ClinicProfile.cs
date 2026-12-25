@@ -15,6 +15,9 @@ public sealed record ClinicProfile
     /// <summary>For a new clinic. The clinic can change it.</summary>
     public const double UsualServiceRadiusKm = 5;
 
+    /// <summary>Searches look no further than this.</summary>
+    public const double MostServiceRadiusKm = 50;
+
     public required string Name { get; init; }
 
     public required string Phone { get; init; }

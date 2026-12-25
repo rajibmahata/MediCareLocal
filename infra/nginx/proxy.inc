@@ -1,3 +1,6 @@
+# The format is in dev.conf and prod.conf.template.
+access_log /var/log/nginx/access.log no_query;
+
 # Paths are passed through unchanged, so the API sees /api/v1/...
 # Docker DNS is asked again every 10 seconds, so a restarted container is found.
 resolver 127.0.0.11 valid=10s;

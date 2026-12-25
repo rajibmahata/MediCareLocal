@@ -14,6 +14,24 @@ internal sealed class MongoNotificationLog(IMongoDatabase database, TimeProvider
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
+    public async Task<NotificationChannel?> FindPhoneChannelAsync(string eventId, Recipient recipient, CancellationToken cancellationToken)
+    {
+        var tried = await _records
+            .Find(Filter.Eq(record => record.EventId, eventId)
+                & Filter.Eq(record => record.RecipientId, BsonId.From(recipient.Id))
+                & Filter.In(record => record.Channel, [NotificationChannel.Whatsapp, NotificationChannel.Sms]))
+            .Project(record => new { record.Channel, record.Status })
+            .ToListAsync(cancellationToken);
+        if (tried.Count == 0)
+        {
+            return null;
+        }
+
+        return tried.Exists(record => record.Channel == NotificationChannel.Sms || record.Status == NotificationStatus.Failed)
+            ? NotificationChannel.Sms
+            : NotificationChannel.Whatsapp;
+    }
+
     public async Task<NotificationClaim> ClaimAsync(
         string eventId, PlannedNotification notification, int retry, CancellationToken cancellationToken)
     {
@@ -30,7 +48,7 @@ internal sealed class MongoNotificationLog(IMongoDatabase database, TimeProvider
         var isDue = Filter.Eq(record => record.Status, NotificationStatus.Retrying) & HasAtMostTries(retry);
         var message = notification.Message!;
         var claimed = await _records.FindOneAndUpdateAsync(
-            key & (isDue | (isLost & HasAtMostTries(NotificationRules.MaxTries - 1))),
+            key & (isDue | (isLost & HasAtMostTries(NotificationRules.MaxTriesOf(notification.Channel) - 1))),
             Update.Set(record => record.Status, NotificationStatus.Sending)
                 .Push(record => record.Attempts, new NotificationAttempt { At = now })
                 .Set(record => record.TemplateId, message.Template)
@@ -68,16 +86,23 @@ internal sealed class MongoNotificationLog(IMongoDatabase database, TimeProvider
         NotificationClaim claim,
         NotificationStatus status,
         SendResult result,
-        CancellationToken cancellationToken) =>
-        _records.UpdateOneAsync(
+        CancellationToken cancellationToken)
+    {
+        var now = Now;
+        DateTime? fallbackAt = notification.Channel == NotificationChannel.Whatsapp && status == NotificationStatus.Sent
+            ? now + NotificationRules.DeliverWhatsappWithin
+            : null;
+        return _records.UpdateOneAsync(
             Key(eventId, notification)
                 & Filter.Eq(record => record.Status, NotificationStatus.Sending)
                 & Filter.Size(record => record.Attempts, claim.Try),
             Update.Set(record => record.Status, status)
                 .Set(record => record.ProviderMessageId, result.ProviderMessageId)
                 .Set(record => record.Attempts.ElementAt(claim.Try - 1).Error, result.Error)
-                .Set(record => record.UpdatedAt, Now),
+                .Set(record => record.FallbackAt, fallbackAt)
+                .Set(record => record.UpdatedAt, now),
             cancellationToken: cancellationToken);
+    }
 
     public async Task SkipAsync(string eventId, PlannedNotification notification, CancellationToken cancellationToken)
     {

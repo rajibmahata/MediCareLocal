@@ -3,7 +3,11 @@ using System.Text.Json;
 namespace MediCareLocal.Infrastructure.Messaging;
 
 /// <summary>The body of a queue message. Ids only, no personal data.</summary>
-internal sealed record EventMessage(string EventId, string Type, IReadOnlyDictionary<string, string> Ids)
+/// <param name="EventId">The id of the event itself.</param>
+/// <param name="Type">Such as <c>BOOKING_CONFIRMED</c>.</param>
+/// <param name="Ids">Such as <c>bookingId</c>.</param>
+/// <param name="Attempt">The attempts of the outbox record when it was published. It shows whether a copy is out of date.</param>
+internal sealed record EventMessage(string EventId, string Type, IReadOnlyDictionary<string, string> Ids, int Attempt = 0)
 {
     public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, JsonSerializerOptions.Web);
 

@@ -11,7 +11,7 @@ public sealed record TemplateInput(
 
 /// <summary>
 /// Replaces the weekly pattern of a doctor at one clinic. Sessions that the new pattern has too stay as they
-/// are, with their bookings. The sessions of the next 30 days change at once, and the worker adds the later ones.
+/// are, with their bookings. The patients of a session that ends are asked for a new time. The sessions of the next 30 days change at once, and the worker adds the later ones.
 /// </summary>
 public sealed class SetWeeklyPatternHandler(
     IUnitOfWork unitOfWork, IScheduleRepository schedules, ScheduleChanges changes, TimeProvider time)

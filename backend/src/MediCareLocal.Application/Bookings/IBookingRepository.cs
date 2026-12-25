@@ -1,25 +1,35 @@
 using MediCareLocal.Domain.Bookings;
 using MediCareLocal.Domain.Clinics;
+using MediCareLocal.Domain.Schedules;
 
 namespace MediCareLocal.Application.Bookings;
 
 /// <summary>
 /// Everything here takes part in the transaction of the unit of work, apart from the methods that start with Read.
-/// Those, and <see cref="FindOwnAsync"/>, reach only bookings of the patient, doctor or clinic that calls. The others
-/// get the id of the patient from the use case.
+/// Those, <see cref="FindAsync"/> and <see cref="SaveStatusAsync"/> reach only bookings of the patient, doctor or
+/// clinic that calls. The others get the id of the patient from the use case.
 /// </summary>
 public interface IBookingRepository
 {
-    /// <summary>A booking of the patient, doctor or clinic that calls.</summary>
-    Task<Booking?> FindOwnAsync(string bookingId, CancellationToken cancellationToken);
+    /// <summary>The booking, when it belongs to the patient or the clinic that calls.</summary>
+    Task<Booking?> FindAsync(string bookingId, CancellationToken cancellationToken);
 
     Task<Booking?> FindByKeyAsync(string patientId, string idempotencyKey, CancellationToken cancellationToken);
 
     /// <summary>How many confirmed bookings of the patient start after this moment.</summary>
     Task<int> CountUpcomingAsync(string patientId, DateTime now, CancellationToken cancellationToken);
 
-    /// <summary>Every booking of the patient that starts after this moment, whatever its status is.</summary>
+    /// <summary>
+    /// Every booking of the patient that starts after this moment, whatever its status is, and those that need a new
+    /// time, because their visit never starts.
+    /// </summary>
     Task<IReadOnlyList<Booking>> FindUpcomingAsync(string patientId, DateTime now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The bookings of these sessions that are not closed: CONFIRMED, WAITING and IN_PROGRESS. The sessions were found
+    /// for the caller, and can be at one clinic only.
+    /// </summary>
+    Task<IReadOnlyList<Booking>> FindOpenOfSessionsAsync(IReadOnlyCollection<VisitSession> sessions, CancellationToken cancellationToken);
 
     /// <summary>The next number for this doctor, clinic and date. A number that was given once never comes again.</summary>
     Task<int> NextSerialNumberAsync(BookedSlot slot, CancellationToken cancellationToken);

@@ -1,5 +1,6 @@
 using MediCareLocal.Application.Bookings;
 using MediCareLocal.Domain.Bookings;
+using MediCareLocal.Domain.Schedules;
 using MediCareLocal.Infrastructure.Access;
 using MediCareLocal.Infrastructure.Clinics;
 using MediCareLocal.Infrastructure.Doctors;
@@ -35,16 +36,15 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
-    public async Task<Booking?> FindOwnAsync(string bookingId, CancellationToken cancellationToken)
+    public async Task<Booking?> FindAsync(string bookingId, CancellationToken cancellationToken)
     {
         if (!ObjectId.TryParse(bookingId, out var id))
         {
             return null;
         }
 
-        var filter = Builders<BookingDocument>.Filter;
         var found = await _bookings
-            .Find(session.ForRead(), filter.And(filter.Eq(booking => booking.Id, id), tenant.Of(Owners)))
+            .Find(session.ForRead(), Builders<BookingDocument>.Filter.Eq(booking => booking.Id, id) & tenant.Of(Owners))
             .FirstOrDefaultAsync(cancellationToken);
         return found is null ? null : ToBooking(found);
     }
@@ -72,7 +72,26 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
         // No limit: a booking that is left out would stay after the account has closed.
         var owner = ObjectId.Parse(patientId);
         var found = await _bookings
-            .Find(session.ForRead(), booking => booking.PatientId == owner && booking.StartAt > now)
+            .Find(
+                session.ForRead(),
+                booking => booking.PatientId == owner && (booking.StartAt > now || booking.Status == BookingStatus.NeedsReschedule))
+            .ToListAsync(cancellationToken);
+        return [.. found.Select(ToBooking)];
+    }
+
+    public async Task<IReadOnlyList<Booking>> FindOpenOfSessionsAsync(
+        IReadOnlyCollection<VisitSession> sessions, CancellationToken cancellationToken)
+    {
+        if (sessions.Count == 0)
+        {
+            return [];
+        }
+
+        // No limit: a booking that is left out would stay in a session that is cancelled.
+        var filter = Builders<BookingDocument>.Filter;
+        var found = await _bookings
+            .Find(session.ForRead(), filter.And(
+                OfSessions(sessions), filter.In(booking => booking.Status, Booking.Open), tenant.Of(Owners)))
             .ToListAsync(cancellationToken);
         return [.. found.Select(ToBooking)];
     }
@@ -115,6 +134,7 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
                 StatusHistory = booking.History,
                 SlotActive = booking.KeepsSlot,
                 IdempotencyKey = booking.IdempotencyKey,
+                RescheduledFrom = booking.RescheduledFrom is { } old ? ObjectId.Parse(old) : null,
                 CreatedAt = now,
                 UpdatedAt = now,
             },
@@ -125,9 +145,10 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
     {
         var id = ObjectId.Parse(booking.Id);
         var before = booking.LoadedStatus;
+        var filter = Builders<BookingDocument>.Filter;
         var saved = await _bookings.UpdateOneAsync(
             session.ForWrite(),
-            stored => stored.Id == id && stored.Status == before,
+            filter.Eq(stored => stored.Id, id) & filter.Eq(stored => stored.Status, before) & tenant.Of(Owners),
             Builders<BookingDocument>.Update
                 .Set(stored => stored.Status, booking.Status)
                 .Set(stored => stored.StatusHistory, booking.History)
@@ -183,6 +204,18 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
         return await WithNamesAsync(found, cancellationToken);
     }
 
+    /// <summary>The bookings of sessions at one clinic. The doctor, the clinic and the dates are there for the index.</summary>
+    internal static FilterDefinition<BookingDocument> OfSessions(IReadOnlyCollection<VisitSession> sessions)
+    {
+        var filter = Builders<BookingDocument>.Filter;
+        var link = sessions.Select(one => one.Link).Distinct().Single();
+        return filter.And(
+            filter.Eq(booking => booking.DoctorId, ObjectId.Parse(link.DoctorId)),
+            filter.Eq(booking => booking.ClinicId, ObjectId.Parse(link.ClinicId)),
+            filter.In(booking => booking.ServiceDate, sessions.Select(one => ScheduleText.Of(one.ServiceDate)).Distinct()),
+            filter.In(booking => booking.SessionId, sessions.Select(one => ObjectId.Parse(one.Id))));
+    }
+
     internal static Booking ToBooking(BookingDocument stored) => new(
         stored.Id.ToString(),
         stored.PatientId.ToString(),
@@ -196,7 +229,8 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
         stored.SerialNumber,
         stored.BookingFor,
         stored.IdempotencyKey,
-        stored.StatusHistory);
+        stored.StatusHistory,
+        stored.RescheduledFrom?.ToString());
 
     /// <summary>The names are not stored in the booking, so a corrected name counts for old bookings too.</summary>
     private async Task<IReadOnlyList<BookingView>> WithNamesAsync(List<BookingDocument> found, CancellationToken cancellationToken)

@@ -40,6 +40,14 @@ public sealed class ChangeBookingStatusHandler(
             return command.Undo ? TooLate : NotAllowed;
         }
 
+        // The patients of a cancelled session have been asked for a new time. A no-show that is open again would miss that.
+        if (command.Undo
+            && booking.Status is BookingStatus.Confirmed or BookingStatus.Waiting
+            && !await queue.IsSessionOpenAsync(booking.Slot.SessionId, cancellationToken))
+        {
+            return TooLate;
+        }
+
         // All reads of a transaction see one moment, and a change since then makes it run again.
         if (!await bookings.SaveStatusAsync(booking, cancellationToken))
         {

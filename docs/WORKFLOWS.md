@@ -21,7 +21,7 @@ stateDiagram-v2
 
 1. The clinic fills in name, email, phone, address and PIN, moves the map pin, and accepts the privacy notice.
 2. The email and phone are confirmed.
-3. An admin checks address against PIN, contact details and duplicates. Target: 48 hours.
+3. An admin checks address against PIN, contact details and duplicates. Target: 48 hours. The queue shows the longest wait first and marks what is older. It also shows what cannot be approved yet, and why. A clinic or doctor that comes back waits from then on.
 4. The clinic is told the result. A rejection says what to fix.
 5. Only an ACTIVE clinic appears in search.
 
@@ -90,10 +90,10 @@ A doctor is visible when the doctor is VERIFIED **and** the affiliation is ACTIV
 
 - Planning needs an ACTIVE link, an ACTIVE clinic, and a doctor who is PENDING or VERIFIED. A PENDING doctor can plan, so there are free times on the first day, but nobody sees them before the approval.
 - A new pattern keeps the sessions that it has in common with the old one, with their bookings. Sessions that only the old one had are cancelled, and their slots become BLOCKED. A new pattern does not change a session that has started.
-- When a session that would be cancelled has bookings, nothing changes and the answer is `SESSION_IN_USE`. The doctor can let the old line end with `validTo` and the new one start with `validFrom`. BOOK-06 adds the way to cancel with bookings.
+- When a session that a new pattern or a day off cancels has bookings, section 6 applies. The list of sessions has the number of bookings of each, so the app can show it before the doctor saves. For a session that is going on, the preview of section 6 is exact, because the list also counts visits that are over. To keep the bookings, the doctor can let the old line end with `validTo` and the new one start with `validFrom`.
 - A day off counts for one clinic. It cancels every session there on that date, also the one-time ones. It also cancels a session that is going on, so nobody books the rest of it. Removing it brings back only the sessions of the pattern. A one-time session can still be added on a day off.
 - A pattern may not overlap one that another clinic has, also when the date is a day off there, because a day off can be removed.
-- A single session that was cancelled by hand (BOOK-06) does not come back with the next run of the worker.
+- A single session that was cancelled by hand (section 6) does not come back with the next run of the worker.
 - When a link ends, its pattern and its days off are deleted, and its sessions without bookings are cancelled, so the time is free for another clinic. BOOK-07 takes care of the sessions with bookings.
 - A doctor can have at most 10 upcoming sessions on one date at one clinic when a one-time session is added.
 - Only the mode `SLOT` is accepted (decision D-01).
@@ -107,7 +107,7 @@ stateDiagram-v2
   HELD --> OPEN: released or expired
   HELD --> HELD: expired hold taken by someone else
   HELD --> BOOKED: confirmed with a valid token
-  BOOKED --> OPEN: patient cancels
+  BOOKED --> OPEN: booking cancelled or moved
   OPEN --> BLOCKED: session changed
   HELD --> BLOCKED: session changed
   BOOKED --> BLOCKED: session changed, booking flagged
@@ -117,7 +117,7 @@ stateDiagram-v2
 - One device holds one slot at a time. When a patient is logged in, the patient does too, also on two devices. The next hold is possible after the release, or when the time is over.
 - An expired hold is free for everyone at once. The worker opens such slots every minute, but only to tidy up.
 - Only a slot of a visible doctor (section 2) that has not started can be held. Every other slot gets the same answer, `SLOT_UNAVAILABLE`.
-- The hold time is the setting `HOLD_MINUTES` in `.env`, from 2 to 15, until an admin can change it (ADMIN-01).
+- The hold time is a setting that an admin can change, from 2 to 15 minutes. A change counts for the next hold.
 
 ## 5. Booking
 
@@ -141,9 +141,14 @@ stateDiagram-v2
 - A patient confirms with the token of the hold and an `Idempotency-Key`. The slot, the serial number, the booking, the message and the audit record are saved together, or not at all.
 - The same key gives the same booking again, also when the answer was lost. The same key for another slot is refused with `VALIDATION_FAILED`, so that nobody thinks that the second time is booked.
 - Refused: an expired hold (`HOLD_EXPIRED`), a token that does not hold the slot (`HOLD_INVALID`, also some time after the hold has expired), a visit that has started or a doctor who is no longer visible (`SLOT_UNAVAILABLE`), and an account that is not ACTIVE (`FORBIDDEN`).
-- A patient can have at most 5 upcoming bookings, which are CONFIRMED ones in the future (`BOOKING_LIMIT_REACHED`).
+- A patient can have at most 5 upcoming bookings (a setting, from 1 to 20), which are CONFIRMED ones in the future (`BOOKING_LIMIT_REACHED`).
 - When a patient withdraws the consent `account_booking`, every booking that has not started is cancelled and its time is free again. The clinic is told.
-- RESCHEDULED closes the old booking and creates a new CONFIRMED one with a new serial number, in one transaction.
+- The patient can cancel or move a booking until the visit starts. A booking that is NEEDS_RESCHEDULE has no visit that starts, so the patient can do it until the day end. The clinic can also cancel later, such as for a patient who leaves while WAITING. Cancelling twice gives the same answer and tells people once.
+- RESCHEDULED closes the old booking and creates a new CONFIRMED one with a new serial number, in one transaction. It needs a hold on the new time. If anything fails, the old booking stays as it was.
+- The new time must be of the same doctor at the same clinic, because one message tells the clinic about both times. For another doctor, the patient cancels and books again.
+- Moving a booking is possible with 5 upcoming bookings too.
+- One phone can make at most 10 new bookings in 24 hours (`RATE_LIMITED`), and moving a booking counts as one. This stops somebody who books and cancels again and again, because each time sends paid messages to the clinic. A patient can always cancel, and can always move a booking that is NEEDS_RESCHEDULE.
+- The link in a message to the patient opens that booking after a login with an OTP. The link alone shows nothing.
 - The front desk moves a booking to WAITING, IN_PROGRESS, DONE or NO_SHOW, only on the date of the visit in India. NO_SHOW is possible from the start time of the visit on. A step cannot be left out.
 - A wrong tap can be taken back for 10 seconds, and only the latest one. The booking is then as it was before, and the audit log keeps both. Nothing opens again after its date.
 - The day ends at midnight in India. The worker looks every 5 minutes for bookings that are still open after their date. IN_PROGRESS becomes DONE. CONFIRMED and WAITING become NO_SHOW. NEEDS_RESCHEDULE becomes CANCELLED, without a message, because the time of the visit is over. The front desk can correct a wrong NO_SHOW to DONE until the end of the next day.
@@ -153,11 +158,16 @@ stateDiagram-v2
 
 ## 6. Schedule change
 
-1. The doctor cancels or moves a session.
-2. In one transaction the session changes, its slots become BLOCKED, and its CONFIRMED bookings become NEEDS_RESCHEDULE.
-3. One `SCHEDULE_CHANGED` event is saved for each affected booking, plus one summary for the clinic, doctor and admin.
+1. The doctor, or the clinic admin for them, cancels a session, sets a day off or saves a new weekly pattern. To move a session, they cancel it and add another one. A preview says how many bookings are affected.
+2. In one transaction the session is CANCELLED, its slots become BLOCKED, and its CONFIRMED bookings become NEEDS_RESCHEDULE.
+3. One `SCHEDULE_CHANGED` event is saved for each affected booking, plus one summary of the whole change for the clinic, doctor and admin. Without affected bookings there is no message.
 4. The patient gets a link to choose a new time or cancel.
-5. Bookings that are WAITING or IN_PROGRESS block the change. The clinic must close them first.
+5. Bookings that are WAITING or IN_PROGRESS block the change (`SESSION_IN_USE`). The clinic must close them first.
+
+- A session that is going on can be cancelled too. Every booking that is still CONFIRMED needs a new time then, also one whose time has passed. DONE and NO_SHOW stay as they are, and a NO_SHOW can no longer be taken back. A session that is over cannot be cancelled.
+- Cancelling a session twice gives the same answer and tells people once.
+- A suspended doctor or clinic can still cancel a session, but cannot plan a new one.
+- A flagged booking stays flagged when a day off is removed. The patient can pick one of the times that are back.
 
 ## 7. Notifications
 

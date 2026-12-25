@@ -112,6 +112,31 @@ public sealed class ScheduleController : ControllerBase
             : new ErrorResult(result.Error);
     }
 
+    [HttpGet("sessions/{sessionId}/change-preview", Name = "previewSessionChange")]
+    [Authorize(Policies.DoctorOrClinicAdmin)]
+    [ProducesResponseType<SessionChangePreview>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<SessionChangePreview>> PreviewChange(
+        string sessionId, [FromServices] PreviewSessionChangeHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(sessionId, cancellationToken);
+        return result.IsSuccess ? result.Value : new ErrorResult(result.Error);
+    }
+
+    [HttpPost("sessions/{sessionId}/cancel", Name = "cancelSession")]
+    [Authorize(Policies.DoctorOrClinicAdmin)]
+    [EnableRateLimiting(RateLimitPolicies.Schedule)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> CancelSession(
+        string sessionId, [FromServices] CancelSessionHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(sessionId, cancellationToken);
+        return result.IsSuccess ? NoContent() : new ErrorResult(result.Error);
+    }
+
     private async Task<IActionResult> SetDayOff(
         string affiliationId, DateOnly date, bool isOff, SetDayOffHandler handler, CancellationToken cancellationToken)
     {

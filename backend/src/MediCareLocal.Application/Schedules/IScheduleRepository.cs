@@ -13,6 +13,9 @@ public interface IScheduleRepository
     /// <summary>A link of the clinic or the doctor who calls.</summary>
     Task<LinkState?> FindLinkAsync(string affiliationId, CancellationToken cancellationToken);
 
+    /// <summary>A session of the clinic or the doctor who calls, also a cancelled one.</summary>
+    Task<VisitSession?> FindSessionAsync(string sessionId, CancellationToken cancellationToken);
+
     /// <summary>For the worker: all links of a doctor.</summary>
     Task<IReadOnlyList<LinkState>> FindLinksAsync(string doctorId, CancellationToken cancellationToken);
 
@@ -43,14 +46,21 @@ public interface IScheduleRepository
     /// <summary>The ids of those sessions that have a booked slot.</summary>
     Task<IReadOnlySet<string>> FindBookedAsync(IReadOnlyCollection<string> sessionIds, CancellationToken cancellationToken);
 
-    /// <summary>Cancels the sessions and blocks their open and held slots.</summary>
-    Task CancelAsync(IReadOnlyCollection<string> sessionIds, CancelReason reason, CancellationToken cancellationToken);
+    /// <summary>Cancels the sessions and blocks all their slots.</summary>
+    /// <param name="sessionIds">Open sessions.</param>
+    /// <param name="reason">Why they end.</param>
+    /// <param name="changeId">Finds the sessions again for the message about the change.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task CancelAsync(IReadOnlyCollection<string> sessionIds, CancelReason reason, string changeId, CancellationToken cancellationToken);
 
     /// <summary>The pattern of a link of the clinic or the doctor who calls, with the days off from today on.</summary>
     Task<WeeklyPattern?> ReadPatternAsync(string affiliationId, CancellationToken cancellationToken);
 
     /// <summary>The sessions of the clinic or the doctor who calls, by time. The dates are in India, and both count.</summary>
     Task<IReadOnlyList<PlannedSession>> ReadSessionsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
+    /// <summary>For the worker: what was cancelled together, to tell people about it.</summary>
+    Task<CancelledSessions?> ReadChangeAsync(string changeId, CancellationToken cancellationToken);
 
     /// <summary>For the worker: every doctor who has a weekly pattern.</summary>
     Task<IReadOnlyList<string>> ReadDoctorsWithPatternAsync(CancellationToken cancellationToken);
@@ -70,3 +80,7 @@ public sealed record LinkState(
 }
 
 public sealed record PlannedSession(VisitSession Session, int BookedCount);
+
+/// <param name="Sessions">By time, all of one doctor at one clinic. Never empty.</param>
+/// <param name="AffectedBookings">How many bookings needed a new time because of it, also when they have one by now.</param>
+public sealed record CancelledSessions(IReadOnlyList<VisitSession> Sessions, int AffectedBookings);

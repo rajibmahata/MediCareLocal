@@ -1,7 +1,9 @@
 using MediCareLocal.Application.Schedules;
 using MediCareLocal.Domain;
+using MediCareLocal.Domain.Bookings;
 using MediCareLocal.Domain.Schedules;
 using MediCareLocal.Infrastructure.Access;
+using MediCareLocal.Infrastructure.Bookings;
 using MediCareLocal.Infrastructure.Clinics;
 using MediCareLocal.Infrastructure.Doctors;
 using MediCareLocal.Infrastructure.Mongo.Transactions;
@@ -43,6 +45,8 @@ internal sealed class ScheduleRepository(IMongoDatabase database, MongoSession s
 
     private readonly IMongoCollection<SlotDocument> _slots = database.GetCollection<SlotDocument>(SlotDocument.Collection);
 
+    private readonly IMongoCollection<BookingDocument> _bookings = database.GetCollection<BookingDocument>(BookingDocument.Collection);
+
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
     public async Task<LinkState?> FindLinkAsync(string affiliationId, CancellationToken cancellationToken)
@@ -56,6 +60,19 @@ internal sealed class ScheduleRepository(IMongoDatabase database, MongoSession s
         var link = await _links.Find(session.ForRead(), filter.And(filter.Eq(stored => stored.Id, id), tenant.Of(LinkOwners)))
             .FirstOrDefaultAsync(cancellationToken);
         return link is null ? null : (await StatesOfAsync(link.DoctorId, [link], cancellationToken))[0];
+    }
+
+    public async Task<VisitSession?> FindSessionAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        if (!ObjectId.TryParse(sessionId, out var id))
+        {
+            return null;
+        }
+
+        var filter = Builders<SessionDocument>.Filter;
+        var found = await _sessions.Find(session.ForRead(), filter.And(filter.Eq(stored => stored.Id, id), tenant.Of(SessionOwners)))
+            .FirstOrDefaultAsync(cancellationToken);
+        return found is null ? null : ToSession(found);
     }
 
     public async Task<IReadOnlyList<LinkState>> FindLinksAsync(string doctorId, CancellationToken cancellationToken)
@@ -179,7 +196,8 @@ internal sealed class ScheduleRepository(IMongoDatabase database, MongoSession s
             : (await CountBookedAsync(session.ForRead(), [.. sessionIds.Select(ObjectId.Parse)], cancellationToken))
                 .Keys.Select(id => id.ToString()).ToHashSet();
 
-    public async Task CancelAsync(IReadOnlyCollection<string> sessionIds, CancelReason reason, CancellationToken cancellationToken)
+    public async Task CancelAsync(
+        IReadOnlyCollection<string> sessionIds, CancelReason reason, string changeId, CancellationToken cancellationToken)
     {
         var now = Now;
         var ids = sessionIds.Select(ObjectId.Parse).ToList();
@@ -190,14 +208,16 @@ internal sealed class ScheduleRepository(IMongoDatabase database, MongoSession s
             Builders<SessionDocument>.Update
                 .Set(stored => stored.Status, SessionStatus.Cancelled)
                 .Set(stored => stored.CancelReason, reason)
+                .Set(stored => stored.ChangeId, ObjectId.Parse(changeId))
                 .Set(stored => stored.UpdatedAt, now),
             cancellationToken: cancellationToken);
 
         // A patient who holds or books one of them at this moment changes the same slot, so one of the two runs again.
+        // A booked slot keeps its bookingId, so it can still be seen who had it.
         var slots = Builders<SlotDocument>.Filter;
         await _slots.UpdateManyAsync(
             session.ForWrite(),
-            slots.And(slots.In(slot => slot.SessionId, ids), slots.In(slot => slot.Status, [SlotStatus.Open, SlotStatus.Held])),
+            slots.In(slot => slot.SessionId, ids),
             Builders<SlotDocument>.Update
                 .Set(slot => slot.Status, SlotStatus.Blocked)
                 .Unset(slot => slot.HoldTokenHash)
@@ -251,6 +271,28 @@ internal sealed class ScheduleRepository(IMongoDatabase database, MongoSession s
             .ToListAsync(cancellationToken);
         var booked = await CountBookedAsync(handle: null, [.. found.Select(stored => stored.Id)], cancellationToken);
         return [.. found.Select(stored => new PlannedSession(ToSession(stored), booked.GetValueOrDefault(stored.Id)))];
+    }
+
+    public async Task<CancelledSessions?> ReadChangeAsync(string changeId, CancellationToken cancellationToken)
+    {
+        var id = ObjectId.Parse(changeId);
+        var found = await _sessions.Find(stored => stored.ChangeId == id)
+            .SortBy(stored => stored.StartAt)
+            .Limit(MostSessions)
+            .ToListAsync(cancellationToken);
+        if (found.Count == 0)
+        {
+            return null;
+        }
+
+        // The history and not the status, because some patients may have a new time already.
+        List<VisitSession> sessions = [.. found.Select(ToSession)];
+        var affected = await _bookings.CountDocumentsAsync(
+            BookingRepository.OfSessions(sessions)
+            & Builders<BookingDocument>.Filter.ElemMatch(
+                booking => booking.StatusHistory, change => change.Status == BookingStatus.NeedsReschedule),
+            cancellationToken: cancellationToken);
+        return new CancelledSessions(sessions, (int)affected);
     }
 
     public async Task<IReadOnlyList<string>> ReadDoctorsWithPatternAsync(CancellationToken cancellationToken)

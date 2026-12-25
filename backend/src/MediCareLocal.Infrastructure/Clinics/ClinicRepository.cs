@@ -50,6 +50,7 @@ internal sealed class ClinicRepository(IMongoDatabase database, MongoSession ses
                 RegistrationNumber = profile.RegistrationNumber,
                 Status = clinic.Status,
                 StatusReason = clinic.StatusReason,
+                SubmittedAt = clinic.SubmittedAt,
                 CreatedAt = now,
                 UpdatedAt = now,
             },
@@ -94,6 +95,7 @@ internal sealed class ClinicRepository(IMongoDatabase database, MongoSession ses
                 .Set(stored => stored.RegistrationNumber, profile.RegistrationNumber)
                 .Set(stored => stored.Status, clinic.Status)
                 .Set(stored => stored.StatusReason, clinic.StatusReason)
+                .Set(stored => stored.SubmittedAt, clinic.SubmittedAt)
                 .Set(stored => stored.DecisionId, decision is null ? null : ObjectId.Parse(decision.Id))
                 .Set(stored => stored.Decision, decision?.Action)
                 .Set(stored => stored.DecidedBy, decision is null ? null : ObjectId.Parse(decision.By))
@@ -121,26 +123,30 @@ internal sealed class ClinicRepository(IMongoDatabase database, MongoSession ses
                 Location = ToLocation(stored.Location.Coordinates),
                 ServiceRadiusKm = stored.ServiceRadiusKm,
                 RegistrationNumber = stored.RegistrationNumber,
-                OpeningHours = [.. stored.OpeningHours.Select(hours => new OpeningHours(hours.Weekday, ToTime(hours.Opens), ToTime(hours.Closes)))],
+                OpeningHours = ToOpeningHours(stored.OpeningHours),
                 Languages = stored.Languages,
                 Facilities = stored.Facilities,
             },
             stored.PinDistanceKm,
             stored.Status,
             stored.StatusReason,
-            ToDecision(stored));
+            ToDecision(stored),
+            stored.SubmittedAt);
 
     private static ClinicDecision? ToDecision(ClinicDocument stored) =>
         stored is { DecisionId: { } id, Decision: { } action, DecidedBy: { } by, DecidedAt: { } at }
             ? new ClinicDecision(id.ToString(), action, by.ToString(), at)
             : null;
 
-    private static Location ToLocation(GeoJson2DGeographicCoordinates point) =>
+    internal static Location ToLocation(GeoJson2DGeographicCoordinates point) =>
         Location.InIndia(point.Latitude, point.Longitude)
         ?? throw new InvalidOperationException("A stored clinic is not in India.");
 
     private static GeoJsonPoint<GeoJson2DGeographicCoordinates> ToPoint(Location location) =>
         GeoJson.Point(GeoJson.Geographic(location.Longitude, location.Latitude));
+
+    internal static IReadOnlyList<OpeningHours> ToOpeningHours(IReadOnlyList<OpeningHoursPart> parts) =>
+        [.. parts.Select(part => new OpeningHours(part.Weekday, ToTime(part.Opens), ToTime(part.Closes)))];
 
     private static OpeningHoursPart[] ToParts(IReadOnlyList<OpeningHours> openingHours) =>
         [.. openingHours.Select(hours => new OpeningHoursPart(hours.Weekday, ToText(hours.Opens), ToText(hours.Closes)))];

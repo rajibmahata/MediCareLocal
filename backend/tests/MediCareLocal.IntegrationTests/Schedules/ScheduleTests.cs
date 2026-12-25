@@ -304,23 +304,6 @@ public sealed class ScheduleTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Pattern_ThatWouldCancelABookedSession_IsRefusedAndChangesNothing()
-    {
-        using var saved = await SetPattern(_first, EveryDay("18:00", "21:00"));
-        var sessions = await All("sessions");
-        await Book(sessions[^1]["_id"]);
-
-        using var pattern = await SetPattern(_first);
-        using var dayOff = await DayOff(_first, HttpMethod.Put, DateOf(sessions[^1]));
-
-        await ApiErrorTests.ReadError(pattern, HttpStatusCode.Conflict, "SESSION_IN_USE");
-        await ApiErrorTests.ReadError(dayOff, HttpStatusCode.Conflict, "SESSION_IN_USE");
-        Assert.Equal(sessions, await All("sessions"));
-        Assert.Equal(7, (await All("sessionTemplates")).Count);
-        Assert.DoesNotContain(await All("slots"), slot => slot["status"] == "BLOCKED");
-    }
-
-    [Fact]
     public async Task DayOff_CancelsThatDateAtThisClinicOnly_AndRemovingItBringsThePatternBack()
     {
         var date = Today.AddDays(5);
@@ -424,30 +407,6 @@ public sealed class ScheduleTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DayOff_WhileAPatientBooks_NeverCancelsABookedSession()
-    {
-        for (var round = 0; round < 10; round++)
-        {
-            var date = Today.AddDays(3 + round);
-            using var saved = await Create(_first, date, "18:00", "21:00");
-            var session = Assert.Single(await All("sessions"), session => session["serviceDate"] == Text(date));
-            var slot = (await All("slots")).First(slot => slot["sessionId"] == session["_id"]);
-
-            // The condition and the change in one command, as a booking does it.
-            var booking = _database.GetCollection<BsonDocument>("slots").UpdateOneAsync(
-                new BsonDocument { ["_id"] = slot["_id"], ["status"] = "OPEN" },
-                Builders<BsonDocument>.Update.Set("status", "BOOKED"),
-                cancellationToken: Cancel);
-            using var dayOff = await DayOff(_first, HttpMethod.Put, date);
-            var isBooked = (await booking).ModifiedCount == 1;
-
-            Assert.Equal(isBooked ? HttpStatusCode.Conflict : HttpStatusCode.NoContent, dayOff.StatusCode);
-            session = Assert.Single(await All("sessions"), session => session["serviceDate"] == Text(date));
-            Assert.Equal(isBooked ? "OPEN" : "CANCELLED", session["status"].AsString);
-        }
-    }
-
-    [Fact]
     public async Task Worker_LeavesOutASuspendedClinicAndAnEndedLink()
     {
         using var first = await SetPattern(_first, EveryDay("18:00", "19:00"));
@@ -475,10 +434,8 @@ public sealed class ScheduleTests : IAsyncLifetime
     {
         using var pattern = await SetPattern(_first, EveryDay("18:00", "19:00"));
         var session = (await All("sessions"))[^1];
-        await _database.GetCollection<BsonDocument>("sessions").UpdateOneAsync(
-            new BsonDocument("_id", session["_id"]),
-            Builders<BsonDocument>.Update.Set("status", "CANCELLED").Set("cancelReason", "BY_HAND"),
-            cancellationToken: Cancel);
+        using var cancelled = await Send(HttpMethod.Post, $"/sessions/{session["_id"]}/cancel", _doctor);
+        Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
 
         await Fill();
         using var again = await SetPattern(_first, EveryDay("18:00", "19:00"));

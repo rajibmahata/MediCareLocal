@@ -30,7 +30,7 @@ public sealed class StaffUser(
 
     public UserRole Role { get; } = role;
 
-    public StaffScope Scope { get; } = scope;
+    public StaffScope Scope { get; private set; } = scope;
 
     /// <summary>Empty until the person has used the link of the invitation.</summary>
     public string? PasswordHash { get; private set; } = passwordHash;
@@ -55,6 +55,9 @@ public sealed class StaffUser(
 
     /// <summary>These roles get no access without a second factor. For the others it is their choice.</summary>
     public bool NeedsTotp => Role is UserRole.ClinicAdmin or UserRole.Admin or UserRole.RootAdmin;
+
+    /// <summary>Works for the platform, and not for a clinic or as a doctor.</summary>
+    public bool IsPlatformAdmin => Role is UserRole.Admin or UserRole.RootAdmin;
 
     public bool HasTotp => TotpConfirmedAt is not null;
 
@@ -142,6 +145,39 @@ public sealed class StaffUser(
         }
 
         TotpConfirmedAt = now;
+    }
+
+    /// <summary>
+    /// The person has lost the authenticator app. The old password ends too, because the next setup asks for
+    /// nothing else, and only the owner of the mailbox can choose a new one. Returns false, and changes nothing,
+    /// when there is no second factor or the account is suspended.
+    /// </summary>
+    /// <param name="unknownPasswordHash">Of a random password that nobody has seen.</param>
+    /// <param name="mayRepeat">Also when the app is already gone. Never for an account that has not been used yet.</param>
+    public bool ResetTotp(string unknownPasswordHash, bool mayRepeat = false)
+    {
+        if (IsSuspended || PasswordHash is null || !(HasTotp || mayRepeat))
+        {
+            return false;
+        }
+
+        TotpSecret = null;
+        TotpConfirmedAt = null;
+        TotpLastStep = 0;
+        SetPassword(unknownPasswordHash);
+        return true;
+    }
+
+    /// <summary>Returns false, and changes nothing, when this is not an admin with a list of permissions.</summary>
+    public bool ChangePermissions(IReadOnlyList<string> permissions)
+    {
+        if (Role != UserRole.Admin)
+        {
+            return false;
+        }
+
+        Scope = StaffScope.OfAdmin(AdminPermissions.InOrder(permissions));
+        return true;
     }
 
     /// <summary>Only for an address that was typed wrong, before anyone used the account.</summary>

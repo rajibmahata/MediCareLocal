@@ -23,7 +23,7 @@ Only Nginx has public ports. Everything else talks on the internal Docker networ
 |---|---|---|
 | Frontend | One React PWA, four portals by role | Hold business rules that the API does not also enforce |
 | Core API | All rules, all writes from users | Send messages directly |
-| Worker | Outbox publishing, notifications, hold sweeper, day end closing, retention jobs | Expose HTTP, apart from health |
+| Worker | Outbox publishing, notifications, hold sweeper, ranking of doctors, day end closing, retention jobs | Expose HTTP, apart from health |
 | AI service | Turns text into search filters | Write to MongoDB, or read personal data |
 | MongoDB | Single source of truth | Be reachable from the internet |
 | RabbitMQ | Work queue between worker parts | Be treated as storage |
@@ -74,7 +74,7 @@ The rules behind this are in the `booking-integrity` skill and in `WORKFLOWS.md`
 - Errors: `{ "error": { "code": "SLOT_UNAVAILABLE", "message": "...", "traceId": "..." } }`. The frontend branches on `code` only. `traceId` is `@tr` in the logs and `traceId` in the audit log. `VALIDATION_FAILED` also has `fields`.
 - Rate limits have the named policies `search`, `otp`, `login`, `hold`, `booking` and `support`, and count requests from one address. Change one with a setting such as `RateLimits__search__Requests`.
 - Lists use cursor paging: `?cursor=&limit=`, limit 50 at most.
-- `Idempotency-Key` is required on `POST /bookings`.
+- `Idempotency-Key` is required on `POST /bookings` and `POST /bookings/{bookingId}/reschedule`.
 - Times are stored in UTC and shown in Asia/Kolkata. A `serviceDate` is the local calendar date.
 
 ## 6. Identity and access

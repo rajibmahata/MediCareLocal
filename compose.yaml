@@ -15,7 +15,6 @@ x-backend-env: &backend-env
   App__PublicUrl: ${PUBLIC_URL:?}
   App__ProductName: ${PRODUCT_NAME:-MediCareLocal}
   Certificates__Path: /data/certificates
-  Booking__HoldMinutes: ${HOLD_MINUTES:-5}
   Messaging__Provider: ${MESSAGING_PROVIDER:-fake}
   Messaging__ApiKey: ${MESSAGING_API_KEY:-}
   Email__ApiKey: ${EMAIL_API_KEY:-}
@@ -75,6 +74,7 @@ services:
       <<: *backend-env
       ASPNETCORE_ENVIRONMENT: Production
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?}
+      Messaging__WebhookSecret: ${MESSAGING_WEBHOOK_SECRET:-}
     volumes:
       - certificates:/data/certificates
     healthcheck:

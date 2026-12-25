@@ -12,7 +12,11 @@ internal static class ScheduleErrors
     // It does not say where the doctor is, because the caller can be another clinic.
     public static readonly Error Overlap = new(ErrorCode.ScheduleOverlap, "The doctor has another session at that time.");
 
-    public static readonly Error InUse = new(ErrorCode.SessionInUse, "A session that this would cancel has bookings.");
+    public static readonly Error InUse = new(ErrorCode.SessionInUse, "A patient of a session that this would cancel is waiting or is with the doctor.");
+
+    public static readonly Error SessionNotFound = new(ErrorCode.NotFound, "This session does not exist.");
+
+    public static readonly Error SessionOver = new(ErrorCode.InvalidStateChange, "This session is over.");
 
     public static readonly Error TooMany = new(ErrorCode.ValidationFailed, "One or more fields are not valid.")
     {

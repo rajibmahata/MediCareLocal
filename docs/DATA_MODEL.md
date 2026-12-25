@@ -20,10 +20,10 @@ erDiagram
 ## 2. Collections
 
 ### clinics
-`name`, `slug`, `email` P, `phone` P, `address { line1, line2, city, district, state }`, `pinCode`, `location` (GeoJSON Point, **longitude first**), `pinDistanceKm` (from the map pin to the centre of the PIN code, null when that is unknown), `serviceRadiusKm`, `openingHours[]` (`weekday` 1 to 7 from Monday, `opens`, `closes`), `languages[]`, `facilities[]`, `registrationNumber`, `status` (PENDING, ACTIVE, REJECTED, SUSPENDED, CLOSED), `statusReason`, `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `hfrId` (null)
+`name`, `slug`, `email` P, `phone` P, `address { line1, line2, city, district, state }`, `pinCode`, `location` (GeoJSON Point, **longitude first**), `pinDistanceKm` (from the map pin to the centre of the PIN code, null when that is unknown), `serviceRadiusKm`, `openingHours[]` (`weekday` 1 to 7 from Monday, `opens`, `closes`), `languages[]`, `facilities[]`, `registrationNumber`, `status` (PENDING, ACTIVE, REJECTED, SUSPENDED, CLOSED), `statusReason`, `submittedAt` (since when it waits for a decision, or did so the last time), `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `hfrId` (null)
 
 ### doctors
-`name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (council and number in upper case, without spaces and signs. A sign between two digits of the number stays, as `-`), `registrationNumberKey` (the part of the key without the council), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]` (`label`, `url`), `languages[]`, `verificationStatus` (PENDING, VERIFIED, REJECTED, SUSPENDED, CLOSED), `verificationReason`, `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `scheduleVersion` (section 4), `hprId` (null)
+`name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (council and number in upper case, without spaces and signs. A sign between two digits of the number stays, as `-`), `registrationNumberKey` (the part of the key without the council), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]` (`label`, `url`), `languages[]`, `verificationStatus` (PENDING, VERIFIED, REJECTED, SUSPENDED, CLOSED), `verificationReason`, `submittedAt` (as for a clinic), `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `scheduleVersion` (section 4), `hprId` (null)
 
 ### affiliations
 `clinicId`, `doctorId`, `status` (REQUESTED, ACTIVE, ENDED), `requestedBy` (staff user of the clinic). One document for each pair, so a clinic that asks again uses the old one
@@ -35,7 +35,7 @@ Two levels: a category with a `parentId` cannot be a parent. An inactive categor
 
 ### sessions
 A block of time when a doctor sits at a clinic on one date.
-`affiliationId`, `clinicId`, `doctorId`, `serviceDate` (YYYY-MM-DD), `startAt`, `endAt`, `mode` (SLOT, TOKEN), `slotMinutes`, `tokenLimit`, `status` (OPEN, CANCELLED), `cancelReason` (DAY_OFF, PATTERN_CHANGED, LINK_ENDED, BY_HAND), `fromPattern` (false for a one-time session), `queueVersion` (raised by every change of the status of a booking, so that a change of the session at the same moment collides with it)
+`affiliationId`, `clinicId`, `doctorId`, `serviceDate` (YYYY-MM-DD), `startAt`, `endAt`, `mode` (SLOT, TOKEN), `slotMinutes`, `tokenLimit`, `status` (OPEN, CANCELLED), `cancelReason` (DAY_OFF, PATTERN_CHANGED, LINK_ENDED, BY_HAND), `changeId` (the same for all sessions that one change cancelled, for the message about it), `fromPattern` (false for a one-time session), `queueVersion` (raised by every change of the status of a booking, so that a change of the session at the same moment collides with it)
 
 A session of a pattern is found again by its link and `startAt`, so it has no reference to a template. A session that was cancelled BY_HAND is not created again.
 
@@ -57,7 +57,7 @@ Who holds a slot, so that nobody holds two: `_id` = hash of the device, or of th
 `name` P, `email` P, `phone` P (E.164), `phoneVerifiedAt`, `locale`, `adultConfirmedAt` (no blood group, allergy or record), `status` (ACTIVE, CLOSED, ERASED). CLOSED: the consent for the account is withdrawn, and erasure follows
 
 ### bookings
-`patientId`, `clinicId`, `doctorId`, `sessionId`, `slotId`, `serviceDate`, `startAt`, `serialNumber`, `bookingFor` (SELF, FAMILY), `status`, `statusHistory[]` (`status`, `at`), `slotActive` (section 3), `idempotencyKey`. The names of the doctor and the clinic are not stored, so a corrected name counts for old bookings too
+`patientId`, `clinicId`, `doctorId`, `sessionId`, `slotId`, `serviceDate`, `startAt`, `serialNumber`, `bookingFor` (SELF, FAMILY), `status`, `statusHistory[]` (`status`, `at`), `slotActive` (section 3), `idempotencyKey`, `rescheduledFrom` (the booking whose place this one took, only when there is one). The names of the doctor and the clinic are not stored, so a corrected name counts for old bookings too
 
 There is **no field for a reason, symptom, note, age or gender**. The prototype has them. Do not carry them over.
 
@@ -80,7 +80,7 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `phoneEncrypted` P, `codeHash`, `attempts`, `expiresAt`, `confirmedAt` (right code, but the profile was missing), `usedAt`. The phone is needed to create the patient, so it is encrypted and not only hashed.
 
 ### otpSendLimits
-`_id` = hash of the phone, or of the staff email for a password reset or a front desk invitation, `sentAt[]`, `expiresAt`. Counts what was sent to one person in 15 minutes.
+`_id` = hash of the phone, or of the staff email for a password reset or a front desk invitation, `sentAt[]`, `expiresAt`. Counts what was sent to one person in 15 minutes. A second hash of the phone counts its new bookings in 24 hours (`BookingLimit`).
 
 ### fakeMessages
 What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `locale`, `subject`, `text` P. A login code is in the `text`, so in production the login refuses to use the fake sender.
@@ -98,7 +98,7 @@ What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `l
 `eventId`, `type`, `payload` (ids only, no personal data), `status` (PENDING, SENT to the queue, FAILED when it is in the dead letter queue), `attempts`, `nextAttemptAt`, `leaseUntil`
 
 ### notifications
-`eventId`, `recipientType`, `recipientId`, `channel`, `templateId`, `templateVersion`, `locale`, `status` (SENDING, RETRYING, SENT, FAILED, SKIPPED), `skipReason`, `providerMessageId`, `attempts[]` (`at`, `error` as a code)
+`eventId`, `recipientType`, `recipientId`, `channel`, `templateId`, `templateVersion`, `locale`, `status` (SENDING, RETRYING, SENT, DELIVERED, FAILED, SKIPPED), `skipReason`, `providerMessageId`, `fallbackAt` (when an SMS follows a WhatsApp message that is not DELIVERED), `attempts[]` (`at`, `error` as a code)
 
 ### fakeMessages
 Only with the fake sender: `channel`, `to` P, `template`, `locale`, `subject` P, `text` P. Deleted after a day.
@@ -119,7 +119,7 @@ Only with the fake sender: `channel`, `to` P, `template`, `locale`, `subject` P,
 `migrations` has one document for each migration that has run, with its id as `_id`. `migrationLocks` (`owner`, `leaseUntil`) lets one process migrate while the others wait.
 
 ### settings
-One document for each setting, with `updatedBy`.
+One document for each setting that an admin has changed: `_id` = `booking.holdMinutes` (2 to 15, default 5), `booking.maxUpcoming` (1 to 20, default 5), `reviews.hideLimit` (0 to 10, default 10) or `app.locales` (default en, hi, bn), with `value` and `updatedBy`. A setting without a document has its default.
 
 ## 3. Indexes
 
@@ -128,8 +128,10 @@ One document for each setting, with `updatedBy`.
 | clinics | `location` 2dsphere | Nearby search |
 | clinics | `status, pinCode` | PIN search |
 | clinics | `slug` unique | URLs |
+| clinics | `status, submittedAt, _id` | Queue of the admins |
 | doctors | `registrationKey` unique | BR-1, no duplicates |
 | doctors | `slug` unique | URLs |
+| doctors | `verificationStatus, submittedAt, _id` | Queue of the admins |
 | doctors | `categoryId, verificationStatus, rankScore desc` | Filter and rank |
 | doctors | `registrationNumberKey` | Same number at another council |
 | verificationDocuments | `doctorId` unique | One certificate |
@@ -145,7 +147,9 @@ One document for each setting, with `updatedBy`.
 | sessions | `doctorId, startAt` | Overlap check, and sessions of a doctor |
 | sessions | `doctorId, startAt` unique, where `status` is OPEN | BR-4, safety net |
 | sessions | `clinicId, startAt` | Sessions of a clinic |
+| sessions | `changeId`, where it exists | Message about a schedule change |
 | slots | `doctorId, startAt` unique, where `status` is OPEN, HELD or BOOKED | BR-4, safety net across clinics |
+| slots | `doctorId, clinicId, startAt`, where `status` is OPEN or HELD | Free times and next free time |
 | slots | `sessionId, startAt` | Calendar |
 | slots | `status, holdExpiresAt` | Sweeper. **Not a TTL index** |
 | holdOwners | `holdTokenHash` | Release |
@@ -176,10 +180,13 @@ One document for each setting, with `updatedBy`.
 | refreshTokens | `expiresAt` TTL | These may be deleted |
 | outbox | `status, nextAttemptAt` | Worker |
 | notifications | `eventId, recipientId, channel` unique | No double sending |
+| notifications | `providerMessageId` | Delivery reports |
+| notifications | `fallbackAt` | WhatsApp messages that did not arrive |
 | fakeMessages | `createdAt`, deletes after a day | Retention |
 | auditLogs | `entityType, entityId, at desc` | Viewer |
 | pinCodes | `pinCode, area, district` unique | Lookup, and no duplicates when the import runs again |
-| pinCodes | text on `area, district` | Search by area name |
+| pinCodes | text on `area, district` | Words inside the name of an area or district |
+| pinCodes | `area, pinCode`, where capitals and accents do not count | Names that start with a text |
 
 The collection `doctors` also has a validator that refuses a document without a registration number, council or key, because a unique index accepts one document without a value (BR-1).
 
@@ -196,7 +203,7 @@ The unique index stops two slots with the same start. It does not stop 6:00 to 6
 
 All reads of the transaction see the same moment, so step 1 may also come after them. A change since that moment makes the transaction run again. `DoctorSchedule` in the Domain layer holds the rules, and `IScheduleRepository.LockAsync` does step 1.
 
-Everything that cancels or blocks sessions must do step 1 too, such as BOOK-06 and BOOK-07. Otherwise a session that is created at the same moment stays open.
+Everything that cancels or blocks sessions must do step 1 too. `ScheduleChanges.CancelWithBookingsAsync` then cancels sessions together with their bookings. Otherwise a session that is created at the same moment stays open.
 
 ## 5. Retention defaults
 
