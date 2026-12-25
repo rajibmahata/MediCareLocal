@@ -26,7 +26,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | Done |
 | BOOK-02 | Hold a slot | backend-engineer | BOOK-01, AUTH-01 | QA-BOOK-02 | Done |
 | BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | Done |
-| BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | To do |
+| BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | Done |
 | BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | Done |
 | BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | To do |
 | BOOK-07 | Suspension flags future bookings | backend-engineer | BOOK-06, CLINIC-02 | QA-CLINIC-04 | To do |
@@ -38,7 +38,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | Done |
 | PRIV-02 | Export and erasure | backend-engineer | PRIV-01, REV-01, NOTIF-01 | QA-PRIV-03, QA-PRIV-04 | To do |
 | PRIV-03 | Practise the breach runbook | security-privacy-reviewer | OPS-01 | QA-PRIV-05 | To do |
-| ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | To do |
+| ADMIN-01 | Admin queues, settings and admins | backend-engineer | CLINIC-02, DOC-03 | QA-ADMIN-01, QA-ADMIN-02, QA-ADMIN-03 | Done |
 | ADMIN-02 | Audit search and failed messages | backend-engineer | ADMIN-01, NOTIF-02 | QA-ADMIN-04 | To do |
 | MIG-01 | Remove medical data and demo shortcuts | frontend-engineer | INFRA-02 | QA-MIG-02 | Done |
 | MIG-02 | Data layer that can use the real API | frontend-engineer | MIG-01, AUTH-03 | QA-MIG-03 | To do |
@@ -228,10 +228,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-04: Cancel and reschedule
 
-- [ ] Cancel frees the slot in the same transaction
-- [ ] Reschedule needs a hold on the new slot and is all or nothing
-- [ ] A signed link from a message opens the booking after an OTP
-- [ ] A limit stops one phone from booking and cancelling again and again, because each time sends paid messages to the clinic
+- [x] Cancel frees the slot in the same transaction
+- [x] Reschedule needs a hold on the new slot and is all or nothing
+- [x] A signed link from a message opens the booking after an OTP
+- [x] A limit stops one phone from booking and cancelling again and again, because each time sends paid messages to the clinic
 
 ### BOOK-05: Day queue and day end job
 
@@ -327,15 +327,17 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### ADMIN-01: Admin queues, settings and admins
 
-- [ ] Queue with age
-- [ ] The queue shows which clinics cannot be approved yet, because their owner has not opened the invitation or accepted the notice
-- [ ] Settings with limits, read by the features
-- [ ] Admins with permissions, last root admin protected
+- [x] Queue with age
+- [x] The queue shows which clinics cannot be approved yet, because their owner has not opened the invitation or accepted the notice
+- [x] Settings with limits, read by the features
+- [x] Admins with permissions, last root admin protected
 
 ### ADMIN-02: Audit search and failed messages
 
 - [ ] Filter by actor, entity and date with cursor paging
 - [ ] Failed messages can be sent again
+- [ ] The log says which permission of an admin was given or taken away, not only that the list changed
+- [ ] Admins can list and search clinics and doctors in every status (screen A3). No endpoint does that yet
 
 ### MIG-01: Remove medical data and demo shortcuts
 
@@ -378,6 +380,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Playwright test from PIN to serial number
 - [ ] The review link /bookings?review={bookingId} opens the review form after the login
 - [ ] The review form shows the notice of public_review and saves the consent before the review, and a review without a name shows a translated text instead
+- [ ] The link of a message, /bookings#token=..., opens the booking after the login (getBookingByLink)
 
 ### UI-04: Connect the clinic portal
 
@@ -396,6 +399,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 - [ ] Screens A1 to A6 and A8
 - [ ] Data requests part of A7. Support comes with SUP-01
+- [ ] The language picker of all portals offers only the languages of GET /public/settings
 
 ### UI-07: Privacy screens and PWA
 

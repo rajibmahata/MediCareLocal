@@ -3,8 +3,6 @@
 
 GET /sessions/{sessionId}/change-preview
 POST /sessions/{sessionId}/cancel
-POST /bookings/{bookingId}/cancel
-POST /bookings/{bookingId}/reschedule
 GET /public/doctors/{slug}/reviews
 PUT /reviews/{reviewId}/reply
 PUT /reviews/{reviewId}/visibility
@@ -14,12 +12,6 @@ GET /me/data-requests
 POST /me/data-requests
 GET /support/tickets
 POST /support/tickets
-GET /admin/queue
-GET /admin/settings
-PATCH /admin/settings
-GET /admin/admins
-POST /admin/admins
-PATCH /admin/admins/{adminId}
 GET /admin/audit
 GET /admin/notifications/failed
 POST /admin/notifications/{notificationId}/retry

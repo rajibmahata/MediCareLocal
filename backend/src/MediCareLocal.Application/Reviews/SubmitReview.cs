@@ -60,7 +60,7 @@ public sealed class SubmitReviewHandler(
     private async Task<Result<Review>> SubmitAsync(
         ITransaction transaction, string patientId, SubmitReview command, CancellationToken cancellationToken)
     {
-        if (await bookings.FindOwnAsync(command.BookingId, cancellationToken) is not { } booking)
+        if (await bookings.FindAsync(command.BookingId, cancellationToken) is not { } booking)
         {
             return NotFound;
         }

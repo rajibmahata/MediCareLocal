@@ -13,9 +13,9 @@ if (args is [ImportPinCodesCommand.Name, ..])
     return await ImportPinCodesCommand.RunAsync(args);
 }
 
-if (args is [CreateRootAdminCommand.Name, ..])
+if (args is [RootAdminCommands.Create or RootAdminCommands.ResetTotp, ..])
 {
-    return await CreateRootAdminCommand.RunAsync(args);
+    return await RootAdminCommands.RunAsync(args);
 }
 
 var builder = Host.CreateApplicationBuilder(args);

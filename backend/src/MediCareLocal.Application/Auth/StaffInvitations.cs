@@ -42,7 +42,7 @@ public sealed class StaffInvitations(
             user = StaffUser.Invite(EntityId.New(), email, role, scope);
             await AddAsync(transaction, user, cancellationToken);
         }
-        else if (user.PasswordHash is not null || !IsSameInvitation(user, role, scope))
+        else if (user.PasswordHash is not null || user.IsSuspended || !IsSameInvitation(user, role, scope))
         {
             return EmailInUse;
         }

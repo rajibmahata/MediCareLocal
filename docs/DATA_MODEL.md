@@ -20,10 +20,10 @@ erDiagram
 ## 2. Collections
 
 ### clinics
-`name`, `slug`, `email` P, `phone` P, `address { line1, line2, city, district, state }`, `pinCode`, `location` (GeoJSON Point, **longitude first**), `pinDistanceKm` (from the map pin to the centre of the PIN code, null when that is unknown), `serviceRadiusKm`, `openingHours[]` (`weekday` 1 to 7 from Monday, `opens`, `closes`), `languages[]`, `facilities[]`, `registrationNumber`, `status` (PENDING, ACTIVE, REJECTED, SUSPENDED, CLOSED), `statusReason`, `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `hfrId` (null)
+`name`, `slug`, `email` P, `phone` P, `address { line1, line2, city, district, state }`, `pinCode`, `location` (GeoJSON Point, **longitude first**), `pinDistanceKm` (from the map pin to the centre of the PIN code, null when that is unknown), `serviceRadiusKm`, `openingHours[]` (`weekday` 1 to 7 from Monday, `opens`, `closes`), `languages[]`, `facilities[]`, `registrationNumber`, `status` (PENDING, ACTIVE, REJECTED, SUSPENDED, CLOSED), `statusReason`, `submittedAt` (since when it waits for a decision, or did so the last time), `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `hfrId` (null)
 
 ### doctors
-`name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (council and number in upper case, without spaces and signs. A sign between two digits of the number stays, as `-`), `registrationNumberKey` (the part of the key without the council), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]` (`label`, `url`), `languages[]`, `verificationStatus` (PENDING, VERIFIED, REJECTED, SUSPENDED, CLOSED), `verificationReason`, `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `scheduleVersion` (section 4), `hprId` (null)
+`name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (council and number in upper case, without spaces and signs. A sign between two digits of the number stays, as `-`), `registrationNumberKey` (the part of the key without the council), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]` (`label`, `url`), `languages[]`, `verificationStatus` (PENDING, VERIFIED, REJECTED, SUSPENDED, CLOSED), `verificationReason`, `submittedAt` (as for a clinic), `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `scheduleVersion` (section 4), `hprId` (null)
 
 ### affiliations
 `clinicId`, `doctorId`, `status` (REQUESTED, ACTIVE, ENDED), `requestedBy` (staff user of the clinic). One document for each pair, so a clinic that asks again uses the old one
@@ -57,7 +57,7 @@ Who holds a slot, so that nobody holds two: `_id` = hash of the device, or of th
 `name` P, `email` P, `phone` P (E.164), `phoneVerifiedAt`, `locale`, `adultConfirmedAt` (no blood group, allergy or record), `status` (ACTIVE, CLOSED, ERASED). CLOSED: the consent for the account is withdrawn, and erasure follows
 
 ### bookings
-`patientId`, `clinicId`, `doctorId`, `sessionId`, `slotId`, `serviceDate`, `startAt`, `serialNumber`, `bookingFor` (SELF, FAMILY), `status`, `statusHistory[]` (`status`, `at`), `slotActive` (section 3), `idempotencyKey`. The names of the doctor and the clinic are not stored, so a corrected name counts for old bookings too
+`patientId`, `clinicId`, `doctorId`, `sessionId`, `slotId`, `serviceDate`, `startAt`, `serialNumber`, `bookingFor` (SELF, FAMILY), `status`, `statusHistory[]` (`status`, `at`), `slotActive` (section 3), `idempotencyKey`, `rescheduledFrom` (the booking whose place this one took, only when there is one). The names of the doctor and the clinic are not stored, so a corrected name counts for old bookings too
 
 There is **no field for a reason, symptom, note, age or gender**. The prototype has them. Do not carry them over.
 
@@ -80,7 +80,7 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `phoneEncrypted` P, `codeHash`, `attempts`, `expiresAt`, `confirmedAt` (right code, but the profile was missing), `usedAt`. The phone is needed to create the patient, so it is encrypted and not only hashed.
 
 ### otpSendLimits
-`_id` = hash of the phone, or of the staff email for a password reset or a front desk invitation, `sentAt[]`, `expiresAt`. Counts what was sent to one person in 15 minutes.
+`_id` = hash of the phone, or of the staff email for a password reset or a front desk invitation, `sentAt[]`, `expiresAt`. Counts what was sent to one person in 15 minutes. A second hash of the phone counts its new bookings in 24 hours (`BookingLimit`).
 
 ### fakeMessages
 What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `locale`, `subject`, `text` P. A login code is in the `text`, so in production the login refuses to use the fake sender.
@@ -119,7 +119,7 @@ Only with the fake sender: `channel`, `to` P, `template`, `locale`, `subject` P,
 `migrations` has one document for each migration that has run, with its id as `_id`. `migrationLocks` (`owner`, `leaseUntil`) lets one process migrate while the others wait.
 
 ### settings
-One document for each setting, with `updatedBy`.
+One document for each setting that an admin has changed: `_id` = `booking.holdMinutes` (2 to 15, default 5), `booking.maxUpcoming` (1 to 20, default 5), `reviews.hideLimit` (0 to 10, default 10) or `app.locales` (default en, hi, bn), with `value` and `updatedBy`. A setting without a document has its default.
 
 ## 3. Indexes
 
@@ -128,8 +128,10 @@ One document for each setting, with `updatedBy`.
 | clinics | `location` 2dsphere | Nearby search |
 | clinics | `status, pinCode` | PIN search |
 | clinics | `slug` unique | URLs |
+| clinics | `status, submittedAt, _id` | Queue of the admins |
 | doctors | `registrationKey` unique | BR-1, no duplicates |
 | doctors | `slug` unique | URLs |
+| doctors | `verificationStatus, submittedAt, _id` | Queue of the admins |
 | doctors | `categoryId, verificationStatus, rankScore desc` | Filter and rank |
 | doctors | `registrationNumberKey` | Same number at another council |
 | verificationDocuments | `doctorId` unique | One certificate |

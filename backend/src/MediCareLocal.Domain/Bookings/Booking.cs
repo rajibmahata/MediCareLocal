@@ -41,7 +41,14 @@ public sealed record BookedSlot(
 
 /// <summary>A visit of a patient. There is no medical field here, and there must never be one.</summary>
 public sealed class Booking(
-    string id, string patientId, BookedSlot slot, int serialNumber, BookingFor bookingFor, string idempotencyKey, IReadOnlyList<StatusChange> history)
+    string id,
+    string patientId,
+    BookedSlot slot,
+    int serialNumber,
+    BookingFor bookingFor,
+    string idempotencyKey,
+    IReadOnlyList<StatusChange> history,
+    string? rescheduledFrom = null)
 {
     /// <summary>What becomes of a booking that is still open when its day is over.</summary>
     public static readonly IReadOnlyDictionary<BookingStatus, BookingStatus> AtDayEnd = new Dictionary<BookingStatus, BookingStatus>
@@ -81,6 +88,9 @@ public sealed class Booking(
     /// <summary>Chosen by the app of the patient, so that a repeated request does not book twice.</summary>
     public string IdempotencyKey { get; } = idempotencyKey;
 
+    /// <summary>The booking whose place this one took. Empty when there is none.</summary>
+    public string? RescheduledFrom { get; } = rescheduledFrom;
+
     /// <summary>Every status with its time. The last one counts.</summary>
     public IReadOnlyList<StatusChange> History { get; private set; } = history;
 
@@ -96,8 +106,15 @@ public sealed class Booking(
     public DateTime? DoneAt => Status == BookingStatus.Done ? History[^1].At : null;
 
     public static Booking Confirm(
-        string id, string patientId, BookedSlot slot, int serialNumber, BookingFor bookingFor, string idempotencyKey, DateTime now) =>
-        new(id, patientId, slot, serialNumber, bookingFor, idempotencyKey, [new StatusChange(BookingStatus.Confirmed, now)]);
+        string id,
+        string patientId,
+        BookedSlot slot,
+        int serialNumber,
+        BookingFor bookingFor,
+        string idempotencyKey,
+        DateTime now,
+        string? rescheduledFrom = null) =>
+        new(id, patientId, slot, serialNumber, bookingFor, idempotencyKey, [new StatusChange(BookingStatus.Confirmed, now)], rescheduledFrom);
 
     /// <summary>
     /// The patient can review a visit that is done, for 30 days. It starts when the front desk can no longer take the
@@ -114,6 +131,19 @@ public sealed class Booking(
         }
 
         Add(BookingStatus.Cancelled, now);
+        return true;
+    }
+
+    /// <summary>Closes the booking, because a new one takes its place.</summary>
+    /// <returns>False when the status does not allow it. Then nothing has changed.</returns>
+    public bool Reschedule(DateTime now)
+    {
+        if (Status is not (BookingStatus.Confirmed or BookingStatus.NeedsReschedule))
+        {
+            return false;
+        }
+
+        Add(BookingStatus.Rescheduled, now);
         return true;
     }
 

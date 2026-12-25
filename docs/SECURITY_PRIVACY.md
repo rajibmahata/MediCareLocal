@@ -78,6 +78,8 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 - Staff password: at least 12 characters, checked against known leaked passwords. Lock for 15 minutes after 5 failures, passwords and codes together. The check asks the public list Pwned Passwords and sends only the first 5 characters of a hash. When the list does not answer, the password is accepted and a warning is logged.
 - Invitation links work once, for 72 hours. Password reset links work once, for 1 hour, at most 3 for each email in 15 minutes. The answer is the same whether or not the email is known.
 - TOTP is required for admins and clinic admins. Secrets are encrypted.
+- A lost authenticator app is removed by an admin with `admin.support`, and for an admin by a root admin only (decision D-24). The password, all sessions and all older links end with it, and a link goes to the mailbox. So a stolen password and a friendly voice are not enough. The only root admin uses a command on the server. Ask who it is by another way than email, for example a call to the number of the clinic.
+- There is always one root admin who can log in. The last one cannot be closed. Changes to admins also check that the account of the root admin is still open, because an access token lives for 15 minutes.
 
 **Access**
 - The default policy denies. Every endpoint names its policy.
@@ -95,7 +97,9 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 
 **Abuse**
 - One active hold per device, and per patient when somebody is logged in. The device is a random value in the cookie `cm_device`, which ends with the hold and is stored as a hash. Somebody who deletes the cookie can hold again, so a script is stopped only by the rate limit: 30 requests in a minute from one address. With a hold of 5 minutes, that is up to 150 slots held at once. A limit for each address and doctor is still open, because many phones in India share one address. Decide it before launch.
-- The audit log names the patient who held a slot, also when no booking follows. Treat such records like bookings. At most 5 upcoming bookings for a patient, from 1 to 20 when an admin can change it (ADMIN-01). Confirming is limited to 30 requests in a minute from one address.
+- The audit log names the patient who held a slot, also when no booking follows. Treat such records like bookings. At most 5 upcoming bookings for a patient. An admin can change it, from 1 to 20. Confirming and moving a booking are limited to 30 requests in a minute from one address.
+- At most 10 new bookings for each phone in 24 hours, also with a new account. Moving a booking counts, unless the doctor changed the session (NEEDS_RESCHEDULE). Only a hash of the phone and the times of these bookings are stored for this, and they are deleted 24 hours after the last one.
+- The link to a booking in a message is signed, does not end, and lets nobody in: the patient of the booking must log in with an OTP. The token comes after `#`, and the app sends it in the header `X-Booking-Link`, so no web address in a log has it.
 - Rate limits on search, OTP, hold, login, support, invitations and changes of a schedule. The registration of a clinic counts as an invitation.
 - An admin can create at most 60 clinics in 15 minutes from one address, because each one sends an invitation.
 - At most 20 certificate uploads and 10 corrections of a registration in 15 minutes from one address.
