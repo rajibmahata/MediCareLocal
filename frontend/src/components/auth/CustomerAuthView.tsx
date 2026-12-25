@@ -1,39 +1,21 @@
 import React, { useState } from 'react';
-import { authService, type UserProfile } from '../../services/authService';
+import type { PhoneProof } from '../../features/login/data';
+import { usePatientSignIn } from '../../features/login/hooks';
+import { ApiError } from '../../shared/api/errors';
+import { Button } from '../../shared/components/Button';
+import { CheckField } from '../../shared/components/CheckField';
+import { TextField } from '../../shared/components/TextField';
+import { useNotice } from '../../shared/consent/notices';
+import { useI18n } from '../../shared/i18n/useI18n';
+import { errorText } from '../../shared/query/errorText';
+import { Loaded } from '../../shared/query/Loaded';
 import { validation } from '../../utils/validation';
 import { PhoneCodeStep } from '../shared/PhoneCodeStep';
-import { useI18n } from '../../shared/i18n/useI18n';
 
-interface CustomerAuthViewProps {
-  onSuccess: (user: UserProfile) => void;
-}
-
-const fieldClass =
-  'min-h-12 w-full rounded-xl border border-slate-400 bg-white px-3 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003d9b]';
-
-/** One way in for patients: phone number, code, and a name the first time. */
-export const CustomerAuthView: React.FC<CustomerAuthViewProps> = ({ onSuccess }) => {
-  const { t } = useI18n();
+/** One way in for patients: phone number, code, and the first time a name, an email and the consent. */
+export const CustomerAuthView: React.FC = () => {
   const [phone, setPhone] = useState('');
-  const [confirmedCode, setConfirmedCode] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
-
-  const handleConfirmed = (code: string) => {
-    const result = authService.loginCustomer(phone, code);
-    if (result.success) onSuccess(result.user);
-    else setConfirmedCode(code);
-  };
-
-  const handleRegister = (e: React.FormEvent) => {
-    e.preventDefault();
-    const nameCheck = validation.name(name);
-    const emailCheck = validation.email(email);
-    setErrors({ name: nameCheck.error, email: emailCheck.error });
-    if (!nameCheck.isValid || !emailCheck.isValid) return;
-    onSuccess(authService.registerCustomer({ name, phone, email }));
-  };
+  const [proof, setProof] = useState<PhoneProof | null>(null);
 
   return (
     <div className="space-y-4 text-sm">
@@ -41,51 +23,92 @@ export const CustomerAuthView: React.FC<CustomerAuthViewProps> = ({ onSuccess })
         phone={phone}
         onPhoneChange={(value) => {
           setPhone(value);
-          setConfirmedCode(null);
+          setProof(null);
         }}
-        isConfirmed={confirmedCode !== null}
-        onConfirmed={handleConfirmed}
+        isConfirmed={proof !== null}
+        onNewPatient={setProof}
       />
-
-      {confirmedCode && (
-        <form onSubmit={handleRegister} noValidate className="space-y-3">
-          <p>{t('auth.signIn.newHere')}</p>
-          <div>
-            <label htmlFor="register-name" className="mb-1 block font-bold">{t('common.field.fullName')}</label>
-            <input
-              id="register-name"
-              type="text"
-              autoComplete="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              aria-invalid={errors.name ? true : undefined}
-              aria-describedby={errors.name ? 'register-name-error' : undefined}
-              className={fieldClass}
-            />
-            {errors.name && <p id="register-name-error" role="alert" className="mt-1 font-semibold text-rose-700">{errors.name}</p>}
-          </div>
-          <div>
-            <label htmlFor="register-email" className="mb-1 block font-bold">{t('common.field.emailOptional')}</label>
-            <input
-              id="register-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              aria-invalid={errors.email ? true : undefined}
-              aria-describedby={errors.email ? 'register-email-error' : undefined}
-              className={fieldClass}
-            />
-            {errors.email && <p id="register-email-error" role="alert" className="mt-1 font-semibold text-rose-700">{errors.email}</p>}
-          </div>
-          <button
-            type="submit"
-            className="min-h-12 w-full rounded-xl bg-[#003d9b] font-bold text-white hover:bg-[#002f78] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003d9b]"
-          >
-            {t('auth.signIn.createAccount')}
-          </button>
-        </form>
-      )}
+      {proof && <NewPatientForm proof={proof} />}
     </div>
+  );
+};
+
+type Errors = Partial<Record<'name' | 'email' | 'adult' | 'agree', string>>;
+
+const NewPatientForm: React.FC<{ proof: PhoneProof }> = ({ proof }) => {
+  const { t } = useI18n();
+  const signIn = usePatientSignIn();
+  const notice = useNotice('account_booking');
+  const whatsappNotice = useNotice('whatsapp_messages').data;
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [isAdult, setIsAdult] = useState(false);
+  const [agrees, setAgrees] = useState(false);
+  const [wantsWhatsapp, setWantsWhatsapp] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!notice.data) return;
+    const found: Errors = {
+      name: validation.name(name).error,
+      email: validation.email(email, true).error,
+      adult: isAdult ? undefined : t('auth.patient.adultMissing'),
+      agree: agrees ? undefined : t('patient.booking.agreeFirst'),
+    };
+    setErrors(found);
+    if (Object.values(found).some(Boolean)) return;
+    const profile = {
+      name: name.trim(),
+      email: email.trim(),
+      adultConfirmed: true,
+      noticeVersion: notice.data.version,
+      whatsappConsent: wantsWhatsapp,
+      locale: notice.data.locale,
+    } as const;
+    signIn.mutate({ proof, profile });
+  };
+
+  const refused = signIn.error instanceof ApiError ? signIn.error.fields : {};
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="space-y-3">
+      <p>{t('auth.signIn.newHere')}</p>
+      <TextField
+        label={t('common.field.fullName')}
+        autoComplete="name"
+        value={name}
+        onChange={setName}
+        error={errors.name ?? (refused['profile.name'] && t('common.error.checkFields'))}
+      />
+      <TextField
+        label={t('common.field.email')}
+        type="email"
+        autoComplete="email"
+        value={email}
+        onChange={setEmail}
+        error={errors.email ?? (refused['profile.email'] && t('common.validation.emailInvalid'))}
+      />
+      <CheckField label={t('auth.patient.adult')} checked={isAdult} onChange={setIsAdult} error={errors.adult} />
+      <Loaded query={notice}>
+        {(shown) =>
+          shown && (
+            <section className="space-y-2 rounded-card border border-outline-variant bg-surface-gray p-3">
+              <h3 className="font-bold">{shown.title}</h3>
+              {[shown.data, shown.use, shown.withdraw, shown.complain].filter(Boolean).map((part) => (
+                <p key={part}>{part}</p>
+              ))}
+              <CheckField label={t('auth.patient.agree')} checked={agrees} onChange={setAgrees} error={errors.agree} />
+            </section>
+          )
+        }
+      </Loaded>
+      <CheckField label={t('auth.patient.whatsapp')} checked={wantsWhatsapp} onChange={setWantsWhatsapp} />
+      {whatsappNotice && <p>{[whatsappNotice.data, whatsappNotice.use, whatsappNotice.withdraw].join(' ')}</p>}
+      {signIn.error && <p role="alert" className="font-semibold text-status-error-text">{errorText(t, signIn.error)}</p>}
+      <Button type="submit" className="w-full" isBusy={signIn.isPending} disabled={!notice.data}>
+        {t('auth.signIn.createAccount')}
+      </Button>
+    </form>
   );
 };

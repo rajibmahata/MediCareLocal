@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page } from '@playwright/test';
 import bn from '../src/shared/i18n/locales/bn.json' with { type: 'json' };
 import en from '../src/shared/i18n/locales/en.json' with { type: 'json' };
 import hi from '../src/shared/i18n/locales/hi.json' with { type: 'json' };
@@ -29,6 +30,14 @@ export const outsideTheScreen = (page: Page): Promise<string[]> =>
       .map((e) => e.outerHTML.slice(0, 160))
       .slice(-3);
   }, page.viewportSize()!.width);
+
+export async function expectNoSeriousProblem(page: Page, screen: string) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const serious = violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .flatMap((v) => v.nodes.map((node) => `${v.id}: ${node.html.slice(0, 160)} ${node.any[0]?.message ?? ''}`));
+  expect.soft(serious, screen).toEqual([]);
+}
 
 /** Goes through every screen of the app and calls `look` on each one. */
 export async function visitEveryScreen(page: Page, language: Language, look: (screen: string) => Promise<void>) {

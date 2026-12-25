@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
   ArrowLeft, 
   Star, 
@@ -27,8 +27,9 @@ import {
   Phone,
   Share2
 } from 'lucide-react';
-import { Doctor, Clinic, Slot, Review } from '../../types';
-import { dbService } from '../../services/db';
+import type { Clinic, Doctor, Slot } from '../../types';
+import { useReviews, useSlots } from '../../features/search/hooks';
+import { Loaded } from '../../shared/query/Loaded';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { Avatar } from '../../shared/components/Avatar';
 import { validation } from '../../utils/validation';
@@ -48,28 +49,15 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
   onBookSlot,
 }) => {
   const { t, format } = useI18n();
-  const [slots, setSlots] = useState<Slot[]>([]);
-  const [reviews, setReviews] = useState<Review[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const slotsQuery = useSlots({ doctorId: doctor.id, clinicId: clinic.id, date: selectedDate });
+  const { data: reviews = [] } = useReviews(doctor.id);
   const [showTransparencyInfo, setShowTransparencyInfo] = useState<boolean>(false);
   const [copiedLinkKey, setCopiedLinkKey] = useState<string | null>(null);
 
   const today = new Date().toISOString().split('T')[0];
   const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
   const dayAfterTomorrow = new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0];
-
-  useEffect(() => {
-    loadDoctorData();
-  }, [doctor.id, clinic.id, selectedDate]);
-
-  const loadDoctorData = async () => {
-    const [slotList, reviewList] = await Promise.all([
-      dbService.getSlotsByDoctor(doctor.id, clinic.id, selectedDate),
-      dbService.getReviewsByDoctor(doctor.id, false), // Public view shows only visible reviews
-    ]);
-    setSlots(slotList);
-    setReviews(reviewList);
-  };
 
   const handleSlotSelect = (slot: Slot) => {
     if (slot.status !== 'open') {
@@ -457,7 +445,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
 
         {/* Slots Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-          {slots.length === 0 ? (
+          <Loaded query={slotsQuery}>{(slots) => slots.length === 0 ? (
             <div className="col-span-full py-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-600 text-xs font-medium">
               <Calendar className="w-6 h-6 text-slate-600 mx-auto mb-1.5" />
               {t('patient.doctor.noTimes', { date: format.date(selectedDate) })}
@@ -524,7 +512,7 @@ export const DoctorDetailView: React.FC<DoctorDetailViewProps> = ({
                 </button>
               );
             })
-          )}
+          )}</Loaded>
         </div>
       </div>
 

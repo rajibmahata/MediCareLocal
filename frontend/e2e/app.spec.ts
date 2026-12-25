@@ -38,6 +38,36 @@ test('every portal opens without an error', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+// QA-MIG-03
+test('a patient who opens an admin address is sent away', async ({ page }) => {
+  await page.getByText('Demo tools').click();
+  await page.getByLabel('View as').selectOption({ label: 'Demo Patient One' });
+  // The demo forgets the person when the page loads again, so this goes there without loading.
+  for (const address of ['/admin', '/clinic', '/doctor']) {
+    await page.evaluate((to) => {
+      history.pushState(null, '', to);
+      dispatchEvent(new PopStateEvent('popstate'));
+    }, address);
+    await expect(page).toHaveURL('/');
+    await expect(searchBox(page)).toBeVisible();
+  }
+});
+
+test('every screen has an address, and the back button works', async ({ page }) => {
+  await page.getByRole('heading', { name: CLINIC }).click();
+  await expect(page).toHaveURL(/\/clinics\/[^/]+$/);
+  await page.getByRole('main').getByRole('button', { name: 'Book', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/clinics\/[^/]+\/doctors\/[^/]+$/);
+  const doctor = page.url();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/clinics\/[^/]+$/);
+
+  await page.goto(doctor);
+  await expect(page.getByRole('button', { name: 'Tomorrow' })).toBeVisible();
+  await page.goto('/there-is-no-such-page');
+  await expect(page.getByRole('button', { name: 'Find a doctor' }).first()).toBeVisible();
+});
+
 // QA-MIG-02
 test('a visitor books from an empty form and then sees only that booking', async ({ page }) => {
   await expect(page.getByText('Every person and clinic here is invented')).toBeVisible();

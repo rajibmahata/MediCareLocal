@@ -16,7 +16,8 @@ import {
   GraduationCap, 
   Award 
 } from 'lucide-react';
-import { dbService } from '../../services/db';
+import type { NewDoctor } from '../../features/clinic-portal/data';
+import { useAddDoctor } from '../../features/clinic-portal/hooks';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { validation, withDoctorTitle } from '../../utils/validation';
 import { DEFAULT_CATEGORIES } from '../../services/categories';
@@ -26,7 +27,6 @@ import { useI18n } from '../../shared/i18n/useI18n';
 interface AddDoctorModalProps {
   isOpen?: boolean;
   onClose: () => void;
-  clinicId: string;
   clinicName: string;
   onSuccess: () => void;
 }
@@ -34,7 +34,6 @@ interface AddDoctorModalProps {
 export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
   isOpen = true,
   onClose,
-  clinicId,
   clinicName,
   onSuccess,
 }) => {
@@ -60,12 +59,12 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
   const [awardsText, setAwardsText] = useState<string>('');
 
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const addDoctor = useAddDoctor();
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   if (isOpen === false) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const errors: Record<string, string> = {};
 
@@ -103,7 +102,6 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
       return;
     }
 
-    setIsSubmitting(true);
     nativeFeedback.tap();
     const specialization = DEFAULT_CATEGORIES.find((category) => category.id === categoryId)?.name ?? '';
 
@@ -111,7 +109,7 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
     const awardArray = awardsText.split('\n').map((s) => s.trim()).filter(Boolean);
     const langArray = languages.split(',').map((s) => s.trim()).filter(Boolean);
 
-    await dbService.registerDoctor({
+    const doctor: NewDoctor = {
       name: withDoctorTitle(name),
       categoryId,
       categoryName: specialization,
@@ -120,12 +118,7 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
       experienceYears: Number(experienceYears),
       registrationNumber: councilName.trim() ? `${regNumber.trim()} (${councilName.trim()})` : regNumber.trim(),
       contactNumber: phone.trim(),
-      verificationStatus: 'verified',
       consultationFee: Number(consultationFee),
-      rating: 0,
-      reviewCount: 0,
-      hiddenReviewCount: 0,
-      associatedClinicIds: [clinicId],
       bio: bio.trim(),
       languages: langArray,
       socialLinks: {
@@ -135,15 +128,14 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
       },
       education: eduArray,
       awards: awardArray,
+    };
+    addDoctor.mutate(doctor, {
+      onSuccess: () => {
+        nativeFeedback.success();
+        setSuccessMsg(t('clinic.addDoctor.done'));
+        setTimeout(onSuccess, 1200);
+      },
     });
-
-    setIsSubmitting(false);
-    nativeFeedback.success();
-    setSuccessMsg(t('clinic.addDoctor.done'));
-
-    setTimeout(() => {
-      onSuccess();
-    }, 1200);
   };
 
   return (
@@ -335,11 +327,11 @@ export const AddDoctorModal: React.FC<AddDoctorModalProps> = ({
             <div className="flex items-center space-x-3 pt-3">
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={addDoctor.isPending}
                 className="flex-1 bg-[#003d9b] hover:bg-[#002d73] text-white font-bold py-3 rounded-2xl flex items-center justify-center space-x-2 shadow-md shadow-[#003d9b]/20 cursor-pointer"
               >
-                {isSubmitting ? <RotateCw className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                <span>{isSubmitting ? t('clinic.addDoctor.saving') : t('clinic.desk.addDoctor')}</span>
+                {addDoctor.isPending ? <RotateCw className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                <span>{addDoctor.isPending ? t('clinic.addDoctor.saving') : t('clinic.desk.addDoctor')}</span>
               </button>
               <button
                 type="button"

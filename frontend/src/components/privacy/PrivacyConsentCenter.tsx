@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
   ArrowLeft, 
   Lock, 
@@ -12,17 +12,19 @@ import {
   RotateCw,
   UserRound
 } from 'lucide-react';
-import { ConsentRecord } from '../../types';
-import { dbService } from '../../services/db';
+import type { ConsentItem } from '../../features/account/data';
+import { useConsents, useEraseData, useExportData, useSetConsent } from '../../features/account/hooks';
+import { signOut } from '../../features/login/hooks';
 import { nativeFeedback } from '../../services/nativeFeedback';
-import type { UserProfile } from '../../services/authService';
+import type { SessionUser } from '../../shared/session/types';
 import { APP_NAME, APP_SLUG } from '../../config';
 import { downloadJson } from '../shared/downloadJson';
 import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
 import { useI18n } from '../../shared/i18n/useI18n';
+import { Loaded } from '../../shared/query/Loaded';
 
 interface PrivacyConsentCenterProps {
-  user: UserProfile | null;
+  user: SessionUser | null;
   onSignIn: () => void;
   onBack: () => void;
 }
@@ -33,68 +35,52 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
   onBack,
 }) => {
   const { t, format } = useI18n();
-  const [consents, setConsents] = useState<ConsentRecord[]>([]);
+  const consents = useConsents();
+  const setConsent = useSetConsent();
+  const exportData = useExportData();
+  const eraseData = useEraseData();
+  const [closing, setClosing] = useState<ConsentItem | null>(null);
   const [exportJson, setExportJson] = useState<string | null>(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
 
-  const loadConsents = useCallback(async () => {
-    if (!user) return;
-    const list = await dbService.getConsentsBySubject(user.id);
-    setConsents(list);
-  }, [user]);
-
-  useEffect(() => {
-    loadConsents();
-  }, [loadConsents]);
-
-  const handleWithdraw = async (consentId: string) => {
-    if (!user) return;
-    nativeFeedback.tap();
-    await dbService.withdrawConsent(consentId, user.id);
-    nativeFeedback.warning();
-    setActionSuccessMsg(t('privacy.center.withdrawn'));
-    setTimeout(() => setActionSuccessMsg(null), 3000);
-    loadConsents();
+  const showDone = (text: string) => {
+    setActionSuccessMsg(text);
+    setTimeout(() => setActionSuccessMsg(null), 4000);
   };
 
-  const handleRegrant = async (purpose: ConsentRecord['purpose']) => {
-    if (!user) return;
+  const handleSet = ({ purpose, closesAccount }: ConsentItem, granted: boolean) => {
     nativeFeedback.tap();
-    await dbService.grantConsent(user.id, purpose);
-    nativeFeedback.success();
-    setActionSuccessMsg(t('privacy.center.granted'));
-    setTimeout(() => setActionSuccessMsg(null), 3000);
-    loadConsents();
+    setConsent.mutate(
+      { purpose, granted },
+      {
+        onSuccess: () => {
+          showDone(granted ? t('privacy.center.granted') : t('privacy.center.withdrawn'));
+          // The account is closed now, so the login ends as well.
+          if (!granted && closesAccount) void signOut();
+        },
+      },
+    );
   };
 
-  const handleExportData = async () => {
-    if (!user) return;
+  const handleExportData = () => {
     nativeFeedback.tap();
-    const data = await dbService.exportAllUserData(user.phone);
-    setExportJson(JSON.stringify(data, null, 2));
-    downloadJson(`${APP_SLUG}-my-data.json`, data);
-    nativeFeedback.success();
+    exportData.mutate(undefined, {
+      onSuccess: (data) => {
+        setExportJson(JSON.stringify(data, null, 2));
+        downloadJson(`${APP_SLUG}-my-data.json`, data);
+        nativeFeedback.success();
+      },
+    });
   };
 
   const [isErasing, setIsErasing] = useState(false);
 
-  const handleEraseData = async () => {
-    if (!user) return;
+  const handleEraseData = () => {
     setIsErasing(false);
-    nativeFeedback.tap();
-    await dbService.submitDataRequest({
-      subjectId: user.id,
-      subjectName: user.name,
-      subjectPhone: user.phone,
-      subjectEmail: user.email,
-      type: 'erase',
-      reason: 'User exercised DPDP Right to Erasure.',
-    });
-
-    const eraseRes = await dbService.eraseUserData(user.phone);
     nativeFeedback.warning();
-    setActionSuccessMsg(t('privacy.center.erased', { count: format.number(eraseRes.erasedRecordsCount) }));
-    setTimeout(() => setActionSuccessMsg(null), 4000);
+    eraseData.mutate(undefined, {
+      onSuccess: (count) => showDone(t('privacy.center.erased', { count: format.number(count) })),
+    });
   };
 
   return (
@@ -157,16 +143,16 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
       {user && <div className="space-y-2.5">
         <h3 className="text-xs font-bold text-slate-800 px-1">{t('privacy.center.consents')}</h3>
 
-        {consents.map((c) => {
-          const isActive = !c.withdrawnAt;
+        <Loaded query={consents}>{(items) => items.map((c) => {
+          const { isActive } = c;
           return (
             <div
-              key={c.id}
+              key={c.purpose}
               className="bg-slate-950 rounded-2xl border border-slate-800 p-3.5 space-y-2 shadow-md"
             >
               <div className="flex items-start justify-between">
                 <div>
-                  <h4 className="text-xs font-bold text-white font-mono">{t(`privacy.purpose.${c.purpose}`)}</h4>
+                  <h4 className="text-xs font-bold text-white font-mono">{c.title}</h4>
                   <p className="text-[10px] text-slate-400 font-mono">{t('privacy.center.version', { version: c.version })}</p>
                 </div>
 
@@ -181,7 +167,7 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
                 </span>
               </div>
 
-              <p className="text-[11px] text-slate-300">{t(`privacy.notice.${c.purpose}`)}</p>
+              <p className="text-[11px] text-slate-300">{c.text}</p>
 
               <div className="flex items-center justify-between pt-1 border-t border-slate-900 text-xs">
                 <span className="text-[10px] text-slate-400">
@@ -190,14 +176,16 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
 
                 {isActive ? (
                   <button
-                    onClick={() => handleWithdraw(c.id)}
+                    disabled={setConsent.isPending}
+                    onClick={() => (c.closesAccount ? setClosing(c) : handleSet(c, false))}
                     className="text-xs text-rose-400 hover:text-rose-300 font-semibold"
                   >
                     {t('privacy.center.withdraw')}
                   </button>
                 ) : (
                   <button
-                    onClick={() => handleRegrant(c.purpose)}
+                    disabled={setConsent.isPending}
+                    onClick={() => handleSet(c, true)}
                     className="text-xs text-teal-400 hover:text-teal-300 font-semibold"
                   >
                     {t('privacy.center.regrant')}
@@ -206,7 +194,7 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
               </div>
             </div>
           );
-        })}
+        })}</Loaded>
       </div>}
 
       {/* User Data Rights (Portability & Erasure) */}
@@ -238,6 +226,20 @@ export const PrivacyConsentCenter: React.FC<PrivacyConsentCenterProps> = ({
           </div>
         )}
       </div>}
+
+      {closing && (
+        <ConfirmDialog
+          isDanger
+          title={t('privacy.center.withdrawTitle')}
+          text={closing.closesAccount ?? ''}
+          confirmLabel={t('privacy.center.withdrawYes')}
+          onConfirm={() => {
+            setClosing(null);
+            handleSet(closing, false);
+          }}
+          onCancel={() => setClosing(null)}
+        />
+      )}
 
       {isErasing && (
         <ConfirmDialog

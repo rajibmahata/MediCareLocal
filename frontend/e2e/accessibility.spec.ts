@@ -1,19 +1,10 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { openIn, outsideTheScreen, texts, visitEveryScreen, type Language } from './screens';
+import { expectNoSeriousProblem, openIn, outsideTheScreen, texts, visitEveryScreen, type Language } from './screens';
 
 // QA-UI-01: no serious problem on any screen, and everything works at 320 px, at 200 % zoom and by keyboard.
 
 test.describe.configure({ mode: 'parallel' });
 test.setTimeout(90_000);
-
-async function expectNoSeriousProblem(page: Page, screen: string) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  const serious = violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .flatMap((v) => v.nodes.map((node) => `${v.id}: ${node.html.slice(0, 160)} ${node.any[0]?.message ?? ''}`));
-  expect.soft(serious, screen).toEqual([]);
-}
 
 async function expectFits(page: Page, screen: string) {
   expect.soft(await outsideTheScreen(page), screen).toEqual([]);

@@ -5,6 +5,7 @@
 
 import type { PortalRole } from '../types';
 import { createDemoPeople } from '../demo/demoPeople';
+import { normalizePhone } from '../shared/phone';
 import { nativeFeedback } from './nativeFeedback';
 import { isCodeCorrect } from './verification';
 
@@ -39,9 +40,6 @@ export type SignInResult =
 
 type NewDoctor = Omit<UserProfile, 'role' | 'clinicRegistrationNumber' | 'facilities' | 'openingHours'> & { regNumber: string };
 type NewClinic = Omit<UserProfile, 'role' | 'regNumber'> & { clinicRegistrationNumber: string };
-
-/** The last ten digits, so "+91 00000 00001" and "0000000001" are the same number. */
-export const normalizePhone = (phone: string): string => phone.replace(/\D/g, '').slice(-10);
 
 function hasPhoneOrEmail(user: UserProfile, phoneOrEmail: string): boolean {
   const text = phoneOrEmail.trim().toLowerCase();
@@ -166,4 +164,4 @@ class AuthServiceEngine {
   }
 }
 
-export const authService = new AuthServiceEngine();
+export const authService = /* @__PURE__ */ new AuthServiceEngine();

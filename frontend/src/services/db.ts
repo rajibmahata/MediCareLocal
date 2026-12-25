@@ -1391,4 +1391,4 @@ class OfflineDatabaseEngine {
   }
 }
 
-export const dbService = new OfflineDatabaseEngine();
+export const dbService = /* @__PURE__ */ new OfflineDatabaseEngine();
