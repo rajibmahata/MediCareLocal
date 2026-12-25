@@ -61,7 +61,7 @@ export const DoctorScreen: React.FC<DoctorScreenProps> = ({ doctor, clinic, onBa
           </Fact>
         </dl>
         {doctor.contactNumber && (
-          <a href={`tel:${doctor.contactNumber}`} className={`inline-flex min-h-12 items-center gap-2 font-bold text-primary underline ${focusRing}`}>
+          <a href={`tel:${doctor.contactNumber.replace(/[^\d+]/g, '')}`} className={`inline-flex min-h-12 items-center gap-2 font-bold text-primary underline ${focusRing}`}>
             <Phone className="h-5 w-5 shrink-0" aria-hidden="true" />
             {t('patient.clinic.call', { phone: doctor.contactNumber })}
           </a>
@@ -152,7 +152,6 @@ const Times: React.FC<TimesProps> = ({ doctorSlug, clinicId, nextFreeAt, onBookS
           <SlotGrid
             slots={free}
             chosen={null}
-            nextFreeDate={chosen === firstFree ? undefined : firstFree}
             onChoose={(id) => {
               nativeFeedback.tap();
               onBookSlot(free.find((slot) => slot.id === id)!);

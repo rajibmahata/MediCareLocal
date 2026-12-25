@@ -181,6 +181,19 @@ test.describe('search screens that have bad news', () => {
     });
   }
 
+  test('a first free day that is further on is in sight on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const nextFreeAt = new Date(Date.now() + 10 * 86_400_000).toISOString();
+    await answerWith(page, { '/public/doctors/test': { ...doctor, clinics: [{ ...clinicCard, nextFreeAt }] }, '/public/doctors/test/slots': [] });
+    await openIn(page, 'en', screens.P4);
+    const strip = page.getByRole('group', { name: en['ui.days.label'] });
+    await strip.waitFor();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const [day, whole] = [(await strip.locator('[aria-pressed="true"]').boundingBox())!, (await strip.boundingBox())!];
+    expect(day.x).toBeGreaterThanOrEqual(whole.x);
+    expect(day.x + day.width).toBeLessThanOrEqual(whole.x + whole.width);
+  });
+
   test('a screen that was offline loads when the internet is back', async ({ page, context }) => {
     let isDown = true;
     await page.route('**/api/v1/**', async (route) => {

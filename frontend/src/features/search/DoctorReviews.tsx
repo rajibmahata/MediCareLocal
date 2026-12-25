@@ -31,6 +31,7 @@ const ReviewList: React.FC<{ doctorSlug: string }> = ({ doctorSlug }) => {
     <Loaded query={query}>
       {({ pages }) => (
         <>
+          {!query.hasNextPage && pages.every((page) => page.items.length === 0) && <p>{t('patient.doctor.allHidden')}</p>}
           <ul className="divide-y divide-outline-variant">
             {pages.flatMap((page) => page.items).map((review) => (
               <li key={review.id} className="space-y-1 py-3">

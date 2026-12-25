@@ -12,13 +12,21 @@ const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 const inStack = (...command: string[]): string =>
   execFileSync('docker', ['compose', 'exec', '-T', ...command], { cwd: repository, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
+/** Docker can point at another computer. These tests may only touch a stack that sends no real messages. */
+function expectLocalStack() {
+  const settings = inStack('api', 'printenv', 'ASPNETCORE_ENVIRONMENT', 'Messaging__Provider');
+  expect(settings.trim().split(/\s+/), 'the settings of the local stack').toEqual(['Development', 'fake']);
+}
+
 /** Runs a script in the database and gives what it prints. */
-const inDatabase = (script: string): string =>
-  inStack(
+function inDatabase(script: string): string {
+  expectLocalStack();
+  return inStack(
     'mongodb', 'bash', '-c',
     'mongosh --quiet "mongodb://$MONGO_APP_USER:$MONGO_APP_PASSWORD@mongodb:27017/medicarelocal?replicaSet=rs0&authSource=medicarelocal" --eval "$1"',
     '_', script,
   );
+}
 
 /** The stack sends no real messages. It writes them in the database. */
 async function readCode(phone: string): Promise<string> {

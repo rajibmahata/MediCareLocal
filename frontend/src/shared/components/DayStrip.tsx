@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useI18n } from '../i18n/useI18n';
 import { focusRing } from './styles';
 
@@ -18,8 +18,14 @@ interface DayStripProps {
 
 export const DayStrip: React.FC<DayStripProps> = ({ days, chosen, onChoose }) => {
   const { t, format } = useI18n();
+  const strip = useRef<HTMLDivElement>(null);
+  // The chosen day can be further on than the screen is wide. Only the strip moves, not the page.
+  useEffect(() => {
+    const day = strip.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (day) strip.current!.scrollLeft += day.getBoundingClientRect().left - strip.current!.getBoundingClientRect().left - 4;
+  }, []);
   return (
-    <div role="group" aria-label={t('ui.days.label')} className="flex gap-2 overflow-x-auto p-1">
+    <div ref={strip} role="group" aria-label={t('ui.days.label')} className="flex gap-2 overflow-x-auto p-1">
       {days.map((day) => {
         const isFree = !day.isClosed && day.freeCount !== 0;
         const isChosen = day.date === chosen;

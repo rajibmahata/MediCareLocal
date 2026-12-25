@@ -82,7 +82,7 @@ describe('addresses', () => {
     await app.until(() => expect(app.text()).toContain('Dr. Asha Demo'));
   });
 
-  it.each(['/nothing-here', '/clinics/unknown', '/clinics/cln-001/doctors/unknown', '/clinics/cln-001/doctors/doc-001/book/unknown?date=2026-01-01'])(
+  it.each(['/nothing-here', '/clinics/unknown', '/clinics/cln-001/doctors/unknown'])(
     'says that %s does not exist',
     async (address) => {
       await open(address);

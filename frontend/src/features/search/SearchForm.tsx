@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Crosshair, MapPin } from 'lucide-react';
 import { Button } from '../../shared/components/Button';
 import { SearchBox } from '../../shared/components/SearchBox';
@@ -30,9 +30,17 @@ export const SearchForm: React.FC<SearchFormProps> = ({ place, onSearch }) => {
     setTyped(searched);
     setIsTyping(false);
   }
+
+  // Finding the person can take long. What they do in the meantime is newer, so it wins.
+  const waiting = useRef<symbol | null>(null);
+  useEffect(() => () => { waiting.current = null; }, [searched]);
+  const newestSearch = useRef(onSearch);
+  useEffect(() => { newestSearch.current = onSearch; });
+
   const isSuggesting = isTyping && areas.length > 0;
 
   const search = (text: string) => {
+    waiting.current = null;
     const found = readPlace(text);
     if (typeof found === 'string') {
       setProblem(found === 'wrongPin' ? t('common.validation.pinInvalid') : t('patient.home.searchEmpty'));
@@ -48,12 +56,15 @@ export const SearchForm: React.FC<SearchFormProps> = ({ place, onSearch }) => {
   const searchHere = async () => {
     setIsLocationMissing(false);
     setProblem(null);
+    const turn = Symbol();
+    waiting.current = turn;
     const { isSuccess } = await myPlace.refetch();
+    if (waiting.current !== turn) return;
     setIsLocationMissing(!isSuccess);
     if (!isSuccess) return;
     setTyped('');
     setIsTyping(false);
-    onSearch('here');
+    newestSearch.current('here');
   };
 
   return (
@@ -64,6 +75,7 @@ export const SearchForm: React.FC<SearchFormProps> = ({ place, onSearch }) => {
         value={typed}
         error={problem}
         onChange={(text) => {
+          waiting.current = null;
           setTyped(text);
           setIsTyping(true);
           setProblem(null);

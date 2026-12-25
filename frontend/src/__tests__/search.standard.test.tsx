@@ -255,6 +255,81 @@ describe('P2: results', () => {
   });
 });
 
+describe('after the code review', () => {
+  /** The browser finds the person only when the test says so. */
+  const stubSlowLocation = () => {
+    let arrive!: () => void;
+    const getCurrentPosition = (ok: (p: unknown) => void) => {
+      arrive = () => ok({ coords: { latitude: 22.5, longitude: 88.3 } });
+    };
+    vi.stubGlobal('navigator', Object.create(navigator, { geolocation: { value: { getCurrentPosition } } }));
+    return () => arrive();
+  };
+
+  it('does not leave a newer search when the location arrives late', async () => {
+    const arrive = stubSlowLocation();
+    app = await openApp('/');
+    await app.press(app.button(en['patient.home.detectLocation']));
+    await search('700029');
+    await see('Test Clinic 1');
+    arrive();
+    await app.until(() => expect(app.button(en['patient.home.detectLocation'])).toBeTruthy());
+    expect(app.query()).toBe('?q=700029');
+  });
+
+  it('keeps the filters that were chosen while the location was on its way', async () => {
+    const arrive = stubSlowLocation();
+    app = await openApp('/search?q=700029');
+    await see('Test Clinic 1');
+    await app.press(app.button(en['patient.home.detectLocation']));
+    await app.press(app.button(en['ui.filter.open']));
+    await app.choose(select(en['patient.filter.fee']), '300');
+    await app.press(app.button(en['ui.filter.apply']));
+    arrive();
+    await app.until(() => expect(app.query()).toBe('?near=me&maxFee=300'));
+  });
+
+  it.each(['date=' + TODAY, 'date=soon', ''])('says that a time is not free any more, and leads back to the doctor (%s)', async (date) => {
+    handlers['/public/doctors/dr-test/slots'] = (query) => (/^\d{4}-\d\d-\d\d$/.test(query.get('date') ?? '') ? Response.json([]) : refuse(422, 'VALIDATION_FAILED'));
+    app = await openApp(`/clinics/clinic-1/doctors/dr-test/book/gone?${date}`);
+    await see(en['patient.booking.notFree']);
+    await app.press(app.button(en['patient.booking.backToDoctor']));
+    expect(app.address()).toBe('/clinics/clinic-1/doctors/dr-test');
+  });
+
+  it('reads a PIN code in Hindi and Bengali digits', async () => {
+    app = await openApp('/');
+    await search('७०००२९');
+    expect(app.query()).toBe('?q=700029');
+    await search('৫৬০০৩৪');
+    expect(app.query()).toBe('?q=560034');
+  });
+
+  it('shows 112 for a warning sign also when the specialties cannot be loaded', async () => {
+    handlers['/categories'] = () => refuse(403, 'FORBIDDEN');
+    app = await openApp('/');
+    await app.type(app.field(en['patient.helper.label']), 'chest pain');
+    await app.press(app.button(en['patient.helper.button']));
+    expect(app.element.querySelector('a[href="tel:112"]')).toBeTruthy();
+    await app.type(app.field(en['patient.helper.label']), 'tooth');
+    await app.press(app.button(en['patient.helper.button']));
+    expect(app.text()).not.toContain(en['patient.helper.noMatch']);
+  });
+
+  it('says that every review is hidden', async () => {
+    handlers['/public/doctors/dr-test'] = () => Response.json(doctor({ ratingCount: 2 }));
+    app = await openApp('/clinics/clinic-1/doctors/dr-test');
+    await see(en['patient.doctor.allHidden']);
+  });
+
+  it('keeps only digits and plus in the phone link of a doctor', async () => {
+    handlers['/public/doctors/dr-test'] = () => Response.json(doctor({ contactNumber: '+91 00000-00001;x' }));
+    app = await openApp('/clinics/clinic-1/doctors/dr-test');
+    await see('REG-77');
+    expect(app.element.querySelector('a[href="tel:+910000000001"]')).toBeTruthy();
+  });
+});
+
 describe('P3: clinic', () => {
   it('shows the address, a call button, a map link and the doctors, and opens a doctor', async () => {
     app = await openApp('/clinics/clinic-1');
@@ -309,6 +384,8 @@ describe('P4: doctor', () => {
 
     await app.press(days[3]);
     await see(en['ui.slots.none']);
+    // The first free day is before this one, so it is not the next one.
+    expect(app.text()).not.toContain('Next free day');
     await app.press(days[2]);
     await app.until(() => expect(app.button('09:30 am')).toBeTruthy());
     await app.press(app.button('09:30 am'));

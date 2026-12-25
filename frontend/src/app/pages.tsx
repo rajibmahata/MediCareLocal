@@ -13,7 +13,7 @@ import { useChosenSlot, useClinic, useDoctor } from '../features/search/hooks';
 import { ResultsScreen } from '../features/search/ResultsScreen';
 import { readSearch, writeSearch, type Search } from '../features/search/searchAddress';
 import { EmptyState, ErrorState, LoadingCards } from '../shared/components/ScreenState';
-import { indiaDay } from '../shared/day';
+import { indiaDay, isDay } from '../shared/day';
 import { useI18n } from '../shared/i18n/useI18n';
 import { Loaded } from '../shared/query/Loaded';
 import { useSession } from '../shared/session/session';
@@ -25,8 +25,11 @@ import { paths } from './paths';
 /** Goes to the page before this one, or to another one when the person came here from outside. */
 function useBack(otherwise: string): () => void {
   const navigate = useNavigate();
-  const { key } = useLocation();
-  return () => void (key === 'default' ? navigate(otherwise, { replace: true }) : navigate(-1));
+  return () => {
+    // The router counts the pages of the app in this tab. The first one has nothing of the app before it.
+    const { idx } = (window.history.state ?? {}) as { idx?: number };
+    void (idx ? navigate(-1) : navigate(otherwise, { replace: true }));
+  };
 }
 
 const searchPath = (search: Search) => `${paths.search}?${writeSearch(search)}`;
@@ -47,11 +50,14 @@ export const HomePage: React.FC = () => {
 
 export const SearchPage: React.FC = () => {
   const [address] = useSearchParams();
+  const { pathname, search: query } = useLocation();
   const navigate = useNavigate();
+  // The same search again is not a new page, or the back button would seem to do nothing.
+  const open = (path: string) => void navigate(path, { replace: path === pathname + query });
   return (
     <ResultsScreen
       search={readSearch(address)}
-      onSearch={(search) => void navigate(searchPath(search))}
+      onSearch={(search) => open(searchPath(search))}
       onOpenClinic={(slug) => void navigate(paths.clinic(slug))}
     />
   );
@@ -92,6 +98,18 @@ export const DoctorPage: React.FC = () => {
   );
 };
 
+/** The time of an address that is not in the list of free times, or not a time at all. */
+const NotFreeTime: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+  const { t } = useI18n();
+  return (
+    <EmptyState
+      title={t('patient.booking.notFree')}
+      text={t('patient.booking.notFreeHelp')}
+      action={{ label: t('patient.booking.backToDoctor'), onPress: onBack }}
+    />
+  );
+};
+
 export const BookingPage: React.FC = () => {
   const { clinicSlug = '', doctorSlug = '', slotId = '' } = useParams();
   const [search] = useSearchParams();
@@ -99,11 +117,13 @@ export const BookingPage: React.FC = () => {
   const back = useBack(paths.doctor(clinicSlug, doctorSlug));
   const doctorQuery = useDoctor(doctorSlug);
   const clinic = doctorQuery.data?.clinics?.find((one) => one.slug === clinicSlug);
-  const slotQuery = useChosenSlot(clinic ? { doctorSlug, clinicId: clinic.id, date: search.get('date') ?? '' } : null, slotId);
+  const date = search.get('date') ?? '';
+  const slotQuery = useChosenSlot(clinic && isDay(date) ? { doctorSlug, clinicId: clinic.id, date } : null, slotId);
   return (
     <Loaded query={doctorQuery}>
       {(doctor) => {
         if (!clinic) return <NotFoundPage />;
+        if (!isDay(date)) return <NotFreeTime onBack={back} />;
         return (
           <Loaded query={slotQuery}>
             {(slot) =>
@@ -116,7 +136,7 @@ export const BookingPage: React.FC = () => {
                   onBookingSuccess={() => void navigate(paths.bookings, { replace: true })}
                 />
               ) : (
-                <NotFoundPage />
+                <NotFreeTime onBack={back} />
               )
             }
           </Loaded>

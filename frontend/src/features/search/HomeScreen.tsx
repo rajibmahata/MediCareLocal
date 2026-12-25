@@ -95,7 +95,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onSearch, onOpenMyBookin
         </Loaded>
       </section>
 
-      {categories.data && <SpecialtyHelper categories={categories.data} onChoose={choose} />}
+      <SpecialtyHelper categories={categories.data} onChoose={choose} />
 
       <div className="grid gap-2 sm:grid-cols-2">
         <Shortcut icon={Ticket} title={t('app.menu.myBookings')} about={t('patient.home.bookingsAbout')} onOpen={onOpenMyBookings} />

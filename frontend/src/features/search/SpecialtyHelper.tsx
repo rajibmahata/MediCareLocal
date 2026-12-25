@@ -8,7 +8,8 @@ import { useI18n } from '../../shared/i18n/useI18n';
 import type { Category } from './data';
 
 interface SpecialtyHelperProps {
-  categories: Category[];
+  /** Empty while they are loading, or when that failed. The warning signs work without them. */
+  categories: Category[] | undefined;
   onChoose: (categoryId: string) => void;
 }
 
@@ -17,7 +18,7 @@ export const SpecialtyHelper: React.FC<SpecialtyHelperProps> = ({ categories, on
   const { t, language } = useI18n();
   const [text, setText] = useState('');
   const [result, setResult] = useState<SpecialtySuggestion | null>(null);
-  const category = categories.find((c) => c.id === result?.categoryId);
+  const category = categories?.find((c) => c.id === result?.categoryId);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,7 +76,7 @@ export const SpecialtyHelper: React.FC<SpecialtyHelperProps> = ({ categories, on
           </div>
         )}
         {result && !category && !result.urgent && (
-          <p className="rounded-card border border-outline-variant bg-surface-container-low p-3">{t('patient.helper.noMatch')}</p>
+          <p className="rounded-card border border-outline-variant bg-surface-container-low p-3">{!categories && result.categoryId ? t('ui.error.help') : t('patient.helper.noMatch')}</p>
         )}
       </div>
 

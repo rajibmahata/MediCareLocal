@@ -44,9 +44,9 @@ export function writeSearch({ place, filters }: Search): string {
   return address.toString();
 }
 
-/** What people type: "700 029" is a PIN code, "70002" is a wrong one, and words are the name of an area. */
+/** What people type: "700 029" is a PIN code, "70002" is a wrong one, and words are the name of an area. Hindi and Bengali digits count too. */
 export function readPlace(typed: string): { text: string; kind: 'pinCode' | 'area' } | 'wrongPin' | 'tooShort' {
-  const text = typed.trim();
+  const text = typed.trim().replace(/[०-९০-৯]/g, (digit) => String((digit.charCodeAt(0) - 0x0966) % 0x80));
   const digits = text.replace(/[\s-]/g, '');
   if (/^\d+$/.test(digits)) return /^[1-9]\d{5}$/.test(digits) ? { text: digits, kind: 'pinCode' } : 'wrongPin';
   return text.length >= 2 && /\p{L}/u.test(text) ? { text, kind: 'area' } : 'tooShort';

@@ -84,6 +84,35 @@ test('every screen has an address, and the back button works', async ({ page }) 
 });
 
 // QA-MIG-02
+test('the back button of the app works after a direct link, and never gets stuck', async ({ page }) => {
+  await page.goto('/');
+  await page.goto('/search?q=560034');
+  await page.getByRole('button', { name: 'Demo Family Clinic' }).click();
+  await page.getByRole('button', { name: 'Dr. Bina Demo' }).click();
+  await expect(page).toHaveURL(/\/doctors\//);
+  const link = page.url();
+
+  // A new tab has no page before this one.
+  const tab = await page.context().newPage();
+  await tab.goto(link);
+  const back = tab.getByRole('button', { name: 'Back', exact: true });
+  await tab.getByRole('button', { name: /^Demo Hill Road Clinic/ }).click();
+  await expect(tab.getByRole('button', { name: 'Demo Hill Road Clinic', exact: true })).toBeVisible();
+  await back.click();
+  await expect(tab.getByRole('heading', { name: 'Demo Hill Road Clinic', level: 2 })).toBeVisible();
+  await back.click();
+  await expect(tab).toHaveURL('/');
+});
+
+test('the same search again adds no page to go back to', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /560034/ }).click();
+  await expect(page).toHaveURL('/search?q=560034');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+});
+
 test('a visitor books from an empty form and then sees only that booking', async ({ page }) => {
   await expect(page.getByText('Every person and clinic here is invented')).toBeVisible();
   await page.getByRole('button', { name: 'My bookings', exact: true }).click();

@@ -108,7 +108,7 @@ test('a person can filter the clinics and choose a time by keyboard', async ({ p
 test('a language chosen by hand stays after a reload and when the location changes', async ({ page, context }) => {
   await page.goto('/');
   await page.getByLabel('Language').selectOption('bn');
-  await expect(page.getByRole('button', { name: texts.bn['app.menu.findCare'] })).toBeVisible();
+  await expect(page.getByRole('button', { name: texts.bn['app.menu.findCare'], exact: true })).toBeVisible();
 
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 28.61, longitude: 77.21 });
@@ -117,7 +117,7 @@ test('a language chosen by hand stays after a reload and when the location chang
 
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
-  await expect(page.getByRole('button', { name: texts.bn['app.menu.findCare'] })).toBeVisible();
+  await expect(page.getByRole('button', { name: texts.bn['app.menu.findCare'], exact: true })).toBeVisible();
 });
 
 test.describe('a browser in Hindi', () => {
