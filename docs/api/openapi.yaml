@@ -496,20 +496,27 @@ paths:
     get:
       tags: [bookings]
       operationId: listMyBookings
+      summary: The visits of the caller, also past and cancelled ones, with the latest visit first
       x-policy: patient
       parameters: [{ $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }]
       responses:
         '200': { description: Own bookings, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Booking' } }, nextCursor: { type: [string, 'null'] } } } } } }
+        '422': { $ref: '#/components/responses/Error' }
     post:
       tags: [bookings]
       operationId: confirmBooking
+      summary: Turns a hold into a booking with a serial number. The same Idempotency-Key gives the same booking, and never a second one
       x-policy: patient
       parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [slotId, holdToken, bookingFor], properties: { slotId: { type: string }, holdToken: { type: string }, bookingFor: { type: string, enum: [SELF, FAMILY] } } } } } }
       responses:
         '201': { description: Confirmed, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } } }
-        '409': { $ref: '#/components/responses/Error' }
-        '410': { $ref: '#/components/responses/Error' }
+        '400': { description: 'The request cannot be read, or has a field that is not in the contract', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: The account of this patient is closed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'HOLD_INVALID when the token does not hold this slot, also some time after the hold has expired. SLOT_UNAVAILABLE when the visit has started or can no longer be booked. BOOKING_LIMIT_REACHED when the patient has too many upcoming bookings', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '410': { description: HOLD_EXPIRED, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'The Idempotency-Key is missing, or was used for another booking', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/Error' }
   /bookings/{bookingId}/cancel:
     post:
       tags: [bookings]

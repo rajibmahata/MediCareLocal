@@ -537,8 +537,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The visits of the caller, also past and cancelled ones, with the latest visit first */
         get: operations["listMyBookings"];
         put?: never;
+        /** Turns a hold into a booking with a serial number. The same Idempotency-Key gives the same booking, and never a second one */
         post: operations["confirmBooking"];
         delete?: never;
         options?: never;
@@ -2679,6 +2681,7 @@ export interface operations {
                     };
                 };
             };
+            422: components["responses"]["Error"];
         };
     };
     confirmBooking: {
@@ -2710,8 +2713,52 @@ export interface operations {
                     "application/json": components["schemas"]["Booking"];
                 };
             };
-            409: components["responses"]["Error"];
-            410: components["responses"]["Error"];
+            /** @description The request cannot be read, or has a field that is not in the contract */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account of this patient is closed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description HOLD_INVALID when the token does not hold this slot, also some time after the hold has expired. SLOT_UNAVAILABLE when the visit has started or can no longer be booked. BOOKING_LIMIT_REACHED when the patient has too many upcoming bookings */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description HOLD_EXPIRED */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Idempotency-Key is missing, or was used for another booking */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["Error"];
         };
     };
     cancelBooking: {

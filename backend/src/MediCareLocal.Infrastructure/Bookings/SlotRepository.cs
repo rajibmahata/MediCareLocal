@@ -1,4 +1,5 @@
 using MediCareLocal.Application.Bookings;
+using MediCareLocal.Domain.Bookings;
 using MediCareLocal.Domain.Clinics;
 using MediCareLocal.Domain.Doctors;
 using MediCareLocal.Infrastructure.Clinics;
@@ -109,6 +110,62 @@ internal sealed class SlotRepository(IMongoDatabase database, MongoSession sessi
         return opened.MatchedCount == 1;
     }
 
+    public async Task<BookedSlot?> BookAsync(
+        string slotId, string tokenHash, string bookingId, DateTime now, CancellationToken cancellationToken)
+    {
+        if (!ObjectId.TryParse(slotId, out var id))
+        {
+            return null;
+        }
+
+        var booked = await _slots.FindOneAndUpdateAsync<SlotDocument>(
+            session.ForWrite(),
+            slot => slot.Id == id && slot.Status == SlotStatus.Held && slot.HoldTokenHash == tokenHash && slot.HoldExpiresAt > now && slot.StartAt > now,
+            Builders<SlotDocument>.Update
+                .Set(slot => slot.Status, SlotStatus.Booked)
+                .Set(slot => slot.BookingId, ObjectId.Parse(bookingId))
+                .Unset(slot => slot.HoldTokenHash)
+                .Unset(slot => slot.HoldExpiresAt)
+                .Set(slot => slot.UpdatedAt, now),
+            cancellationToken: cancellationToken);
+        return booked is null
+            ? null
+            : new BookedSlot(
+                slotId,
+                booked.SessionId.ToString(),
+                booked.ClinicId.ToString(),
+                booked.DoctorId.ToString(),
+                ScheduleText.ToDate(booked.ServiceDate),
+                booked.StartAt);
+    }
+
+    public async Task<HoldProblem> WhyNotBookedAsync(string slotId, string tokenHash, DateTime now, CancellationToken cancellationToken)
+    {
+        if (!ObjectId.TryParse(slotId, out var id))
+        {
+            return HoldProblem.Invalid;
+        }
+
+        var held = await _slots
+            .Find(session.ForRead(), slot => slot.Id == id && slot.Status == SlotStatus.Held && slot.HoldTokenHash == tokenHash)
+            .Project(slot => new { slot.HoldExpiresAt })
+            .FirstOrDefaultAsync(cancellationToken);
+        return held is null ? HoldProblem.Invalid
+            : held.HoldExpiresAt <= now ? HoldProblem.Expired
+            : HoldProblem.Started;
+    }
+
+    public async Task<bool> FreeBookedAsync(string slotId, string bookingId, CancellationToken cancellationToken)
+    {
+        var (id, owner) = (ObjectId.Parse(slotId), ObjectId.Parse(bookingId));
+        var freed = await _slots.UpdateOneAsync(
+            session.ForWrite(),
+            slot => slot.Id == id && slot.Status == SlotStatus.Booked && slot.BookingId == owner,
+            Open(time.GetUtcNow().UtcDateTime),
+            cancellationToken: cancellationToken);
+        return freed.MatchedCount == 1;
+    }
+
     public async Task<IReadOnlyList<string>> FreeExpiredAsync(DateTime now, int most, CancellationToken cancellationToken)
     {
         var expired = await _slots.Find(session.ForRead(), SlotFilters.ExpiredAt(now))
@@ -133,5 +190,6 @@ internal sealed class SlotRepository(IMongoDatabase database, MongoSession sessi
         .Set(slot => slot.Status, SlotStatus.Open)
         .Unset(slot => slot.HoldTokenHash)
         .Unset(slot => slot.HoldExpiresAt)
+        .Unset(slot => slot.BookingId)
         .Set(slot => slot.UpdatedAt, now);
 }

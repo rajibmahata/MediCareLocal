@@ -10,6 +10,7 @@ using MediCareLocal.Infrastructure.Clinics;
 using MediCareLocal.Infrastructure.Doctors;
 using MediCareLocal.Infrastructure.Privacy;
 using MediCareLocal.Infrastructure.Schedules;
+using MediCareLocal.IntegrationTests.Bookings;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MongoDB.Driver.GeoJsonObjectModel;
@@ -252,6 +253,28 @@ internal static class TenantCases
             };
             return new TenantAttempt(link, session);
         }),
+
+        new("listMyBookings", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            await SaveClinic(database, owner);
+            await SaveDoctor(database, owner.DoctorId);
+            var booking = await BookingData.SaveBooking(database, owner);
+            return new TenantAttempt(booking.Id.ToString(), new HttpRequestMessage(HttpMethod.Get, "/api/v1/bookings"));
+        }),
+
+        // The hold token is the proof for the slot, so the booking belongs to the patient who sends it.
+        new("confirmBooking", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            await SaveActiveLink(database, owner);
+            await BookingData.SavePatient(database, owner.PatientId);
+            var (slotId, token) = await BookingData.SaveHeldSlot(database, owner);
+            var confirm = new HttpRequestMessage(HttpMethod.Post, "/api/v1/bookings")
+            {
+                Content = JsonContent.Create(new { slotId, holdToken = token, bookingFor = "SELF" }),
+            };
+            confirm.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            return new TenantAttempt(owner.PatientId, confirm);
+        }),
     ];
 
     /// <summary>Endpoints that need no case, each with the reason. Keep it short: every line is a place that nobody checks.</summary>
@@ -263,11 +286,18 @@ internal static class TenantCases
     /// <summary>In India, as text.</summary>
     private static string Tomorrow => ScheduleText.Of(IndiaTime.DateOf(DateTime.UtcNow).AddDays(1));
 
-    private static async Task<string> SaveActiveLink(IMongoDatabase database, TenantOwner owner)
+    /// <summary>A verified doctor who works at an active clinic, so that patients can book.</summary>
+    internal static async Task<string> SaveActiveLink(IMongoDatabase database, TenantOwner owner)
     {
         await SaveClinic(database, owner, ClinicStatus.Active);
         await SaveDoctor(database, owner.DoctorId);
-        return await SaveLink(database, owner.ClinicId, owner.DoctorId, AffiliationStatus.Active);
+
+        // Two patients share the doctor and the clinic, and there is one link for a pair.
+        var (clinic, doctor) = (ObjectId.Parse(owner.ClinicId), ObjectId.Parse(owner.DoctorId));
+        var there = await database.GetCollection<AffiliationDocument>(AffiliationDocument.Collection)
+            .Find(link => link.ClinicId == clinic && link.DoctorId == doctor)
+            .FirstOrDefaultAsync(TestContext.Current.CancellationToken);
+        return there?.Id.ToString() ?? await SaveLink(database, owner.ClinicId, owner.DoctorId, AffiliationStatus.Active);
     }
 
     private static async Task<ConsentDocument> SaveConsent(IMongoDatabase database, TenantOwner owner)

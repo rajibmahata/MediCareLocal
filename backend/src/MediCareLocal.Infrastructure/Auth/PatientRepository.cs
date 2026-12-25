@@ -21,19 +21,15 @@ internal sealed class PatientRepository(IMongoDatabase database, MongoSession se
         return ids.Count == 0 ? null : ids[0].ToString();
     }
 
-    public async Task<Patient?> FindAsync(string id, CancellationToken cancellationToken)
-    {
-        if (!ObjectId.TryParse(id, out var patientId))
-        {
-            return null;
-        }
+    public async Task<Patient?> FindAsync(string id, CancellationToken cancellationToken) =>
+        ObjectId.TryParse(id, out var patientId)
+            ? ToPatient(await _patients.Find(session.ForRead(), patient => patient.Id == patientId).SingleOrDefaultAsync(cancellationToken))
+            : null;
 
-        var found = await _patients.Find(session.ForRead(), patient => patient.Id == patientId).SingleOrDefaultAsync(cancellationToken);
-        return found is null
-            ? null
-            : new Patient(
-                id, found.Name, found.Email, found.Phone, found.PhoneVerifiedAt, found.Locale, found.AdultConfirmedAt, found.Status);
-    }
+    public async Task<Patient?> ReadAsync(string id, CancellationToken cancellationToken) =>
+        ObjectId.TryParse(id, out var patientId)
+            ? ToPatient(await _patients.Find(patient => patient.Id == patientId).SingleOrDefaultAsync(cancellationToken))
+            : null;
 
     public Task SaveAsync(Patient patient, CancellationToken cancellationToken)
     {
@@ -67,6 +63,11 @@ internal sealed class PatientRepository(IMongoDatabase database, MongoSession se
             },
             cancellationToken: cancellationToken);
     }
+
+    private static Patient? ToPatient(PatientDocument? found) => found is null
+        ? null
+        : new Patient(
+            found.Id.ToString(), found.Name, found.Email, found.Phone, found.PhoneVerifiedAt, found.Locale, found.AdultConfirmedAt, found.Status);
 }
 
 internal sealed class PatientDocument

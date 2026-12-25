@@ -1,3 +1,4 @@
+using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Notifications;
 using MediCareLocal.Application.Results;
 using MediCareLocal.Application.Transactions;
@@ -40,7 +41,6 @@ internal sealed class TestWorker : IAsyncDisposable
             .AddNotificationDelivery()
             .AddCertificateCleaning()
             .AddScoped<ICaller, TestDatabase.TestCaller>()
-            .AddScoped(typeof(INotificationPlanner), planner ?? typeof(TestBookingPlanner))
             .Configure<NotificationQueueOptions>(options =>
             {
                 options.Queue = name;
@@ -49,6 +49,15 @@ internal sealed class TestWorker : IAsyncDisposable
                 options.PollEvery = TimeSpan.FromMilliseconds(50);
                 options.RecoverAfter = TimeSpan.FromMilliseconds(500);
             });
+        planner ??= typeof(TestBookingPlanner);
+        if (planner != typeof(BookingConfirmedPlanner))
+        {
+            // An event has one planner, so this one takes the place of the real one.
+            var real = builder.Services.Single(service => service.ImplementationType == typeof(BookingConfirmedPlanner));
+            builder.Services.Remove(real);
+            builder.Services.AddScoped(typeof(INotificationPlanner), planner);
+        }
+
         if (sender is not null)
         {
             builder.Services.RemoveAll<INotificationSender>()

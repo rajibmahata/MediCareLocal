@@ -21,7 +21,6 @@ public static class LoginSetup
         services.AddSingleton<IAccessTokens, AccessTokens>();
         services.AddScoped<IOtpRepository, OtpRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-        services.AddScoped<IPatientRepository, PatientRepository>();
         services.AddSingleton<IOtpSender, OtpSender>();
         return services;
     }
