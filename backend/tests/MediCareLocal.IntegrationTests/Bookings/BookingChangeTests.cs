@@ -368,6 +368,22 @@ public sealed class BookingChangeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Confirm_WithTheKeyOfAMove_IsRefused()
+    {
+        var (id, _) = await Booked();
+        var (slotId, token) = await Held();
+        var key = Guid.NewGuid().ToString();
+        using var moved = await Reschedule(id, slotId, token, key);
+        Assert.Equal(HttpStatusCode.Created, moved.StatusCode);
+        var before = await Snapshot();
+
+        using var response = await Confirm(slotId, token, key: key);
+
+        await ApiErrorTests.ReadError(response, HttpStatusCode.UnprocessableEntity, "VALIDATION_FAILED");
+        Assert.Equal(before, await Snapshot());
+    }
+
+    [Fact]
     public async Task Reschedule_ToTwoTimesAtOnce_MovesOnce()
     {
         var (id, _) = await Booked();
@@ -471,6 +487,26 @@ public sealed class BookingChangeTests : IAsyncLifetime
         await BookingData.SavePatient(_database, other);
         using var otherPhone = await Confirm(slotId, token, patient: other);
         Assert.Equal(HttpStatusCode.Created, otherPhone.StatusCode);
+    }
+
+    [Fact]
+    public async Task TheDailyLimit_WithOneBookingLeft_LetsOneOfManyThrough_WhenTheyArriveAtOnce()
+    {
+        var (id, _) = await Booked();
+        var nine = new BsonArray(Enumerable.Repeat((BsonValue)DateTime.UtcNow.AddHours(-1), 9));
+        await _database.GetCollection<BsonDocument>("otpSendLimits").UpdateManyAsync(
+            new BsonDocument(), Builders<BsonDocument>.Update.Set("sentAt", nine), cancellationToken: Cancel);
+        var slots = new[] { await Held(), await Held(), await Held(), await Held() };
+
+        // One of them moves the first booking, because a move uses the same limit.
+        var answers = await AtOnce(
+            Enumerable.Range(0, slots.Length),
+            i => i == 0 ? Reschedule(id, slots[i].SlotId, slots[i].Token) : Confirm(slots[i].SlotId, slots[i].Token));
+
+        Assert.Single(answers, answer => answer.StatusCode == HttpStatusCode.Created);
+        Assert.Equal(3, answers.Count(answer => answer.StatusCode == HttpStatusCode.TooManyRequests));
+        Assert.Equal(2, (await All("bookings")).Count);
+        Assert.Equal(10, Assert.Single(await All("otpSendLimits"))["sentAt"].AsBsonArray.Count);
     }
 
     [Fact]

@@ -26,7 +26,7 @@ internal static class BookingData
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     /// <summary>The part of a link in a message that comes after <c>#token=</c>.</summary>
-    public static string LinkTokenOf(string bookingId) => $"{bookingId}.{Secrets.Hash("booking.link", bookingId)}";
+    public static string LinkTokenOf(string bookingId) => $"{bookingId}.{Secrets.Hash("booking.link", bookingId)[..32]}";
 
     public static Task SavePatient(IMongoDatabase database, string id, PatientStatus status = PatientStatus.Active, string? phone = null) =>
         database.GetCollection<PatientDocument>(PatientDocument.Collection).InsertOneAsync(
