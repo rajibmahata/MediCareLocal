@@ -12,6 +12,7 @@ using MediCareLocal.Infrastructure.Doctors;
 using MediCareLocal.Infrastructure.Privacy;
 using MediCareLocal.Infrastructure.Schedules;
 using MediCareLocal.IntegrationTests.Bookings;
+using MediCareLocal.IntegrationTests.Reviews;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MongoDB.Driver.GeoJsonObjectModel;
@@ -318,6 +319,30 @@ internal static class TenantCases
             var booking = await BookingData.SaveBooking(database, owner, DateTime.UtcNow, BookingStatus.Done);
             var review = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/bookings/{booking.Id}/review") { Content = JsonContent.Create(new { rating = 5 }) };
             return new TenantAttempt(booking.Id.ToString(), review);
+        }),
+
+        new("listOwnReviews", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            await SaveActiveLink(database, owner);
+            var text = $"Text {EntityId.New()}";
+            var review = await ReviewData.Save(database, owner, text: text);
+            return new TenantAttempt(review.Id.ToString(), new HttpRequestMessage(HttpMethod.Get, "/api/v1/reviews"), text);
+        }),
+
+        new("replyToReview", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            await SaveActiveLink(database, owner);
+            var review = await ReviewData.Save(database, owner);
+            var reply = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/reviews/{review.Id}/reply") { Content = JsonContent.Create(new { text = "Thank you" }) };
+            return new TenantAttempt(review.Id.ToString(), reply);
+        }),
+
+        new("setReviewVisibility", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            await SaveActiveLink(database, owner);
+            var review = await ReviewData.Save(database, owner);
+            var hide = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/reviews/{review.Id}/visibility") { Content = JsonContent.Create(new { visible = false }) };
+            return new TenantAttempt(review.Id.ToString(), hide);
         }),
     ];
 

@@ -64,7 +64,7 @@
 
     { "id": "REV-01", "phase": 1, "title": "Submit a review", "agent": "backend-engineer", "deps": ["BOOK-05"], "docs": ["WORKFLOWS.md"], "qa": ["QA-REV-01"], "status": "done",
       "acceptance": ["Own DONE booking, once, within 30 days", "The review link (REVIEW_REQUEST) is sent for every way to DONE: the tap, the correction of a no-show and the day end. It waits until the 10 seconds to undo are over, and is not sent when the booking is no longer DONE", "Rating totals and rankScore change in the same transaction", "Public name is first name and last initial", "Withdrawing the consent public_review removes the text and keeps the rating, in SetConsentHandler"] },
-    { "id": "REV-02", "phase": 1, "title": "Reply, hide and show", "agent": "backend-engineer", "deps": ["REV-01"], "docs": ["WORKFLOWS.md", "DECISIONS.md"], "qa": ["QA-REV-02", "QA-REV-03"], "status": "todo",
+    { "id": "REV-02", "phase": 1, "title": "Reply, hide and show", "agent": "backend-engineer", "deps": ["REV-01"], "docs": ["WORKFLOWS.md", "DECISIONS.md"], "qa": ["QA-REV-02", "QA-REV-03"], "status": "done",
       "acceptance": ["Limit enforced by a conditional atomic update on the doctor", "Rating does not change on hide", "Profile returns the hidden count", "No delete endpoint", "The public list, GET /public/doctors/{slug}/reviews, shows only visible reviews of a visible doctor, and the reply"] },
 
     { "id": "PRIV-01", "phase": 1, "title": "Consent records", "agent": "backend-engineer", "deps": ["AUTH-01"], "docs": ["SECURITY_PRIVACY.md"], "qa": ["QA-PRIV-01", "QA-PRIV-02"], "status": "done",

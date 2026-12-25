@@ -34,7 +34,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | To do |
 | NOTIF-03 | Templates and reminders | backend-engineer | NOTIF-02, BOOK-06 | QA-NOTIF-03 | To do |
 | REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | Done |
-| REV-02 | Reply, hide and show | backend-engineer | REV-01 | QA-REV-02, QA-REV-03 | To do |
+| REV-02 | Reply, hide and show | backend-engineer | REV-01 | QA-REV-02, QA-REV-03 | Done |
 | PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | Done |
 | PRIV-02 | Export and erasure | backend-engineer | PRIV-01, REV-01, NOTIF-01 | QA-PRIV-03, QA-PRIV-04 | To do |
 | PRIV-03 | Practise the breach runbook | security-privacy-reviewer | OPS-01 | QA-PRIV-05 | To do |
@@ -293,11 +293,11 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### REV-02: Reply, hide and show
 
-- [ ] Limit enforced by a conditional atomic update on the doctor
-- [ ] Rating does not change on hide
-- [ ] Profile returns the hidden count
-- [ ] No delete endpoint
-- [ ] The public list, GET /public/doctors/{slug}/reviews, shows only visible reviews of a visible doctor, and the reply
+- [x] Limit enforced by a conditional atomic update on the doctor
+- [x] Rating does not change on hide
+- [x] Profile returns the hidden count
+- [x] No delete endpoint
+- [x] The public list, GET /public/doctors/{slug}/reviews, shows only visible reviews of a visible doctor, and the reply
 
 ### PRIV-01: Consent records
 
