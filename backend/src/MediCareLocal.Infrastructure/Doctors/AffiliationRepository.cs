@@ -1,4 +1,5 @@
 using MediCareLocal.Application.Doctors;
+using MediCareLocal.Domain.Clinics;
 using MediCareLocal.Domain.Doctors;
 using MediCareLocal.Infrastructure.Access;
 using MediCareLocal.Infrastructure.Auth;
@@ -100,6 +101,27 @@ internal sealed class AffiliationRepository(IMongoDatabase database, MongoSessio
         return clinic is null || doctor is null || login is null
             ? null
             : new LinkRequest(link.Status, clinic.Name, doctor.VerificationStatus, login.Id.ToString(), login.Email, doctor.ContactNumber);
+    }
+
+    public async Task<IReadOnlyList<ClinicContact>> ReadClinicsOfAsync(string doctorId, CancellationToken cancellationToken)
+    {
+        if (tenant.HasOwner)
+        {
+            throw new InvalidOperationException("Only the worker writes to the clinics of a doctor.");
+        }
+
+        var doctor = ObjectId.Parse(doctorId);
+        var ids = await _links.Find(link => link.DoctorId == doctor && link.Status == AffiliationStatus.Active)
+            .Project(link => link.ClinicId)
+            .Limit(MostLinksOfADoctor)
+            .ToListAsync(cancellationToken);
+        var filter = Builders<ClinicDocument>.Filter;
+        var clinics = await _clinics
+            .Find(filter.And(filter.In(clinic => clinic.Id, ids), filter.Eq(clinic => clinic.Status, ClinicStatus.Active)))
+            .Project(clinic => new { clinic.Id, clinic.Email })
+            .Limit(MostLinksOfADoctor)
+            .ToListAsync(cancellationToken);
+        return [.. clinics.Select(clinic => new ClinicContact(clinic.Id.ToString(), clinic.Email))];
     }
 
     public Task AddAsync(Affiliation affiliation, CancellationToken cancellationToken)

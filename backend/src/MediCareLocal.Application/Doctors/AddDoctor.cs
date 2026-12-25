@@ -32,7 +32,6 @@ public sealed record AddDoctor(
 
 internal sealed class AddDoctorValidator : AbstractValidator<AddDoctor>
 {
-    private const int LongestRegistration = 60;
     private const int LongestText = 120;
 
     public AddDoctorValidator()
@@ -44,17 +43,11 @@ internal sealed class AddDoctorValidator : AbstractValidator<AddDoctor>
         When(request => !string.IsNullOrWhiteSpace(request.Specialisation), () =>
             RuleFor(request => request.Specialisation!).MustBeLine(1, LongestText));
         RuleFor(request => request.ExperienceYears).MustBeYears();
-        RuleFor(request => request.RegistrationNumber!).Cascade(CascadeMode.Stop)
-            .Must(MedicalRegistration.IsGiven).WithErrorCode(nameof(ErrorCode.RegistrationNumberRequired)).WithMessage("Needed.")
-            .Must(number => IsShortLine(number, LongestRegistration)).WithMessage($"Up to {LongestRegistration} characters on one line.");
-        RuleFor(request => request.RegistrationCouncil).Cascade(CascadeMode.Stop)
-            .Must(MedicalRegistration.IsGiven).WithMessage("Needed.")
-            .Must(council => IsShortLine(council, LongestText)).WithMessage($"Up to {LongestText} characters on one line.");
+        RuleFor(request => request.RegistrationNumber!).MustBeRegistrationNumber();
+        RuleFor(request => request.RegistrationCouncil).MustBeCouncil();
         When(request => !string.IsNullOrWhiteSpace(request.ContactNumber), () =>
             RuleFor(request => request.ContactNumber!).MustBeIndianMobile());
     }
-
-    private static bool IsShortLine(string text, int longest) => text.Trim().Length <= longest && !text.Any(char.IsControl);
 }
 
 /// <summary>
@@ -83,10 +76,7 @@ public sealed class AddDoctorHandler(
     {
         if (Validator.Validate(request) is { IsValid: false } invalid)
         {
-            var error = invalid.ToError();
-            return invalid.Errors.Any(failure => failure.ErrorCode == nameof(ErrorCode.RegistrationNumberRequired))
-                ? error with { Code = ErrorCode.RegistrationNumberRequired, Message = "A doctor needs a registration number." }
-                : error;
+            return invalid.ToDoctorError();
         }
 
         var registration = MedicalRegistration.Of(request.RegistrationNumber, request.RegistrationCouncil)!;

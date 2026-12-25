@@ -4,7 +4,8 @@ namespace MediCareLocal.Application.Auth;
 
 /// <summary>
 /// Everything here takes part in the transaction of the unit of work, apart from
-/// <see cref="ReadApproversAsync"/> and <see cref="HasAcceptedInvitationAsync"/>, which are for messages.
+/// <see cref="ReadApproversAsync"/>, <see cref="HasAcceptedInvitationAsync"/> and <see cref="ReadAcceptedDoctorAsync"/>, which
+/// are for messages and for showing something.
 /// </summary>
 public interface IStaffUserRepository
 {
@@ -36,6 +37,9 @@ public interface IStaffUserRepository
 
     /// <summary>Whether the person with this email has opened the invitation to this clinic.</summary>
     Task<bool> HasAcceptedInvitationAsync(string email, string clinicId, CancellationToken cancellationToken);
+
+    /// <summary>The login of a doctor who has opened the invitation. Before that, nobody has proved that the email is right.</summary>
+    Task<StaffContact?> ReadAcceptedDoctorAsync(string doctorId, CancellationToken cancellationToken);
 }
 
 /// <summary>A class and not a record, because a record prints its values.</summary>

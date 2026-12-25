@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using MediCareLocal.Api.Http;
 using MediCareLocal.Application.Doctors;
@@ -61,7 +62,7 @@ public sealed record UpdateDoctorRequest(
 public sealed record DecideAffiliationRequest([property: JsonRequired] bool Accept);
 
 /// <summary>A doctor for the staff of a linked clinic and for admins. It is not the answer for the public.</summary>
-public sealed record DoctorResponse(
+public record DoctorResponse(
     string Id,
     string Name,
     string Slug,
@@ -88,6 +89,51 @@ public sealed record DoctorResponse(
         doctor.Status,
         doctor.StatusReason,
         doctor.HidesUsed);
+}
+
+/// <summary>
+/// As <see cref="AddDoctorRequest"/>, the registration number can be null here, so that a missing one gets its own
+/// error code.
+/// </summary>
+public sealed record CorrectRegistrationRequest(string Name, string? RegistrationNumber, string RegistrationCouncil)
+{
+    internal CorrectRegistration ToCommand() => new(Name, RegistrationNumber, RegistrationCouncil);
+}
+
+/// <summary>The action is needed. Without that, a missing one would be read as APPROVE.</summary>
+public sealed record DoctorDecisionRequest(
+    [property: JsonRequired][property: JsonConverter(typeof(UpperSnakeCaseEnum<DoctorAction>))] DoctorAction Action,
+    string? Reason = null,
+    string? ReviewVersion = null);
+
+/// <summary>The file has no address of its own. An admin gets it from <c>viewCertificate</c>.</summary>
+public sealed record CertificateInfo(
+    [property: AllowedValues(CertificateFile.Jpeg, CertificateFile.Png, CertificateFile.Pdf)] string ContentType, DateTime UploadedAt, DateTime? DeleteAfter)
+{
+    internal static CertificateInfo From(Certificate certificate) =>
+        new(certificate.ContentType, certificate.UploadedAt, certificate.DeleteAfter);
+}
+
+public sealed record DoctorReviewResponse(
+    DoctorResponse Doctor, bool HasAccepted, CertificateInfo? Certificate, DoctorResponse[] SameNumber, string ReviewVersion)
+{
+    internal static DoctorReviewResponse From(DoctorReview review) => new(
+        DoctorResponse.From(review.Doctor),
+        review.HasAccepted,
+        review.Certificate is { } certificate ? CertificateInfo.From(certificate) : null,
+        [.. review.SameNumber.Select(DoctorResponse.From)],
+        review.Version);
+}
+
+/// <summary>A doctor in the list of a clinic. The schedule of the doctor at this clinic is reached with the id of the link.</summary>
+public sealed record ClinicDoctorResponse : DoctorResponse
+{
+    private ClinicDoctorResponse(DoctorResponse doctor, string affiliationId)
+        : base(doctor) => AffiliationId = affiliationId;
+
+    public string AffiliationId { get; }
+
+    internal static ClinicDoctorResponse From(LinkedDoctor linked) => new(From(linked.Doctor), linked.AffiliationId);
 }
 
 /// <summary>A doctor for themselves, with the fields that only they can change.</summary>

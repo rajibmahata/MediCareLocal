@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using MediCareLocal.Api.Auth;
 using MediCareLocal.Api.Errors;
 using MediCareLocal.Api.RateLimiting;
@@ -15,12 +16,16 @@ namespace MediCareLocal.Api.Doctors;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DoctorController : ControllerBase
 {
+    // A little more than the largest certificate, so that one that is just too large gets a clear answer. Nginx has
+    // the same limit. The whole file stays in memory, because a temporary file would not be encrypted.
+    private const int LargestUploadBytes = 6 * 1024 * 1024;
+
     [HttpGet("clinic/doctors", Name = "listClinicDoctors")]
     [Authorize(Policies.ClinicStaff)]
-    [ProducesResponseType<DoctorResponse[]>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<DoctorResponse[]>> ListOfClinic(
+    [ProducesResponseType<ClinicDoctorResponse[]>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<ClinicDoctorResponse[]>> ListOfClinic(
         [FromServices] IDoctorRepository doctors, CancellationToken cancellationToken) =>
-        (await doctors.ReadOfClinicAsync(cancellationToken)).Select(DoctorResponse.From).ToArray();
+        (await doctors.ReadOfClinicAsync(cancellationToken)).Select(ClinicDoctorResponse.From).ToArray();
 
     [HttpPost("clinic/doctors", Name = "addDoctor")]
     [Authorize(Policies.ClinicAdmin)]
@@ -46,6 +51,26 @@ public sealed class DoctorController : ControllerBase
             : Accepted();
     }
 
+    [HttpPut("clinic/doctors/{doctorId}/certificate", Name = "uploadCertificate")]
+    [Authorize(Policies.ClinicAdmin)]
+    [EnableRateLimiting(RateLimitPolicies.Upload)]
+    [RequestSizeLimit(LargestUploadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = LargestUploadBytes, MemoryBufferThreshold = LargestUploadBytes)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> UploadCertificate(
+        string doctorId, [Required] IFormFile file, [FromServices] UploadCertificateHandler handler, CancellationToken cancellationToken)
+    {
+        using var content = new MemoryStream((int)file.Length);
+        await file.CopyToAsync(content, cancellationToken);
+        var result = await handler.HandleAsync(doctorId, content.GetBuffer().AsMemory(0, (int)content.Length), cancellationToken);
+        return result.IsSuccess ? NoContent() : new ErrorResult(result.Error);
+    }
+
     [HttpGet("doctor", Name = "getOwnDoctor")]
     [Authorize(Policies.Doctor)]
     [ProducesResponseType<OwnDoctorResponse>(StatusCodes.Status200OK)]
@@ -63,6 +88,22 @@ public sealed class DoctorController : ControllerBase
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<OwnDoctorResponse>> Update(
         UpdateDoctorRequest request, [FromServices] UpdateOwnDoctorHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(request.ToCommand(), cancellationToken);
+        return result.IsSuccess ? OwnDoctorResponse.From(result.Value) : new ErrorResult(result.Error);
+    }
+
+    [HttpPut("doctor/registration", Name = "correctRegistration")]
+    [Authorize(Policies.Doctor)]
+    [EnableRateLimiting(RateLimitPolicies.Correction)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType<OwnDoctorResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<OwnDoctorResponse>> CorrectRegistration(
+        CorrectRegistrationRequest request, [FromServices] CorrectRegistrationHandler handler, CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(request.ToCommand(), cancellationToken);
         return result.IsSuccess ? OwnDoctorResponse.From(result.Value) : new ErrorResult(result.Error);

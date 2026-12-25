@@ -1,4 +1,6 @@
 using FluentValidation;
+using FluentValidation.Results;
+using MediCareLocal.Application.Results;
 using MediCareLocal.Domain.Doctors;
 
 namespace MediCareLocal.Application.Doctors;
@@ -14,10 +16,31 @@ internal static class DoctorRules
     private const int MostLinks = 6;
     private const int LongestLabel = 40;
     private const int LongestUrl = 500;
+    private const int LongestRegistration = 60;
+    private const int LongestCouncil = 120;
 
     public static void MustBeLine<T>(this IRuleBuilderInitial<T, string> rule, int shortest, int longest) =>
         rule.Must(text => IsLine(text, longest) && text.Trim().Length >= shortest)
             .WithMessage($"{shortest} to {longest} characters on one line.");
+
+    public static void MustBeRegistrationNumber<T>(this IRuleBuilderInitial<T, string> rule) =>
+        rule.Cascade(CascadeMode.Stop)
+            .Must(MedicalRegistration.IsGiven).WithErrorCode(nameof(ErrorCode.RegistrationNumberRequired)).WithMessage("Needed.")
+            .Must(number => IsLine(number, LongestRegistration)).WithMessage($"Up to {LongestRegistration} characters on one line.");
+
+    public static void MustBeCouncil<T>(this IRuleBuilderInitial<T, string> rule) =>
+        rule.Cascade(CascadeMode.Stop)
+            .Must(MedicalRegistration.IsGiven).WithMessage("Needed.")
+            .Must(council => IsLine(council, LongestCouncil)).WithMessage($"Up to {LongestCouncil} characters on one line.");
+
+    /// <summary>A missing registration number has an error code of its own (BR-1).</summary>
+    public static Error ToDoctorError(this ValidationResult invalid)
+    {
+        var error = invalid.ToError();
+        return invalid.Errors.Any(failure => failure.ErrorCode == nameof(ErrorCode.RegistrationNumberRequired))
+            ? error with { Code = ErrorCode.RegistrationNumberRequired, Message = "A doctor needs a registration number." }
+            : error;
+    }
 
     public static void MustBeYears<T>(this IRuleBuilderInitial<T, int> rule) =>
         rule.InclusiveBetween(0, MostYears).WithMessage($"0 to {MostYears} years.");

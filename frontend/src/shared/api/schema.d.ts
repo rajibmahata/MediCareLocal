@@ -315,6 +315,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Saves the certificate of a doctor who works at this clinic, and replaces an older one. JPEG, PNG or PDF, at most 5 MB. A REJECTED doctor becomes PENDING */
         put: operations["uploadCertificate"];
         post?: never;
         delete?: never;
@@ -338,6 +339,23 @@ export interface paths {
         head?: never;
         /** Changes the fields that are sent. A CLOSED doctor cannot be changed */
         patch: operations["updateOwnDoctor"];
+        trace?: never;
+    };
+    "/doctor/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes what an admin compares with the certificate. A VERIFIED or REJECTED doctor becomes PENDING */
+        put: operations["correctRegistration"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/doctor/affiliations": {
@@ -381,10 +399,48 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["getWeeklyPattern"];
+        /** Replaces the weekly pattern. Its sessions of the next 30 days change at once, and the worker adds the later ones */
         put: operations["setWeeklyPattern"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/affiliations/{affiliationId}/days-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDaysOff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/affiliations/{affiliationId}/days-off/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliationId: components["parameters"]["AffiliationId"];
+                date: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** The doctor is not at this clinic on this date. Cancels its sessions there. Doing it twice changes nothing */
+        put: operations["addDayOff"];
+        post?: never;
+        /** Brings back the sessions of the weekly pattern on this date. Doing it twice changes nothing */
+        delete: operations["removeDayOff"];
         options?: never;
         head?: never;
         patch?: never;
@@ -397,8 +453,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The sessions of the own clinic or doctor, by time, also the cancelled ones. At most 62 days */
         get: operations["listSessions"];
         put?: never;
+        /** Adds a session for one date, also on a day off. Only the mode SLOT is accepted until decision D-01 is made */
         post: operations["createSession"];
         delete?: never;
         options?: never;
@@ -766,6 +824,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/doctors/{doctorId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What an admin needs for a decision, with other doctors who have the same registration number */
+        get: operations["reviewDoctor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/doctors/{doctorId}/decision": {
         parameters: {
             query?: never;
@@ -775,6 +850,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Verifies or rejects a PENDING doctor, suspends a VERIFIED one, or restores a SUSPENDED one */
         post: operations["decideDoctor"];
         delete?: never;
         options?: never;
@@ -789,7 +865,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every view writes an audit record */
+        /** Every view writes an audit record. The type of the file is in DoctorReview */
         get: operations["viewCertificate"];
         put?: never;
         post?: never;
@@ -978,7 +1054,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "RATE_LIMITED" | "PROFILE_REQUIRED" | "OTP_INVALID" | "LOGIN_FAILED" | "TOTP_REQUIRED" | "TOTP_SETUP_REQUIRED" | "LINK_INVALID" | "PASSWORD_LEAKED" | "REGISTRATION_NUMBER_REQUIRED" | "REASON_REQUIRED" | "INVALID_STATE_CHANGE" | "OWNER_NOT_CONFIRMED" | "SCHEDULE_OVERLAP" | "SESSION_IN_USE" | "SLOT_UNAVAILABLE" | "HOLD_INVALID" | "HOLD_EXPIRED" | "HOLD_LIMIT_REACHED" | "BOOKING_LIMIT_REACHED" | "REVIEW_NOT_ALLOWED" | "HIDE_LIMIT_REACHED" | "IN_USE" | "LAST_ROOT_ADMIN" | "FILE_NOT_ACCEPTED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "RATE_LIMITED" | "PROFILE_REQUIRED" | "OTP_INVALID" | "LOGIN_FAILED" | "TOTP_REQUIRED" | "TOTP_SETUP_REQUIRED" | "LINK_INVALID" | "PASSWORD_LEAKED" | "REGISTRATION_NUMBER_REQUIRED" | "REASON_REQUIRED" | "INVALID_STATE_CHANGE" | "OWNER_NOT_CONFIRMED" | "DOCTOR_NOT_CONFIRMED" | "CERTIFICATE_MISSING" | "SCHEDULE_OVERLAP" | "SESSION_IN_USE" | "SLOT_UNAVAILABLE" | "HOLD_INVALID" | "HOLD_EXPIRED" | "HOLD_LIMIT_REACHED" | "BOOKING_LIMIT_REACHED" | "REVIEW_NOT_ALLOWED" | "HIDE_LIMIT_REACHED" | "IN_USE" | "LAST_ROOT_ADMIN" | "FILE_NOT_ACCEPTED" | "INTERNAL_ERROR";
         Phone: string;
         PinCode: string;
         /** @enum {string} */
@@ -1153,6 +1229,12 @@ export interface components {
             registrationCouncil: string;
             contactNumber?: components["schemas"]["Phone"];
         };
+        RegistrationInput: {
+            name: string;
+            /** @description Has a letter or a digit */
+            registrationNumber: string;
+            registrationCouncil: string;
+        };
         DoctorPatch: {
             /** @description As Phone. An empty text removes it */
             contactNumber?: string;
@@ -1181,6 +1263,10 @@ export interface components {
             verificationStatus: "PENDING" | "VERIFIED" | "REJECTED" | "SUSPENDED" | "CLOSED";
             verificationReason?: string | null;
             hidesUsed?: number;
+        };
+        ClinicDoctor: components["schemas"]["Doctor"] & {
+            /** @description The link that the schedule of this doctor at this clinic belongs to */
+            affiliationId: string;
         };
         OwnDoctor: components["schemas"]["Doctor"] & {
             contactNumber?: string | null;
@@ -1241,6 +1327,7 @@ export interface components {
             endAt: string;
             /** @enum {string} */
             mode: "SLOT" | "TOKEN";
+            /** @description Needed for the mode SLOT */
             slotMinutes?: number;
             tokenLimit?: number;
         };
@@ -1367,6 +1454,30 @@ export interface components {
             action: "APPROVE" | "REJECT" | "SUSPEND" | "RESTORE";
             /** @description One line. Needed for REJECT and SUSPEND, and ignored otherwise */
             reason?: string;
+        };
+        DoctorDecision: {
+            /** @enum {string} */
+            action: "APPROVE" | "REJECT" | "SUSPEND" | "RESTORE";
+            /** @description One line. Needed for REJECT and SUSPEND, and ignored otherwise */
+            reason?: string;
+            /** @description From DoctorReview. Needed for APPROVE, so that nobody approves details that changed after they were read */
+            reviewVersion?: string;
+        };
+        DoctorReview: {
+            doctor: components["schemas"]["Doctor"];
+            /** @description The doctor has opened the invitation and accepted the privacy notice */
+            hasAccepted: boolean;
+            certificate: {
+                /** @enum {string} */
+                contentType: "image/jpeg" | "image/png" | "application/pdf";
+                /** Format: date-time */
+                uploadedAt: string;
+                /** Format: date-time */
+                deleteAfter?: string | null;
+            } | null;
+            /** @description At most 20 other doctors with this registration number at any council, because a council can be written in several ways */
+            sameNumber: components["schemas"]["Doctor"][];
+            reviewVersion: string;
         };
         Settings: {
             holdMinutes?: number;
@@ -1937,7 +2048,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Doctor"][];
+                    "application/json": components["schemas"]["ClinicDoctor"][];
                 };
             };
         };
@@ -2018,8 +2129,27 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            422: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the doctor is VERIFIED, SUSPENDED or CLOSED, or when the clinic is not ACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FILE_NOT_ACCEPTED when the content is not a JPEG, PNG or PDF, or is too large */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["Error"];
         };
     };
     getOwnDoctor: {
@@ -2069,6 +2199,51 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    correctRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationInput"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnDoctor"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description IN_USE when another doctor has this registration, INVALID_STATE_CHANGE when the doctor is SUSPENDED or CLOSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REGISTRATION_NUMBER_REQUIRED when the number is missing or blank, otherwise VALIDATION_FAILED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["Error"];
         };
     };
     listAffiliations: {
@@ -2130,6 +2305,29 @@ export interface operations {
             };
         };
     };
+    getWeeklyPattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliationId: components["parameters"]["AffiliationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The weekly pattern, by weekday and time */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionTemplate"][];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
     setWeeklyPattern: {
         parameters: {
             query?: never;
@@ -2154,7 +2352,108 @@ export interface operations {
                     "application/json": components["schemas"]["SessionTemplate"][];
                 };
             };
-            409: components["responses"]["Error"];
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else, or two lines overlap. SESSION_IN_USE when a session that ends has bookings */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    listDaysOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliationId: components["parameters"]["AffiliationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days off from today on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    addDayOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliationId: components["parameters"]["AffiliationId"];
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SESSION_IN_USE when a session of that date has bookings */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    removeDayOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliationId: components["parameters"]["AffiliationId"];
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, or never there */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else by now */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     listSessions: {
@@ -2178,6 +2477,7 @@ export interface operations {
                     "application/json": components["schemas"]["VisitSession"][];
                 };
             };
+            422: components["responses"]["Error"];
         };
     };
     createSession: {
@@ -2202,7 +2502,19 @@ export interface operations {
                     "application/json": components["schemas"]["VisitSession"];
                 };
             };
-            409: components["responses"]["Error"];
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     previewSessionChange: {
@@ -2945,6 +3257,29 @@ export interface operations {
             422: components["responses"]["Error"];
         };
     };
+    reviewDoctor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doctorId: components["parameters"]["DoctorId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Doctor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorReview"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
     decideDoctor: {
         parameters: {
             query?: never;
@@ -2956,7 +3291,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Decision"];
+                "application/json": components["schemas"]["DoctorDecision"];
             };
         };
         responses: {
@@ -2969,7 +3304,17 @@ export interface operations {
                     "application/json": components["schemas"]["Doctor"];
                 };
             };
-            409: components["responses"]["Error"];
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the status does not allow it or the details changed after the admin read them, DOCTOR_NOT_CONFIRMED when the doctor has not opened the invitation or not accepted the privacy notice, CERTIFICATE_MISSING when there is no certificate */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             422: components["responses"]["Error"];
         };
     };

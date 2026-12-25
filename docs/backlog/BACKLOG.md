@@ -20,10 +20,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | CLINIC-02 | Clinic approval, suspension and admin creation | backend-engineer | CLINIC-01 | QA-CLINIC-02 | Done |
 | DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | Done |
 | DOC-02 | Add doctor and link to clinics | backend-engineer | CLINIC-01, DOC-01 | QA-DOC-02, QA-DOC-04 | Done |
-| DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | To do |
+| DOC-03 | Certificate upload and verification | backend-engineer | DOC-02 | QA-DOC-03 | Done |
 | SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | To do |
 | SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | To do |
-| BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | To do |
+| BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | Done |
 | BOOK-02 | Hold a slot | backend-engineer | BOOK-01, AUTH-01 | QA-BOOK-02 | To do |
 | BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | To do |
 | BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | To do |
@@ -177,13 +177,13 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### DOC-03: Certificate upload and verification
 
-- [ ] Type checked by content, 5 MB limit, encrypted, random name
-- [ ] Admin only view, with an audit record
-- [ ] Verify or reject with reason
-- [ ] Deleted 30 days after the decision
-- [ ] Changing the registration number returns the doctor to PENDING
-- [ ] Verification is refused until the doctor has given the consent staff_account (D-20)
-- [ ] The admin sees other doctors with the same registration number, because a clinic can write the name of a council in another way
+- [x] Type checked by content, 5 MB limit, encrypted, random name
+- [x] Admin only view, with an audit record
+- [x] Verify or reject with reason
+- [x] Deleted 30 days after the decision
+- [x] Changing the registration number returns the doctor to PENDING
+- [x] Verification is refused until the doctor has given the consent staff_account (D-20)
+- [x] The admin sees other doctors with the same registration number, because a clinic can write the name of a council in another way
 
 ### SEARCH-01: Search by PIN, area or location
 
@@ -201,10 +201,10 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-01: Weekly pattern, sessions and slots
 
-- [ ] Pattern for each clinic, days off, one-time sessions
-- [ ] Worker creates 30 days ahead and can run twice safely
-- [ ] Overlap across clinics is refused, also for parallel requests
-- [ ] The mode field exists, and only SLOT is accepted
+- [x] Pattern for each clinic, days off, one-time sessions
+- [x] Worker creates 30 days ahead and can run twice safely
+- [x] Overlap across clinics is refused, also for parallel requests
+- [x] The mode field exists, and only SLOT is accepted
 
 ### BOOK-02: Hold a slot
 
@@ -240,10 +240,13 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Preview gives the number of affected bookings
 - [ ] Change, slots, bookings and events in one transaction
 - [ ] Refused while a patient is waiting or in progress
+- [ ] A session that is cancelled here gets the cancelReason BY_HAND, so that the worker does not create it again
+- [ ] A new weekly pattern or a day off can cancel sessions with bookings and flags them, instead of the SESSION_IN_USE of BOOK-01
 
 ### BOOK-07: Suspension flags future bookings
 
 - [ ] Suspending a clinic or doctor blocks open slots and flags bookings, and so does closing a clinic or doctor by withdrawing the consent, and ending the link between a doctor and a clinic
+- [ ] It raises scheduleVersion of each doctor first, so that no session is created at the same moment
 - [ ] Patients are told
 
 ### BOOK-08: Token queue mode and walk-in tokens
@@ -301,7 +304,9 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] A test fails when a new personal field is missing from export or erasure
 - [ ] Erasure list can be applied after a restore
 - [ ] Retention jobs of DATA_MODEL section 5
-- [ ] A period, set by the owner and the lawyer, after which closed clinics, registrations and invitations that nobody accepted are erased
+- [ ] Slots and sessions that are over or cancelled and never had a booking are deleted, after a period that the owner sets
+- [ ] sessionTemplates and daysOff of a doctor are part of export and erasure
+- [ ] A period, set by the owner and the lawyer, after which closed clinics, registrations and invitations that nobody accepted are erased, also the certificate of a doctor about whom no admin ever decided
 
 ### PRIV-03: Practise the breach runbook
 

@@ -28,6 +28,9 @@ internal sealed class DoctorDocument
     /// <summary>See <see cref="MedicalRegistration.Key"/>.</summary>
     public required string RegistrationKey { get; init; }
 
+    /// <summary>See <see cref="MedicalRegistration.NumberKey"/>.</summary>
+    public string? RegistrationNumberKey { get; init; }
+
     public string? ContactNumber { get; init; }
 
     public bool ContactPublic { get; init; }
@@ -48,6 +51,15 @@ internal sealed class DoctorDocument
 
     public string? VerificationReason { get; init; }
 
+    /// <summary>The latest decision of an admin. The four fields are empty until there is one.</summary>
+    public ObjectId? DecisionId { get; init; }
+
+    public DoctorAction? Decision { get; init; }
+
+    public ObjectId? DecidedBy { get; init; }
+
+    public DateTime? DecidedAt { get; init; }
+
     // The reviews change these four, and saving a doctor leaves them alone.
     public int RatingSum { get; init; }
 
@@ -58,6 +70,9 @@ internal sealed class DoctorDocument
     public int HideActionsUsed { get; init; }
 
     public double RankScore { get; init; }
+
+    /// <summary>Goes up with every change of a schedule, so that two changes at the same time collide.</summary>
+    public int ScheduleVersion { get; init; }
 
     public required DateTime CreatedAt { get; init; }
 

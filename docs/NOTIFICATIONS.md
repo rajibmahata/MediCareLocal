@@ -37,6 +37,8 @@ About the clinic events:
 - CLINIC_DECIDED is told only while it is the latest decision and the clinic still has that status.
 - The clinic gets both only after its owner has opened the invitation. Before that, nobody has proved that the email is theirs. The admin checks the phone for the approval, so a rejection sends no SMS. The SMS never holds the reason.
 
+DOCTOR_DECIDED goes to the doctor and to the ACTIVE clinics with an ACTIVE link. It is told only while it is the latest decision and the doctor still has that status, and never to a doctor who has not opened the invitation.
+
 ## 3. Starter templates in English
 
 Hindi and Bengali versions need a native reader before approval.
@@ -108,6 +110,26 @@ Hindi and Bengali versions need a native reader before approval.
 > Subject: A clinic waits for approval
 >
 > Hello, a clinic in PIN code {pinCode} waits for a decision. Please check it within 48 hours: {link}
+
+**doctor_verified, email to the doctor and the clinics**
+> Subject: {doctorName} is verified
+>
+> Hello, we have checked the registration of {doctorName}, and patients can now find the profile. {link}
+
+**doctor_rejected, email to the doctor and the clinics**
+> Subject: The registration of {doctorName} needs a correction
+>
+> Hello, we could not verify {doctorName} yet. Reason: {reason}. The doctor can correct the name and the registration, and the clinic can upload a new certificate: {link}
+
+**doctor_suspended, email to the doctor and the clinics**
+> Subject: {doctorName} is suspended
+>
+> Hello, patients cannot find {doctorName} at the moment. Reason: {reason}. See the details here: {link}
+
+**doctor_restored, email to the doctor and the clinics**
+> Subject: {doctorName} is live again
+>
+> Hello, {doctorName} is no longer suspended, and patients can find the profile again. {link}
 
 **staff_invited, email**
 > Subject: Your {productName} account

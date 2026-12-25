@@ -18,6 +18,15 @@ location /api/ {
     proxy_read_timeout 30s;
 }
 
+# Certificates of doctors. They pass through without a temporary file, because that would not be encrypted.
+location ~ ^/api/v1/(clinic|admin)/doctors/[^/]+/certificate$ {
+    set $api_upstream http://api:8080;
+    proxy_pass $api_upstream;
+    proxy_read_timeout 30s;
+    proxy_request_buffering off;
+    proxy_max_temp_file_size 0;
+}
+
 location / {
     set $web_upstream http://frontend:8080;
     proxy_pass $web_upstream;

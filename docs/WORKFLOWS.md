@@ -43,7 +43,8 @@ stateDiagram-v2
   [*] --> PENDING: clinic adds doctor with registration number
   PENDING --> VERIFIED: admin checks certificate
   PENDING --> REJECTED: mismatch, with reason
-  REJECTED --> PENDING: corrected
+  REJECTED --> PENDING: corrected, or new certificate
+  VERIFIED --> PENDING: name or registration changed
   VERIFIED --> SUSPENDED: admin action
   SUSPENDED --> VERIFIED: restored
   PENDING --> CLOSED: doctor withdraws consent
@@ -68,17 +69,34 @@ stateDiagram-v2
 1. The clinic enters the details and uploads the certificate. No registration number means the form cannot be saved. Only an ACTIVE clinic can add a doctor, because this sends a message to the doctor.
 2. If the registration number and council already exist, a link request goes to that doctor instead. The clinic learns nothing about the doctor, and what it typed is not used.
 3. A new doctor gets an invitation at once, sets a password, and gives the consent `staff_account` (decision D-20). If the invitation is lost or went to a wrong email, the clinic adds the doctor again, and a new one is sent. This works until the first login.
-4. The admin compares name, number and council with the certificate, and with the public register of the council. The approval is refused while the doctor has not given the consent.
-5. Changing the registration number later returns the doctor to PENDING.
+4. The admin compares name, number and council with the certificate, and with the public register of the council. The admin also sees other doctors with the same number, because a council can be written in several ways. The approval is refused while the doctor has not given the consent (`DOCTOR_NOT_CONFIRMED`), while there is no certificate (`CERTIFICATE_MISSING`), and when a detail or the certificate changed after the admin read them.
+5. Changing the name, the registration number or the council later returns the doctor to PENDING. Only the doctor can do this (decision D-22). A suspended doctor cannot, because it would end the suspension.
+6. The doctor and the clinics where the doctor works are told the result by email.
+
+About the certificate:
+
+- An ACTIVE clinic with an ACTIVE link uploads it while the doctor is PENDING or REJECTED. A new one replaces the old one, and answers a rejection.
+- It is deleted 30 days after the doctor was verified or rejected, also when the doctor is PENDING again by then. The clinic then uploads it again.
+- When the doctor withdraws the consent, nobody can open it any more, and the worker deletes it within the hour.
 
 A doctor is visible when the doctor is VERIFIED **and** the affiliation is ACTIVE **and** the clinic is ACTIVE.
 
 ## 3. Availability
 
-1. The doctor, or the clinic for them, sets a weekly pattern for each clinic, such as Monday to Friday, 6 to 9 pm, 15 minutes.
-2. The worker creates sessions and slots 30 days ahead.
-3. The doctor can add a day off or a one-time session.
-4. Overlaps between clinics are refused.
+1. The doctor, or the clinic admin for them, sets a weekly pattern for each clinic, such as Monday to Friday, 6 to 9 pm, 15 minutes.
+2. The sessions and slots of today and the next 30 days are created at once. Every 10 minutes the worker adds what is missing, such as the slots of a new day.
+3. The doctor or the clinic admin can add a day off or a one-time session.
+4. Overlaps between clinics are refused with `SCHEDULE_OVERLAP`. The answer never says where the doctor is.
+
+- Planning needs an ACTIVE link, an ACTIVE clinic, and a doctor who is PENDING or VERIFIED. A PENDING doctor can plan, so there are free times on the first day, but nobody sees them before the approval.
+- A new pattern keeps the sessions that it has in common with the old one, with their bookings. Sessions that only the old one had are cancelled, and their slots become BLOCKED. A new pattern does not change a session that has started.
+- When a session that would be cancelled has bookings, nothing changes and the answer is `SESSION_IN_USE`. The doctor can let the old line end with `validTo` and the new one start with `validFrom`. BOOK-06 adds the way to cancel with bookings.
+- A day off counts for one clinic. It cancels every session there on that date, also the one-time ones. It also cancels a session that is going on, so nobody books the rest of it. Removing it brings back only the sessions of the pattern. A one-time session can still be added on a day off.
+- A pattern may not overlap one that another clinic has, also when the date is a day off there, because a day off can be removed.
+- A single session that was cancelled by hand (BOOK-06) does not come back with the next run of the worker.
+- When a link ends, its pattern and its days off are deleted, and its sessions without bookings are cancelled, so the time is free for another clinic. BOOK-07 takes care of the sessions with bookings.
+- A doctor can have at most 10 upcoming sessions on one date at one clinic when a one-time session is added.
+- Only the mode `SLOT` is accepted (decision D-01).
 
 ## 4. Slot
 

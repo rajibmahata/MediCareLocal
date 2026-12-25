@@ -30,6 +30,8 @@ public sealed class ApiHealthTests(SharedDependencies shared)
     [InlineData("Jwt:SigningKey", null)]
     [InlineData("Jwt:SigningKey", "top-secret")]
     [InlineData("Fields:EncryptionKey", "top-secret")]
+    [InlineData("Certificates:Path", null)]
+    [InlineData("Certificates:Path", "certificates")]
     [InlineData("Rabbit:Uri", null)]
     [InlineData("Rabbit:Uri", "http://user:top-secret@host")]
     public async Task Startup_WhenASettingIsWrong_FailsAndNamesTheSettingOnly(string key, string? value)

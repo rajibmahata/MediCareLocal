@@ -1,6 +1,8 @@
 using MediCareLocal.Application.Results;
+using MediCareLocal.Application.Schedules;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Domain.Doctors;
+using MediCareLocal.Domain.Schedules;
 
 namespace MediCareLocal.Application.Doctors;
 
@@ -8,7 +10,8 @@ namespace MediCareLocal.Application.Doctors;
 /// The doctor who calls accepts a request of a clinic, refuses it, or leaves the clinic. The links to other
 /// clinics stay as they are.
 /// </summary>
-public sealed class DecideAffiliationHandler(IUnitOfWork unitOfWork, IAffiliationRepository affiliations, IDoctorRepository doctors)
+public sealed class DecideAffiliationHandler(
+    IUnitOfWork unitOfWork, IAffiliationRepository affiliations, IDoctorRepository doctors, ScheduleChanges schedules)
 {
     public Task<Result<ClinicLink>> HandleAsync(string id, bool accept, CancellationToken cancellationToken) =>
         unitOfWork.RunAsync((transaction, cancel) => DecideAsync(transaction, id, accept, cancel), cancellationToken);
@@ -34,6 +37,7 @@ public sealed class DecideAffiliationHandler(IUnitOfWork unitOfWork, IAffiliatio
             return link;
         }
 
+        var hadSchedule = affiliation.Status == AffiliationStatus.Active;
         if (!(accept ? affiliation.Accept() : affiliation.End()))
         {
             return DoctorErrors.LinkAnswered;
@@ -41,6 +45,12 @@ public sealed class DecideAffiliationHandler(IUnitOfWork unitOfWork, IAffiliatio
 
         await affiliations.SaveAsync(affiliation, cancellationToken);
         transaction.Audit(new AuditEntry(accept ? "AFFILIATION_ACCEPTED" : "AFFILIATION_ENDED", "affiliation", affiliation.Id, "status"));
+        if (hadSchedule)
+        {
+            await schedules.EndAsync(
+                transaction, new ScheduleLink(affiliation.Id, affiliation.ClinicId, affiliation.DoctorId), cancellationToken);
+        }
+
         return link;
     }
 }

@@ -33,6 +33,18 @@ public sealed class SecretsTests
     }
 
     [Fact]
+    public void EncryptBytes_CanBeReadBackAndHidesTheContent()
+    {
+        var content = Enumerable.Repeat((byte)'a', 1000).ToArray();
+
+        var encrypted = _secrets.EncryptBytes("certificate", content);
+
+        Assert.Equal(content, _secrets.DecryptBytes("certificate", encrypted));
+        Assert.Equal(-1, encrypted.AsSpan().IndexOf("aaaaaaaa"u8));
+        Assert.ThrowsAny<Exception>(() => _secrets.DecryptBytes("totp", encrypted));
+    }
+
+    [Fact]
     public void Hash_DependsOnValuePurposeAndKey()
     {
         var hash = _secrets.Hash("code", "123456");
