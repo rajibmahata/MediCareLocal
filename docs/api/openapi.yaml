@@ -131,23 +131,19 @@ paths:
     get:
       tags: [search]
       operationId: searchClinics
-      summary: Give pinCode, or area, or lat with lng
+      summary: Active clinics around one place, nearest first. Give exactly one of pinCode, area, or lat with lng. A clinic is found inside its own service radius, and always by its own PIN code. SEARCH-02 adds the filters
       security: []
       x-policy: public
       parameters:
         - { name: pinCode, in: query, schema: { $ref: '#/components/schemas/PinCode' } }
         - { name: area, in: query, schema: { type: string, minLength: 2, maxLength: 80 } }
-        - { name: lat, in: query, schema: { type: number } }
-        - { name: lng, in: query, schema: { type: number } }
-        - { name: categoryId, in: query, schema: { type: string } }
-        - { name: available, in: query, schema: { type: string, enum: [today, week] } }
-        - { name: maxFee, in: query, schema: { type: integer, minimum: 0 } }
-        - { name: minRating, in: query, schema: { type: number, minimum: 1, maximum: 5 } }
+        - { name: lat, in: query, schema: { type: number, minimum: 6, maximum: 38 }, description: 'Send lat and lng with at most 3 decimals, which is 100 metres. The API uses no more' }
+        - { name: lng, in: query, schema: { type: number, minimum: 68, maximum: 98 } }
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/Limit' }
       responses:
         '200':
-          description: Clinics, or the nearest areas when there are none
+          description: Clinics, or the nearest areas that have clinics when there are none
           content:
             application/json:
               schema:
@@ -156,17 +152,22 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/ClinicCard' } }
                   nearestAreas: { type: array, items: { $ref: '#/components/schemas/Area' } }
+                  matchedArea: { oneOf: [{ $ref: '#/components/schemas/Area' }, { type: 'null' }], description: 'The area that was searched when area was given. Several places share a name, so show it. Empty when no area has this name' }
                   nextCursor: { type: [string, 'null'] }
-        '400': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /search/areas:
     get:
       tags: [search]
       operationId: suggestAreas
+      summary: At most 10 areas whose name or PIN code starts with q, then areas that have its words in their name or district
       security: []
       x-policy: public
-      parameters: [{ name: q, in: query, required: true, schema: { type: string, minLength: 2 } }]
+      parameters: [{ name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 80 } }]
       responses:
         '200': { description: Suggestions, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Area' } } } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /public/clinics/{slug}:
     get:
       tags: [search]
@@ -642,6 +643,16 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, properties: { name: { type: string }, email: { type: string, format: email }, locale: { $ref: '#/components/schemas/Locale' } } } } } }
       responses:
         '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Patient' } } } }
+  /public/settings:
+    get:
+      tags: [search]
+      operationId: getPublicSettings
+      summary: The settings that the app needs before a login
+      security: []
+      x-policy: public
+      responses:
+        '200': { description: Settings, content: { application/json: { schema: { type: object, required: [locales], properties: { locales: { type: array, description: The languages that people can choose, items: { $ref: '#/components/schemas/Locale' } } } } } } }
+        '429': { $ref: '#/components/responses/Error' }
   /public/consent-notices:
     get:
       tags: [privacy]
@@ -712,10 +723,12 @@ paths:
     get:
       tags: [admin]
       operationId: getApprovalQueue
+      summary: Clinics and doctors that wait for a decision, also those that cannot be approved yet
       x-policy: admin.approve
       parameters: [{ $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }]
       responses:
-        '200': { description: Oldest first, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [type, id, name, submittedAt], properties: { type: { type: string, enum: [CLINIC, DOCTOR] }, id: { type: string }, name: { type: string }, submittedAt: { type: string, format: date-time }, warnings: { type: array, items: { type: string } } } } }, nextCursor: { type: [string, 'null'] } } } } } }
+        '200': { description: The longest wait first, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ApprovalItem' } }, nextCursor: { type: [string, 'null'] } } } } } }
+        '422': { $ref: '#/components/responses/Error' }
   /admin/clinics:
     post:
       tags: [admin]
@@ -729,6 +742,16 @@ paths:
         '409': { description: IN_USE when the email belongs to another account, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /admin/clinics/{clinicId}:
+    get:
+      tags: [admin]
+      operationId: reviewClinic
+      summary: What an admin needs for a decision
+      x-policy: admin.approve
+      parameters: [{ name: clinicId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: Clinic, content: { application/json: { schema: { $ref: '#/components/schemas/ClinicReview' } } } }
+        '404': { $ref: '#/components/responses/Error' }
   /admin/clinics/{clinicId}/decision:
     post:
       tags: [admin]
@@ -831,35 +854,72 @@ paths:
     patch:
       tags: [admin]
       operationId: updateSettings
+      summary: Changes the settings that are sent. A change counts at once. English is always one of the languages
       x-policy: admin.settings
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
       responses:
         '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
+        '400': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
   /admin/admins:
     get:
       tags: [admin]
       operationId: listAdmins
+      summary: Root admins and admins, also those who have not opened the invitation
       x-policy: rootAdmin
       responses:
         '200': { description: Admins, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Admin' } } } } }
     post:
       tags: [admin]
       operationId: createAdmin
+      summary: Invites an admin. The same email and permissions again send a new link, until the person has set a password
       x-policy: rootAdmin
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, permissions], properties: { email: { type: string, format: email }, permissions: { $ref: '#/components/schemas/Permissions' } } } } } }
       responses:
         '201': { description: Invited, content: { application/json: { schema: { $ref: '#/components/schemas/Admin' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { description: IN_USE when the email belongs to another account, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /admin/admins/{adminId}:
     patch:
       tags: [admin]
       operationId: updateAdmin
+      summary: Changes permissions, or closes and opens the account. New permissions count at the next access token, 15 minutes later at most
       x-policy: rootAdmin
       parameters: [{ name: adminId, in: path, required: true, schema: { type: string } }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { permissions: { $ref: '#/components/schemas/Permissions' }, active: { type: boolean } } } } } }
       responses:
         '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Admin' } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'LAST_ROOT_ADMIN when nobody else could manage the admins, INVALID_STATE_CHANGE for permissions of a root admin, who has them all', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /admin/admins/{adminId}/totp-reset:
+    post:
+      tags: [admin]
+      operationId: resetAdminTotp
+      summary: For an admin who lost the authenticator app. Ends the password and all sessions too, and sends a link for a new password
+      x-policy: rootAdmin
+      parameters: [{ name: adminId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '204': { description: Reset }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'INVALID_STATE_CHANGE when the account has no second factor or is suspended, LAST_ROOT_ADMIN for the only root admin, who uses the command on the server', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/Error' }
+  /admin/staff/totp-reset:
+    post:
+      tags: [admin]
+      operationId: resetStaffTotp
+      summary: The same for a doctor or the staff of a clinic. The email of an admin gives 404
+      x-policy: admin.support
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } } }
+      responses:
+        '204': { description: Reset }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: INVALID_STATE_CHANGE when the account has no second factor or is suspended, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /admin/audit:
     get:
       tags: [admin]
@@ -985,7 +1045,7 @@ components:
     Locale: { type: string, enum: [en, hi, bn, ta, te, mr] }
     LocalText: { type: object, required: [en], properties: { en: { type: string }, hi: { type: string }, bn: { type: string }, ta: { type: string }, te: { type: string }, mr: { type: string } } }
     GeoPoint: { type: object, required: [lat, lng], properties: { lat: { type: number, minimum: 6, maximum: 38 }, lng: { type: number, minimum: 68, maximum: 98 } } }
-    Area: { type: object, required: [pinCode, area, district], properties: { pinCode: { $ref: '#/components/schemas/PinCode' }, area: { type: string }, district: { type: string }, distanceKm: { type: number } } }
+    Area: { type: object, required: [pinCode, area, district], properties: { pinCode: { $ref: '#/components/schemas/PinCode' }, area: { type: string }, district: { type: string }, distanceKm: { type: number, description: 'Only for nearest areas, and only when we know where the search was' } } }
     Address: { type: object, required: [line1, city, district, state], properties: { line1: { type: string, maxLength: 200 }, line2: { type: string, maxLength: 200 }, city: { type: string, maxLength: 80 }, district: { type: string, maxLength: 80 }, state: { type: string, maxLength: 80 } } }
     OpeningHours: { type: object, required: [weekday, opens, closes], properties: { weekday: { type: integer, minimum: 1, maximum: 7 }, opens: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }, closes: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' } } }
     Session: { type: object, required: [accessToken, expiresAt, role], properties: { accessToken: { type: string }, expiresAt: { type: string, format: date-time }, role: { type: string, enum: [PATIENT, DOCTOR, FRONT_DESK, CLINIC_ADMIN, ADMIN, ROOT_ADMIN] } } }
@@ -1062,7 +1122,24 @@ components:
         registrationNumber: { type: [string, 'null'] }
         pinDistanceKm: { type: [number, 'null'], description: From the map pin to the centre of the PIN code. Empty when we do not know the centre }
         warnings: { type: array, items: { type: string }, description: 'MAP_PIN_FAR: more than 10 km from the centre of the PIN code. PIN_CENTRE_UNKNOWN: the distance could not be checked' }
-    ClinicCard: { type: object, required: [id, slug, name, distanceKm, doctorCount], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, distanceKm: { type: number }, doctorCount: { type: integer }, specialties: { type: array, items: { $ref: '#/components/schemas/LocalText' } }, nextFreeAt: { type: [string, 'null'], format: date-time } } }
+    ClinicReview:
+      type: object
+      required: [clinic, ownerConfirmed]
+      properties:
+        clinic: { $ref: '#/components/schemas/Clinic' }
+        ownerConfirmed: { type: boolean, description: The owner has opened the invitation and accepted the privacy notice. Without it there is no approval }
+    ApprovalItem:
+      type: object
+      required: [type, id, name, submittedAt, overdue, warnings, blockers]
+      properties:
+        type: { type: string, enum: [CLINIC, DOCTOR] }
+        id: { type: string }
+        name: { type: string }
+        submittedAt: { type: string, format: date-time, description: Since when it waits. A clinic or doctor that comes back waits from then on }
+        overdue: { type: boolean, description: It waits longer than 48 hours }
+        warnings: { type: array, items: { type: string }, description: As in Clinic }
+        blockers: { type: array, description: Why an approval is refused now. The same codes as the errors of the decision. A rejection is possible, items: { type: string, enum: [OWNER_NOT_CONFIRMED, DOCTOR_NOT_CONFIRMED, CERTIFICATE_MISSING] } }
+    ClinicCard: { type: object, required: [id, slug, name, distanceKm, doctorCount], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, distanceKm: { type: [number, 'null'], description: 'In a straight line. Empty when we do not know where the PIN code is' }, doctorCount: { type: integer, description: Verified doctors }, specialties: { type: array, items: { $ref: '#/components/schemas/LocalText' } } } }
     PublicClinic: { type: object, required: [id, slug, name, address, location, doctors], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, phone: { type: string }, address: { $ref: '#/components/schemas/Address' }, location: { $ref: '#/components/schemas/GeoPoint' }, openingHours: { type: array, items: { $ref: '#/components/schemas/OpeningHours' } }, doctors: { type: array, items: { $ref: '#/components/schemas/DoctorCard' } } } }
     DoctorCard: { type: object, required: [id, slug, name, category], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, category: { $ref: '#/components/schemas/LocalText' }, ratingAverage: { type: [number, 'null'] }, ratingCount: { type: integer }, nextFreeAt: { type: [string, 'null'], format: date-time } } }
     PublicDoctor:
@@ -1154,5 +1231,15 @@ components:
         reviewVersion: { type: string }
     Settings: { type: object, properties: { holdMinutes: { type: integer, minimum: 2, maximum: 15 }, hideLimit: { type: integer, minimum: 0, maximum: 10 }, maxUpcomingBookings: { type: integer, minimum: 1, maximum: 20 }, locales: { type: array, items: { $ref: '#/components/schemas/Locale' } } } }
     Permissions: { type: array, items: { type: string, enum: [admin.approve, admin.settings, admin.audit, admin.support, admin.privacy] } }
-    Admin: { type: object, required: [id, email, permissions, active], properties: { id: { type: string }, email: { type: string }, permissions: { $ref: '#/components/schemas/Permissions' }, active: { type: boolean } } }
+    Admin:
+      type: object
+      required: [id, email, role, permissions, active, hasPassword, hasTotp]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [ADMIN, ROOT_ADMIN] }
+        permissions: { $ref: '#/components/schemas/Permissions', description: 'Empty for a root admin, who has them all' }
+        active: { type: boolean }
+        hasPassword: { type: boolean, description: False while the invitation is open }
+        hasTotp: { type: boolean, description: The second factor is set up }
     AuditRecord: { type: object, required: [id, actorType, actorId, action, entityType, entityId, at], properties: { id: { type: string }, actorType: { type: string }, actorId: { type: string }, action: { type: string }, entityType: { type: string }, entityId: { type: string }, changedFields: { type: array, items: { type: string } }, traceId: { type: string }, at: { type: string, format: date-time } } }

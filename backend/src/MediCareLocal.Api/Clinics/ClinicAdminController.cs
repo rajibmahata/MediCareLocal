@@ -1,6 +1,7 @@
 using MediCareLocal.Api.Auth;
 using MediCareLocal.Api.Errors;
 using MediCareLocal.Api.RateLimiting;
+using MediCareLocal.Application.Admin;
 using MediCareLocal.Application.Clinics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +32,13 @@ public sealed class ClinicAdminController : ControllerBase
             ? StatusCode(StatusCodes.Status201Created, ClinicResponse.From(result.Value))
             : new ErrorResult(result.Error);
     }
+
+    [HttpGet("{clinicId}", Name = "reviewClinic")]
+    [ProducesResponseType<ClinicReviewResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ClinicReviewResponse>> Review(
+        string clinicId, [FromServices] ReviewClinicHandler handler, CancellationToken cancellationToken) =>
+        await handler.HandleAsync(clinicId, cancellationToken) is { } review ? ClinicReviewResponse.From(review) : NotFound();
 
     [HttpPost("{clinicId}/decision", Name = "decideClinic")]
     [ProducesResponseType<ClinicResponse>(StatusCodes.Status200OK)]

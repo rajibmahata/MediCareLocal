@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using MediCareLocal.Api.Http;
+using MediCareLocal.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.OpenApi;
@@ -16,6 +18,10 @@ internal static class ApiDescription
         // The contract has plain numbers. By default .NET also reads "5" as 5, and describes it that way.
         services.ConfigureHttpJsonOptions(o => o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
         services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict);
+
+        // An attribute on a list does not reach its items, so the languages are written like this everywhere.
+        services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new LowerCaseEnum<Locale>()));
+        services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new LowerCaseEnum<Locale>()));
 
         return services.AddOpenApi(options => options
             .AddOperationTransformer((operation, context, _) =>

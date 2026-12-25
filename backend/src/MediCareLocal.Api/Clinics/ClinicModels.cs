@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 using MediCareLocal.Api.Http;
+using MediCareLocal.Application.Admin;
 using MediCareLocal.Application.Clinics;
 using MediCareLocal.Domain;
 using MediCareLocal.Domain.Clinics;
@@ -129,10 +130,16 @@ public sealed record ClinicResponse(
         clinic.Profile.Facilities,
         clinic.Profile.RegistrationNumber,
         clinic.PinDistanceKm is { } km ? Math.Round(km, 1) : null,
-        WarningsOf(clinic));
+        WarningsOf(clinic.PinDistanceKm));
 
-    private static string[] WarningsOf(Clinic clinic) =>
-        clinic.PinDistanceKm is null ? [PinCentreUnknown]
-        : clinic.IsFarFromPinCentre ? [MapPinFar]
+    internal static string[] WarningsOf(double? pinDistanceKm) =>
+        pinDistanceKm is null ? [PinCentreUnknown]
+        : pinDistanceKm > Clinic.FarFromPinCentreKm ? [MapPinFar]
         : [];
+}
+
+/// <summary>For an admin who decides.</summary>
+public sealed record ClinicReviewResponse(ClinicResponse Clinic, bool OwnerConfirmed)
+{
+    internal static ClinicReviewResponse From(ClinicReview review) => new(ClinicResponse.From(review.Clinic), review.IsOwnerConfirmed);
 }

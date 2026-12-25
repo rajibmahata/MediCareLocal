@@ -20,10 +20,10 @@ erDiagram
 ## 2. Collections
 
 ### clinics
-`name`, `slug`, `email` P, `phone` P, `address { line1, line2, city, district, state }`, `pinCode`, `location` (GeoJSON Point, **longitude first**), `pinDistanceKm` (from the map pin to the centre of the PIN code, null when that is unknown), `serviceRadiusKm`, `openingHours[]` (`weekday` 1 to 7 from Monday, `opens`, `closes`), `languages[]`, `facilities[]`, `registrationNumber`, `status` (PENDING, ACTIVE, REJECTED, SUSPENDED, CLOSED), `statusReason`, `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `hfrId` (null)
+`name`, `slug`, `email` P, `phone` P, `address { line1, line2, city, district, state }`, `pinCode`, `location` (GeoJSON Point, **longitude first**), `pinDistanceKm` (from the map pin to the centre of the PIN code, null when that is unknown), `serviceRadiusKm`, `openingHours[]` (`weekday` 1 to 7 from Monday, `opens`, `closes`), `languages[]`, `facilities[]`, `registrationNumber`, `status` (PENDING, ACTIVE, REJECTED, SUSPENDED, CLOSED), `statusReason`, `submittedAt` (since when it waits for a decision, or did so the last time), `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `hfrId` (null)
 
 ### doctors
-`name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (council and number in upper case, without spaces and signs. A sign between two digits of the number stays, as `-`), `registrationNumberKey` (the part of the key without the council), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]` (`label`, `url`), `languages[]`, `verificationStatus` (PENDING, VERIFIED, REJECTED, SUSPENDED, CLOSED), `verificationReason`, `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `scheduleVersion` (section 4), `hprId` (null)
+`name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (council and number in upper case, without spaces and signs. A sign between two digits of the number stays, as `-`), `registrationNumberKey` (the part of the key without the council), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]` (`label`, `url`), `languages[]`, `verificationStatus` (PENDING, VERIFIED, REJECTED, SUSPENDED, CLOSED), `verificationReason`, `submittedAt` (as for a clinic), `decisionId`, `decision` (APPROVE, REJECT, SUSPEND, RESTORE), `decidedBy`, `decidedAt` (the latest decision of an admin), `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `scheduleVersion` (section 4), `hprId` (null)
 
 ### affiliations
 `clinicId`, `doctorId`, `status` (REQUESTED, ACTIVE, ENDED), `requestedBy` (staff user of the clinic). One document for each pair, so a clinic that asks again uses the old one
@@ -119,7 +119,7 @@ Only with the fake sender: `channel`, `to` P, `template`, `locale`, `subject` P,
 `migrations` has one document for each migration that has run, with its id as `_id`. `migrationLocks` (`owner`, `leaseUntil`) lets one process migrate while the others wait.
 
 ### settings
-One document for each setting, with `updatedBy`.
+One document for each setting that an admin has changed: `_id` = `booking.holdMinutes` (2 to 15, default 5), `booking.maxUpcoming` (1 to 20, default 5), `reviews.hideLimit` (0 to 10, default 10) or `app.locales` (default en, hi, bn), with `value` and `updatedBy`. A setting without a document has its default.
 
 ## 3. Indexes
 
@@ -128,8 +128,10 @@ One document for each setting, with `updatedBy`.
 | clinics | `location` 2dsphere | Nearby search |
 | clinics | `status, pinCode` | PIN search |
 | clinics | `slug` unique | URLs |
+| clinics | `status, submittedAt, _id` | Queue of the admins |
 | doctors | `registrationKey` unique | BR-1, no duplicates |
 | doctors | `slug` unique | URLs |
+| doctors | `verificationStatus, submittedAt, _id` | Queue of the admins |
 | doctors | `categoryId, verificationStatus, rankScore desc` | Filter and rank |
 | doctors | `registrationNumberKey` | Same number at another council |
 | verificationDocuments | `doctorId` unique | One certificate |
@@ -181,7 +183,8 @@ One document for each setting, with `updatedBy`.
 | fakeMessages | `createdAt`, deletes after a day | Retention |
 | auditLogs | `entityType, entityId, at desc` | Viewer |
 | pinCodes | `pinCode, area, district` unique | Lookup, and no duplicates when the import runs again |
-| pinCodes | text on `area, district` | Search by area name |
+| pinCodes | text on `area, district` | Words inside the name of an area or district |
+| pinCodes | `area, pinCode`, where capitals and accents do not count | Names that start with a text |
 
 The collection `doctors` also has a validator that refuses a document without a registration number, council or key, because a unique index accepts one document without a value (BR-1).
 

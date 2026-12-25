@@ -147,7 +147,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Give pinCode, or area, or lat with lng */
+        /** Active clinics around one place, nearest first. Give exactly one of pinCode, area, or lat with lng. A clinic is found inside its own service radius, and always by its own PIN code. SEARCH-02 adds the filters */
         get: operations["searchClinics"];
         put?: never;
         post?: never;
@@ -164,6 +164,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** At most 10 areas whose name or PIN code starts with q, then areas that have its words in their name or district */
         get: operations["suggestAreas"];
         put?: never;
         post?: never;
@@ -715,6 +716,23 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/public/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The settings that the app needs before a login */
+        get: operations["getPublicSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/consent-notices": {
         parameters: {
             query?: never;
@@ -806,6 +824,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Clinics and doctors that wait for a decision, also those that cannot be approved yet */
         get: operations["getApprovalQueue"];
         put?: never;
         post?: never;
@@ -826,6 +845,23 @@ export interface paths {
         put?: never;
         /** Creates a PENDING clinic and invites its owner. The owner accepts the privacy notice after the first login */
         post: operations["adminCreateClinic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/clinics/{clinicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What an admin needs for a decision */
+        get: operations["reviewClinic"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -948,6 +984,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** Changes the settings that are sent. A change counts at once. English is always one of the languages */
         patch: operations["updateSettings"];
         trace?: never;
     };
@@ -958,8 +995,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Root admins and admins, also those who have not opened the invitation */
         get: operations["listAdmins"];
         put?: never;
+        /** Invites an admin. The same email and permissions again send a new link, until the person has set a password */
         post: operations["createAdmin"];
         delete?: never;
         options?: never;
@@ -980,7 +1019,42 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** Changes permissions, or closes and opens the account. New permissions count at the next access token, 15 minutes later at most */
         patch: operations["updateAdmin"];
+        trace?: never;
+    };
+    "/admin/admins/{adminId}/totp-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** For an admin who lost the authenticator app. Ends the password and all sessions too, and sends a link for a new password */
+        post: operations["resetAdminTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff/totp-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The same for a doctor or the staff of a clinic. The email of an admin gives 404 */
+        post: operations["resetStaffTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/audit": {
@@ -1100,6 +1174,7 @@ export interface components {
             pinCode: components["schemas"]["PinCode"];
             area: string;
             district: string;
+            /** @description Only for nearest areas, and only when we know where the search was */
             distanceKm?: number;
         };
         Address: {
@@ -1195,15 +1270,37 @@ export interface components {
             /** @description MAP_PIN_FAR: more than 10 km from the centre of the PIN code. PIN_CENTRE_UNKNOWN: the distance could not be checked */
             warnings?: string[];
         };
+        ClinicReview: {
+            clinic: components["schemas"]["Clinic"];
+            /** @description The owner has opened the invitation and accepted the privacy notice. Without it there is no approval */
+            ownerConfirmed: boolean;
+        };
+        ApprovalItem: {
+            /** @enum {string} */
+            type: "CLINIC" | "DOCTOR";
+            id: string;
+            name: string;
+            /**
+             * Format: date-time
+             * @description Since when it waits. A clinic or doctor that comes back waits from then on
+             */
+            submittedAt: string;
+            /** @description It waits longer than 48 hours */
+            overdue: boolean;
+            /** @description As in Clinic */
+            warnings: string[];
+            /** @description Why an approval is refused now. The same codes as the errors of the decision. A rejection is possible */
+            blockers: ("OWNER_NOT_CONFIRMED" | "DOCTOR_NOT_CONFIRMED" | "CERTIFICATE_MISSING")[];
+        };
         ClinicCard: {
             id: string;
             slug: string;
             name: string;
-            distanceKm: number;
+            /** @description In a straight line. Empty when we do not know where the PIN code is */
+            distanceKm: number | null;
+            /** @description Verified doctors */
             doctorCount: number;
             specialties?: components["schemas"]["LocalText"][];
-            /** Format: date-time */
-            nextFreeAt?: string | null;
         };
         PublicClinic: {
             id: string;
@@ -1516,8 +1613,15 @@ export interface components {
         Admin: {
             id: string;
             email: string;
+            /** @enum {string} */
+            role: "ADMIN" | "ROOT_ADMIN";
+            /** @description Empty for a root admin, who has them all */
             permissions: components["schemas"]["Permissions"];
             active: boolean;
+            /** @description False while the invitation is open */
+            hasPassword: boolean;
+            /** @description The second factor is set up */
+            hasTotp: boolean;
         };
         AuditRecord: {
             id: string;
@@ -1796,12 +1900,9 @@ export interface operations {
             query?: {
                 pinCode?: components["schemas"]["PinCode"];
                 area?: string;
+                /** @description Send lat and lng with at most 3 decimals, which is 100 metres. The API uses no more */
                 lat?: number;
                 lng?: number;
-                categoryId?: string;
-                available?: "today" | "week";
-                maxFee?: number;
-                minRating?: number;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
             };
@@ -1811,7 +1912,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Clinics, or the nearest areas when there are none */
+            /** @description Clinics, or the nearest areas that have clinics when there are none */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1820,11 +1921,14 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["ClinicCard"][];
                         nearestAreas: components["schemas"]["Area"][];
+                        /** @description The area that was searched when area was given. Several places share a name, so show it. Empty when no area has this name */
+                        matchedArea?: components["schemas"]["Area"] | null;
                         nextCursor?: string | null;
                     };
                 };
             };
-            400: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     suggestAreas: {
@@ -1847,6 +1951,8 @@ export interface operations {
                     "application/json": components["schemas"]["Area"][];
                 };
             };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     getPublicClinic: {
@@ -3214,6 +3320,30 @@ export interface operations {
             };
         };
     };
+    getPublicSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The languages that people can choose */
+                        locales: components["schemas"]["Locale"][];
+                    };
+                };
+            };
+            429: components["responses"]["Error"];
+        };
+    };
     listConsentNotices: {
         parameters: {
             query?: never;
@@ -3400,26 +3530,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Oldest first */
+            /** @description The longest wait first */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        items: {
-                            /** @enum {string} */
-                            type: "CLINIC" | "DOCTOR";
-                            id: string;
-                            name: string;
-                            /** Format: date-time */
-                            submittedAt: string;
-                            warnings?: string[];
-                        }[];
+                        items: components["schemas"]["ApprovalItem"][];
                         nextCursor?: string | null;
                     };
                 };
             };
+            422: components["responses"]["Error"];
         };
     };
     adminCreateClinic: {
@@ -3456,6 +3579,29 @@ export interface operations {
             };
             422: components["responses"]["Error"];
             429: components["responses"]["Error"];
+        };
+    };
+    reviewClinic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Clinic */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicReview"];
+                };
+            };
+            404: components["responses"]["Error"];
         };
     };
     decideClinic: {
@@ -3723,6 +3869,7 @@ export interface operations {
                     "application/json": components["schemas"]["Settings"];
                 };
             };
+            400: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };
@@ -3772,6 +3919,18 @@ export interface operations {
                     "application/json": components["schemas"]["Admin"];
                 };
             };
+            400: components["responses"]["Error"];
+            /** @description IN_USE when the email belongs to another account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     updateAdmin: {
@@ -3801,7 +3960,86 @@ export interface operations {
                     "application/json": components["schemas"]["Admin"];
                 };
             };
-            409: components["responses"]["Error"];
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description LAST_ROOT_ADMIN when nobody else could manage the admins, INVALID_STATE_CHANGE for permissions of a root admin, who has them all */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resetAdminTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adminId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reset */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the account has no second factor or is suspended, LAST_ROOT_ADMIN for the only root admin, who uses the command on the server */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["Error"];
+        };
+    };
+    resetStaffTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Reset */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the account has no second factor or is suspended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     searchAudit: {
