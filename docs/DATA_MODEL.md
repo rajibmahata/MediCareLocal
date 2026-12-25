@@ -149,6 +149,7 @@ One document for each setting that an admin has changed: `_id` = `booking.holdMi
 | sessions | `clinicId, startAt` | Sessions of a clinic |
 | sessions | `changeId`, where it exists | Message about a schedule change |
 | slots | `doctorId, startAt` unique, where `status` is OPEN, HELD or BOOKED | BR-4, safety net across clinics |
+| slots | `doctorId, clinicId, startAt`, where `status` is OPEN or HELD | Free times and next free time |
 | slots | `sessionId, startAt` | Calendar |
 | slots | `status, holdExpiresAt` | Sweeper. **Not a TTL index** |
 | holdOwners | `holdTokenHash` | Release |

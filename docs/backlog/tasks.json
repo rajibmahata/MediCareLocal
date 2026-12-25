@@ -35,7 +35,7 @@
 
     { "id": "SEARCH-01", "phase": 1, "title": "Search by PIN, area or location", "agent": "backend-engineer", "deps": ["CLINIC-02", "DOC-03"], "docs": ["PRD.md", "DATA_MODEL.md", "api/openapi.yaml"], "qa": ["QA-SEARCH-01", "QA-SEARCH-04"], "status": "done",
       "acceptance": ["Only ACTIVE clinics and VERIFIED doctors", "Distance and doctor count for each clinic", "Empty result returns the nearest areas", "explain() shows that an index is used", "An approved clinic is found within 5 seconds, and a suspended or closed one is gone (rest of QA-CLINIC-02)"] },
-    { "id": "SEARCH-02", "phase": 1, "title": "Filters and ranking", "agent": "backend-engineer", "deps": ["SEARCH-01", "BOOK-01"], "docs": ["PRD.md"], "qa": ["QA-SEARCH-02", "QA-SEARCH-03"], "status": "todo",
+    { "id": "SEARCH-02", "phase": 1, "title": "Filters and ranking", "agent": "backend-engineer", "deps": ["SEARCH-01", "BOOK-01"], "docs": ["PRD.md"], "qa": ["QA-SEARCH-02", "QA-SEARCH-03"], "status": "done",
       "acceptance": ["Filters of FR-SRC-4 for Phase 1: specialty, availability, rating, fee. Add categoryId, available, maxFee and minRating to searchClinics, and nextFreeAt to ClinicCard", "Public pages of a clinic and a doctor, and the free slots of a doctor (FR-SRC-3): getPublicClinic, getPublicDoctor, listFreeSlots", "Ranking formula BR-9, stored in rankScore", "Next free time for each doctor, using the India date"] },
 
     { "id": "BOOK-01", "phase": 1, "title": "Weekly pattern, sessions and slots", "agent": "backend-engineer", "deps": ["DOC-02"], "docs": ["WORKFLOWS.md", "DATA_MODEL.md"], "qa": ["QA-BOOK-01"], "status": "done",
@@ -117,7 +117,7 @@
     { "id": "LAUNCH-01", "phase": 1, "title": "Load test", "agent": "qa-engineer", "deps": ["UI-03", "OPS-01"], "docs": ["QA_TESTING_STRATEGY.md"], "qa": ["QA-LAUNCH-01"], "status": "todo",
       "acceptance": ["k6 script in the repo and results recorded", "No double booking under load"] },
     { "id": "LAUNCH-02", "phase": 1, "title": "Security check", "agent": "security-privacy-reviewer", "deps": ["MIG-03", "OPS-01"], "docs": ["SECURITY_PRIVACY.md"], "qa": ["QA-LAUNCH-02"], "status": "todo",
-      "acceptance": ["ZAP baseline on staging", "Every line of SECURITY_PRIVACY section 7 has a passing test", "The owner has decided on a limit for slots held from one address (section Abuse)"] },
+      "acceptance": ["ZAP baseline on staging", "Every line of SECURITY_PRIVACY section 7 has a passing test", "The owner has decided on a limit for slots held from one address (section Abuse)", "The owner has decided if the Nginx access log masks the doctor in the address of a doctor page (section Logs)"] },
     { "id": "LAUNCH-03", "phase": 1, "title": "Human check and go live", "agent": "qa-engineer", "deps": ["LAUNCH-01", "LAUNCH-02", "OPS-02", "PRIV-03", "BOOK-07", "NOTIF-03"], "docs": ["QA_TESTING_STRATEGY.md", "OWNER_CHECKLIST.md"], "qa": ["QA-LAUNCH-03"], "status": "todo",
       "acceptance": ["Section 5 of the QA document is done by a person", "Owner checklist is complete", "The owner says go"] }
   ]

@@ -131,7 +131,7 @@ paths:
     get:
       tags: [search]
       operationId: searchClinics
-      summary: Active clinics around one place, nearest first. Give exactly one of pinCode, area, or lat with lng. A clinic is found inside its own service radius, and always by its own PIN code. SEARCH-02 adds the filters
+      summary: Active clinics around one place, nearest first. Give exactly one of pinCode, area, or lat with lng. A clinic is found inside its own service radius, and always by its own PIN code. With filters, a clinic is found when one of its doctors matches all of them
       security: []
       x-policy: public
       parameters:
@@ -139,11 +139,15 @@ paths:
         - { name: area, in: query, schema: { type: string, minLength: 2, maxLength: 80 } }
         - { name: lat, in: query, schema: { type: number, minimum: 6, maximum: 38 }, description: 'Send lat and lng with at most 3 decimals, which is 100 metres. The API uses no more' }
         - { name: lng, in: query, schema: { type: number, minimum: 68, maximum: 98 } }
+        - { name: categoryId, in: query, schema: { type: string }, description: 'With its subcategories' }
+        - { name: available, in: query, schema: { type: string, enum: [today, week] }, description: 'With a free time today, or today and the six days after it. Days are days in India' }
+        - { name: maxFee, in: query, schema: { type: integer, minimum: 0 }, description: 'Rupees. Doctors who do not say their fee are left out' }
+        - { name: minRating, in: query, schema: { type: number, minimum: 1, maximum: 5 }, description: 'Compared with ratingAverage. Doctors without a rating are left out' }
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/Limit' }
       responses:
         '200':
-          description: Clinics, or the nearest areas that have clinics when there are none
+          description: 'Clinics, or the nearest areas that have clinics when there are none here. When only the filters leave nothing, both lists are empty. With filters, a page can have fewer items than the limit, or none, while nextCursor says that there is more to look at'
           content:
             application/json:
               schema:
@@ -172,22 +176,26 @@ paths:
     get:
       tags: [search]
       operationId: getPublicClinic
+      summary: An ACTIVE clinic with its verified doctors, the best ranked first
       security: []
       x-policy: public
       parameters: [{ $ref: '#/components/parameters/Slug' }]
       responses:
         '200': { description: Clinic with doctors, content: { application/json: { schema: { $ref: '#/components/schemas/PublicClinic' } } } }
         '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /public/doctors/{slug}:
     get:
       tags: [search]
       operationId: getPublicDoctor
+      summary: A verified doctor. nextFreeAt of the doctor is at any clinic, and nextFreeAt of a clinic is of this doctor there
       security: []
       x-policy: public
       parameters: [{ $ref: '#/components/parameters/Slug' }]
       responses:
         '200': { description: Doctor, content: { application/json: { schema: { $ref: '#/components/schemas/PublicDoctor' } } } }
         '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /categories:
     get:
       tags: [search]
@@ -461,6 +469,7 @@ paths:
     get:
       tags: [schedule]
       operationId: listFreeSlots
+      summary: The times of one day in India that can be booked now, in order. Not found when the doctor does not work at this clinic
       security: []
       x-policy: public
       parameters:
@@ -469,6 +478,9 @@ paths:
         - { name: date, in: query, required: true, schema: { type: string, format: date } }
       responses:
         '200': { description: Free slots only, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Slot' } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
 
   # ---------- bookings ----------
   /slots/{slotId}/hold:
@@ -1139,13 +1151,13 @@ components:
         overdue: { type: boolean, description: It waits longer than 48 hours }
         warnings: { type: array, items: { type: string }, description: As in Clinic }
         blockers: { type: array, description: Why an approval is refused now. The same codes as the errors of the decision. A rejection is possible, items: { type: string, enum: [OWNER_NOT_CONFIRMED, DOCTOR_NOT_CONFIRMED, CERTIFICATE_MISSING] } }
-    ClinicCard: { type: object, required: [id, slug, name, distanceKm, doctorCount], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, distanceKm: { type: [number, 'null'], description: 'In a straight line. Empty when we do not know where the PIN code is' }, doctorCount: { type: integer, description: Verified doctors }, specialties: { type: array, items: { $ref: '#/components/schemas/LocalText' } } } }
+    ClinicCard: { type: object, required: [id, slug, name, distanceKm, doctorCount], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, distanceKm: { type: [number, 'null'], description: 'In a straight line. Empty when we do not know where the PIN code is' }, doctorCount: { type: integer, description: 'All verified doctors, also with filters' }, specialties: { type: array, items: { $ref: '#/components/schemas/LocalText' } }, nextFreeAt: { type: [string, 'null'], format: date-time, description: 'Of the doctors who match the filters' } } }
     PublicClinic: { type: object, required: [id, slug, name, address, location, doctors], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, phone: { type: string }, address: { $ref: '#/components/schemas/Address' }, location: { $ref: '#/components/schemas/GeoPoint' }, openingHours: { type: array, items: { $ref: '#/components/schemas/OpeningHours' } }, doctors: { type: array, items: { $ref: '#/components/schemas/DoctorCard' } } } }
-    DoctorCard: { type: object, required: [id, slug, name, category], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, category: { $ref: '#/components/schemas/LocalText' }, ratingAverage: { type: [number, 'null'] }, ratingCount: { type: integer }, nextFreeAt: { type: [string, 'null'], format: date-time } } }
+    DoctorCard: { type: object, required: [id, slug, name, category], properties: { id: { type: string }, slug: { type: string }, name: { type: string }, category: { oneOf: [{ $ref: '#/components/schemas/LocalText' }, { type: 'null' }], description: Empty when the category is hidden }, ratingAverage: { type: [number, 'null'], description: With one decimal }, ratingCount: { type: integer }, nextFreeAt: { type: [string, 'null'], format: date-time } } }
     PublicDoctor:
       allOf:
         - { $ref: '#/components/schemas/DoctorCard' }
-        - { type: object, required: [qualification, registrationNumber, registrationCouncil, hiddenReviewCount], properties: { qualification: { type: string }, specialisation: { type: string }, experienceYears: { type: integer }, registrationNumber: { type: string }, registrationCouncil: { type: string }, contactNumber: { type: [string, 'null'] }, consultationFee: { type: [integer, 'null'], description: Rupees }, bio: { type: string }, education: { type: array, items: { type: string } }, awards: { type: array, items: { type: string } }, links: { type: array, items: { $ref: '#/components/schemas/WebLink' } }, hiddenReviewCount: { type: integer }, clinics: { type: array, items: { $ref: '#/components/schemas/ClinicCard' } } } }
+        - { type: object, required: [qualification, registrationNumber, registrationCouncil, hiddenReviewCount], properties: { qualification: { type: string }, specialisation: { type: [string, 'null'] }, experienceYears: { type: integer }, registrationNumber: { type: string }, registrationCouncil: { type: string }, contactNumber: { type: [string, 'null'], description: Only when the doctor allows it }, consultationFee: { type: [integer, 'null'], description: Rupees }, bio: { type: [string, 'null'] }, education: { type: array, items: { type: string } }, awards: { type: array, items: { type: string } }, links: { type: array, items: { $ref: '#/components/schemas/WebLink' } }, languages: { type: array, items: { type: string } }, hiddenReviewCount: { type: integer }, clinics: { type: array, items: { $ref: '#/components/schemas/ClinicCard' } } } }
     DoctorInput:
       type: object
       required: [name, email, categoryId, qualification, experienceYears, registrationNumber, registrationCouncil]

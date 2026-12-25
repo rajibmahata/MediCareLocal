@@ -91,6 +91,9 @@ public static class DependencyInjection
         services.AddSingleton<IPinCodeFile, PinCodeCsv>();
         services.AddScoped<IAreaDirectory, AreaDirectory>();
         services.AddScoped<IClinicSearch, ClinicSearch>();
+        services.AddScoped<IPublicListing, PublicListing>();
+        services.AddScoped<IFreeTimes, FreeTimeReader>();
+        services.AddScoped<IRankingRepository, RankingRepository>();
         services.AddScoped<IClinicRepository, ClinicRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IDoctorRepository, DoctorRepository>();

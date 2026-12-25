@@ -79,7 +79,7 @@ Finding a local doctor often means visiting a medicine shop for a leaflet, walki
 - FR-SRC-4. Filters: specialty, available today, available this week, rating, fee, language spoken.
 - FR-SRC-5. Better reviewed doctors rank higher, using the formula in section 6.
 - FR-SRC-6. Search needs no login.
-- FR-SRC-7. An empty result offers the nearest areas that have clinics.
+- FR-SRC-7. An empty result offers the nearest areas that have clinics. When there are clinics here and only the filters hide them, it does not.
 
 ### 5.5 Patient account
 - FR-PAT-1. Name, email and phone only. The phone is confirmed by OTP.
@@ -147,7 +147,7 @@ Finding a local doctor often means visiting a medicine shop for a leaflet, walki
 | BR-6 | One review for one DONE booking |
 | BR-7 | 10 hides per doctor in total. The clinic and the doctor share this count |
 | BR-8 | Rating uses every review, hidden or not |
-| BR-9 | Ranking score = (5 × platform average + sum of ratings) ÷ (5 + number of ratings). This stops one 5-star review from beating forty 4.8-star reviews |
+| BR-9 | Ranking score = (5 × platform average + sum of ratings) ÷ (5 + number of ratings). This stops one 5-star review from beating forty 4.8-star reviews, as long as the platform average is below about 4.75 |
 | BR-10 | A schedule change notifies doctor, clinic, patient and admin |
 
 ## 7. Non-functional requirements

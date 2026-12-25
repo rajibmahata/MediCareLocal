@@ -99,25 +99,33 @@ internal sealed class ClinicSearch(IMongoDatabase database) : IClinicSearch
             })];
     }
 
-    public async Task<ILookup<string, string>> DoctorCategoriesAsync(
+    public async Task<ILookup<string, WorkingDoctor>> DoctorsAsync(
         IReadOnlyCollection<string> clinicIds, CancellationToken cancellationToken)
     {
         var links = await _links
-            .Find(Builders<AffiliationDocument>.Filter.In(link => link.ClinicId, clinicIds.Select(ObjectId.Parse))
-                & Builders<AffiliationDocument>.Filter.Eq(link => link.Status, AffiliationStatus.Active))
+            .Find(
+                Builders<AffiliationDocument>.Filter.In(link => link.ClinicId, clinicIds.Select(ObjectId.Parse))
+                    & Builders<AffiliationDocument>.Filter.Eq(link => link.Status, AffiliationStatus.Active),
+                new FindOptions { MaxTime = LongestQuery })
             .Project(link => new { link.ClinicId, link.DoctorId })
             .Limit(MostLinks)
             .ToListAsync(cancellationToken);
         var doctors = await _doctors
-            .Find(Builders<DoctorDocument>.Filter.In(doctor => doctor.Id, links.Select(link => link.DoctorId).Distinct())
-                & Builders<DoctorDocument>.Filter.Eq(doctor => doctor.VerificationStatus, VerificationStatus.Verified))
-            .Project(doctor => new { doctor.Id, doctor.CategoryId })
+            .Find(
+                Builders<DoctorDocument>.Filter.In(doctor => doctor.Id, links.Select(link => link.DoctorId).Distinct())
+                    & Builders<DoctorDocument>.Filter.Eq(doctor => doctor.VerificationStatus, VerificationStatus.Verified),
+                new FindOptions { MaxTime = LongestQuery })
+            .Project(doctor => new { doctor.Id, doctor.CategoryId, doctor.ConsultationFee, doctor.RatingSum, doctor.RatingCount })
             .Limit(MostLinks)
             .ToListAsync(cancellationToken);
-        var categories = doctors.ToDictionary(doctor => doctor.Id, doctor => doctor.CategoryId.ToString());
+        var byId = doctors.ToDictionary(doctor => doctor.Id, doctor => new WorkingDoctor(
+            doctor.Id.ToString(),
+            doctor.CategoryId.ToString(),
+            doctor.ConsultationFee,
+            new DoctorRating(doctor.RatingSum, doctor.RatingCount)));
         return links
-            .Where(link => categories.ContainsKey(link.DoctorId))
-            .ToLookup(link => link.ClinicId.ToString(), link => categories[link.DoctorId]);
+            .Where(link => byId.ContainsKey(link.DoctorId))
+            .ToLookup(link => link.ClinicId.ToString(), link => byId[link.DoctorId]);
     }
 
     private static BsonDocument IsAfter(SearchCursor cursor) => new("$or", new BsonArray
