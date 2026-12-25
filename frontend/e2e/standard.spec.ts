@@ -1,24 +1,42 @@
 import { expect, test } from '@playwright/test';
+import en from '../src/shared/i18n/locales/en.json' with { type: 'json' };
+import { expectNoSeriousProblem, outsideTheScreen } from './screens';
 import appConfig from '../app.config.json' with { type: 'json' };
 
 // The build people get: no demo people, no demo code, no demo tools.
 
-test('shows no demo tools and offers no pretend sign-in', async ({ page }) => {
+test('shows no demo tools, and forms for the real sign-in', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: appConfig.name })).toBeVisible();
   await expect(page.getByText(/demo/i)).toHaveCount(0);
+  await expect(page.getByText('Not ready yet')).toBeVisible();
+
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Sign-in is not available yet.')).toBeVisible();
-  await expect(page.getByRole('dialog').getByRole('textbox')).toHaveCount(0);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('10-digit mobile number')).toHaveValue('');
+  expect(await outsideTheScreen(page)).toEqual([]);
+  await dialog.getByRole('button', { name: en['auth.signIn.staff'] }).click();
+  await expect(dialog.getByLabel('Email')).toHaveValue('');
+  await expect(dialog.getByLabel('Password')).toHaveValue('');
+  expect(await outsideTheScreen(page)).toEqual([]);
+  await expectNoSeriousProblem(page, 'staff sign-in');
 });
 
-test('the built files hold no demo person and no demo code', async ({ page, request }) => {
+test('a portal address asks a visitor to sign in', async ({ page }) => {
+  for (const address of ['/admin', '/clinic', '/doctor']) {
+    await page.goto(address);
+    await expect(page.getByText(en['app.guard.title'])).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(address);
+  }
+});
+
+test('the built files hold no demo person, no demo code and no browser database', async ({ page, request }) => {
   await page.goto('/');
   const scripts = await page.locator('script[src]').evaluateAll((all) => all.map((s) => s.getAttribute('src') ?? ''));
   expect(scripts.length).toBeGreaterThan(0);
   for (const src of scripts) {
     const code = await (await request.get(src)).text();
-    expect(code).not.toMatch(/Demo Patient|Dr\. Asha|DEMO-DOC|123456/);
+    expect(code.match(/Demo Patient|Dr\. Asha|DEMO-DOC|["'`]123456["'`]|clinic_booking/), src).toBeNull();
   }
 });
 

@@ -1,4 +1,4 @@
-import React, { useId, useCallback, useState, useEffect } from 'react';
+import React, { useId, useState } from 'react';
 import { 
   ArrowLeft, 
   Ticket, 
@@ -15,15 +15,16 @@ import {
   Activity,
   Share2
 } from 'lucide-react';
-import { Booking, Slot } from '../../types';
-import { dbService } from '../../services/db';
+import type { Booking } from '../../types';
+import { useCancelBooking, useMyBookings, useSendReview } from '../../features/booking/hooks';
 import { nativeFeedback } from '../../services/nativeFeedback';
-import type { UserProfile } from '../../services/authService';
+import type { SessionUser } from '../../shared/session/types';
 import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
 import { useI18n } from '../../shared/i18n/useI18n';
+import { Loaded } from '../../shared/query/Loaded';
 
 interface MyBookingsViewProps {
-  user: UserProfile | null;
+  user: SessionUser | null;
   onSignIn: () => void;
   onBack: () => void;
 }
@@ -35,63 +36,42 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
 }) => {
   const { t, format } = useI18n();
   const fieldId = useId();
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [slots, setSlots] = useState<Record<string, Slot | null>>({});
+  const myBookings = useMyBookings();
+  const cancelBooking = useCancelBooking();
+  const sendReview = useSendReview();
   const [selectedBookingForReview, setSelectedBookingForReview] = useState<Booking | null>(null);
 
   // Review form state
   const [rating, setRating] = useState<number>(5);
   const [reviewText, setReviewText] = useState<string>('');
-  const [isSubmittingReview, setIsSubmittingReview] = useState<boolean>(false);
   const [reviewSuccessMsg, setReviewSuccessMsg] = useState<string | null>(null);
-
-  const loadBookings = useCallback(async () => {
-    if (!user) return;
-    const list = await dbService.getBookingsByPatient(user.phone);
-    // The doctor's reason for a change is kept on the slot, not on the patient's booking.
-    const found = await Promise.all(list.map(async (b) => [b.slotId, await dbService.getSlotById(b.slotId)] as const));
-    setSlots(Object.fromEntries(found));
-    setBookings(list.sort((a, b) => b.createdAt - a.createdAt));
-  }, [user]);
-
-  useEffect(() => {
-    loadBookings();
-  }, [loadBookings]);
 
   const [cancelling, setCancelling] = useState<Booking | null>(null);
 
-  const handleCancelBooking = async (booking: Booking) => {
+  const handleCancelBooking = (booking: Booking) => {
     setCancelling(null);
-    nativeFeedback.tap();
-    await dbService.updateBookingStatus(booking.id, 'cancelled', booking.patientId);
     nativeFeedback.warning();
-    loadBookings();
+    cancelBooking.mutate(booking.id);
   };
 
-  const handleSubmitReview = async (e: React.FormEvent) => {
+  const handleSubmitReview = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBookingForReview || !reviewText.trim()) return;
-
-    setIsSubmittingReview(true);
     nativeFeedback.tap();
-
-    await dbService.submitReview({
-      bookingId: selectedBookingForReview.id,
-      doctorId: selectedBookingForReview.doctorId,
-      clinicId: selectedBookingForReview.clinicId,
-      patientName: selectedBookingForReview.patientName,
-      rating,
-      text: reviewText.trim(),
-    });
-
-    setIsSubmittingReview(false);
-    nativeFeedback.success();
-    setReviewSuccessMsg(t('patient.bookings.reviewSent'));
-    setTimeout(() => {
-      setSelectedBookingForReview(null);
-      setReviewSuccessMsg(null);
-      setReviewText('');
-    }, 2000);
+    sendReview.mutate(
+      { bookingId: selectedBookingForReview.id, rating, text: reviewText.trim() },
+      {
+        onSuccess: () => {
+          nativeFeedback.success();
+          setReviewSuccessMsg(t('patient.bookings.reviewSent'));
+          setTimeout(() => {
+            setSelectedBookingForReview(null);
+            setReviewSuccessMsg(null);
+            setReviewText('');
+          }, 2000);
+        },
+      },
+    );
   };
 
   if (!user) {
@@ -123,14 +103,16 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
           <span>{t('common.action.backToSearch')}</span>
         </button>
 
-        <span className="text-xs font-extrabold text-teal-800 bg-teal-50 px-3 py-1.5 rounded-full border border-teal-200">
-          {t('patient.bookings.count', { count: format.number(bookings.length) })}
-        </span>
+        {myBookings.data && (
+          <span className="text-xs font-extrabold text-teal-800 bg-teal-50 px-3 py-1.5 rounded-full border border-teal-200">
+            {t('patient.bookings.count', { count: format.number(myBookings.data.length) })}
+          </span>
+        )}
       </div>
 
       {/* Bookings List */}
       <div className="space-y-3.5">
-        {bookings.length === 0 ? (
+        <Loaded query={myBookings}>{(bookings) => bookings.length === 0 ? (
           <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center space-y-3 shadow-xs">
             <Ticket className="w-12 h-12 text-slate-300 mx-auto" />
             <h4 className="text-sm font-bold text-slate-800">{t('patient.bookings.empty')}</h4>
@@ -145,7 +127,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
             </button>
           </div>
         ) : (
-          bookings.map((booking) => {
+          bookings.map(({ booking, slot }) => {
             const isWaiting = booking.status === 'waiting';
             const isInProgress = booking.status === 'in_progress';
             const isDone = booking.status === 'done';
@@ -221,15 +203,15 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                   </div>
                 </div>
 
-                {isCancelled && slots[booking.slotId]?.cancellationReason && (
+                {isCancelled && slot?.cancellationReason && (
                   <p className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
-                    <strong>{t('patient.bookings.doctorReason')}</strong> {slots[booking.slotId]?.cancellationReason}
+                    <strong>{t('patient.bookings.doctorReason')}</strong> {slot?.cancellationReason}
                   </p>
                 )}
-                {slots[booking.slotId]?.movedFrom && (
+                {slot?.movedFrom && (
                   <p className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                    <strong>{t('patient.bookings.sessionMoved')}</strong> {slots[booking.slotId]?.movedFrom?.date}, {slots[booking.slotId]?.movedFrom?.time}.{' '}
-                    {slots[booking.slotId]?.movedFrom?.reason}
+                    <strong>{t('patient.bookings.sessionMoved')}</strong> {slot?.movedFrom?.date}, {slot?.movedFrom?.time}.{' '}
+                    {slot?.movedFrom?.reason}
                   </p>
                 )}
 
@@ -270,7 +252,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
               </div>
             );
           })
-        )}
+        )}</Loaded>
       </div>
 
       {/* Verified Review Modal */}
@@ -339,10 +321,10 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                   </button>
                   <button
                     type="submit"
-                    disabled={isSubmittingReview}
+                    disabled={sendReview.isPending}
                     className="flex-1 bg-teal-700 hover:bg-teal-800 text-white font-bold py-2.5 rounded-2xl flex items-center justify-center space-x-1.5 shadow-sm shadow-teal-600/20 active:scale-95 transition-all"
                   >
-                    {isSubmittingReview && <RotateCw className="w-3.5 h-3.5 animate-spin" />}
+                    {sendReview.isPending && <RotateCw className="w-3.5 h-3.5 animate-spin" />}
                     <span>{t('patient.bookings.sendReview')}</span>
                   </button>
                 </div>

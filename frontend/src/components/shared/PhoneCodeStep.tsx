@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { isCodeCorrect } from '../../services/verification';
+import type { PhoneProof } from '../../features/login/data';
+import { usePatientSignIn, useRequestCode } from '../../features/login/hooks';
+import { hasCode } from '../../shared/api/errors';
 import { Button } from '../../shared/components/Button';
 import { CODE_LENGTH, OtpInput } from '../../shared/components/OtpInput';
 import { TextField } from '../../shared/components/TextField';
 import { useI18n } from '../../shared/i18n/useI18n';
+import { errorText } from '../../shared/query/errorText';
 import { validation } from '../../utils/validation';
 
 interface PhoneCodeStepProps {
@@ -12,37 +15,47 @@ interface PhoneCodeStepProps {
   onPhoneChange: (phone: string) => void;
   /** True once this phone number is known to belong to the person. */
   isConfirmed: boolean;
-  onConfirmed: (code: string) => void;
+  /** The person has an account and is signed in now. */
+  onSignedIn?: () => void;
+  /** The code is right and there is no account yet. Sign in again with this proof and a profile. */
+  onNewPatient: (proof: PhoneProof) => void;
   error?: string;
 }
 
 /** Phone number, then a 6-digit code. Both start empty and nothing is ever filled in for the person. */
-export const PhoneCodeStep: React.FC<PhoneCodeStepProps> = ({ phone, onPhoneChange, isConfirmed, onConfirmed, error }) => {
+export const PhoneCodeStep: React.FC<PhoneCodeStepProps> = ({ phone, onPhoneChange, isConfirmed, onSignedIn, onNewPatient, error }) => {
   const { t } = useI18n();
-  const [codeSent, setCodeSent] = useState(false);
+  const requestCode = useRequestCode();
+  const signIn = usePatientSignIn();
   const [code, setCode] = useState('');
   const [phoneError, setPhoneError] = useState<string | null>(null);
-  const [codeError, setCodeError] = useState(false);
+  const challengeId = requestCode.data?.challengeId;
+
+  const clearCode = () => {
+    setCode('');
+    signIn.reset();
+  };
 
   const handleSend = () => {
     const result = validation.phone(phone);
     setPhoneError(result.isValid ? null : result.error);
-    setCode('');
-    setCodeError(false);
-    setCodeSent(result.isValid);
+    clearCode();
+    if (result.isValid) requestCode.mutate(phone);
+    else requestCode.reset();
   };
 
-  const handleCheck = () => {
-    if (isCodeCorrect(code)) {
-      setCodeError(false);
-      onConfirmed(code);
-    } else {
-      setCodeError(true);
+  const handleCheck = async () => {
+    if (!challengeId) return;
+    const proof = { challengeId, code };
+    try {
+      await signIn.mutateAsync({ proof });
+    } catch (problem) {
+      // Any other problem is shown below, from signIn.error.
+      if (hasCode(problem, 'PROFILE_REQUIRED')) onNewPatient(proof);
+      return;
     }
+    onSignedIn?.();
   };
-
-  // No real codes can be sent yet, so the normal build says so instead of pretending.
-  if (!__DEMO__) return <p className="rounded-card border border-outline-variant bg-surface-gray p-3 text-sm">{t('auth.signIn.notReady')}</p>;
 
   return (
     <div className="space-y-3">
@@ -53,28 +66,32 @@ export const PhoneCodeStep: React.FC<PhoneCodeStepProps> = ({ phone, onPhoneChan
         autoComplete="tel-national"
         value={phone}
         onChange={(value) => {
-          setCodeSent(false);
-          setCode('');
+          clearCode();
+          requestCode.reset();
           setPhoneError(null);
           onPhoneChange(value);
         }}
-        error={phoneError ?? error}
+        error={phoneError ?? (requestCode.error ? errorText(t, requestCode.error) : error)}
       />
       {!isConfirmed && (
-        <Button variant="secondary" onClick={handleSend}>{codeSent ? t('auth.code.resend') : t('auth.code.send')}</Button>
+        <Button variant="secondary" onClick={handleSend} isBusy={requestCode.isPending}>
+          {challengeId ? t('auth.code.resend') : t('auth.code.send')}
+        </Button>
       )}
 
-      {codeSent && !isConfirmed && (
+      {challengeId && !isConfirmed && (
         <>
           <OtpInput
             value={code}
             onChange={(value) => {
               setCode(value);
-              setCodeError(false);
+              signIn.reset();
             }}
-            error={codeError ? t('auth.code.wrong') : null}
+            error={signIn.error && !hasCode(signIn.error, 'PROFILE_REQUIRED') ? errorText(t, signIn.error) : null}
           />
-          <Button variant="secondary" onClick={handleCheck} disabled={code.length !== CODE_LENGTH}>{t('auth.code.check')}</Button>
+          <Button variant="secondary" onClick={() => void handleCheck()} isBusy={signIn.isPending} disabled={code.length !== CODE_LENGTH}>
+            {t('auth.code.check')}
+          </Button>
         </>
       )}
 
