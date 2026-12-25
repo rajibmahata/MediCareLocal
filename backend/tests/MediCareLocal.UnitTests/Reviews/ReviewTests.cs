@@ -19,6 +19,12 @@ public sealed class ReviewTests
     [InlineData("S.Kumar", "S K.")]
     [InlineData("Meena.Das", "Meena D.")]
     [InlineData("Meena_Das,", "Meena D.")]
+    [InlineData("Meena-Das", "Meena D.")]
+    [InlineData("Meena/Das", "Meena D.")]
+    [InlineData("Meena\u2009Das", "Meena D.")]
+    [InlineData("Meena D'Souza", "Meena D.")]
+    [InlineData("Das, Meena", null)]
+    [InlineData("...", null)]
     [InlineData("Dr. Meena Das", "Dr D.")]
     [InlineData("+916000000002 Das", null)]
     [InlineData("+916000000002", null)]
@@ -31,9 +37,9 @@ public sealed class ReviewTests
     {
         var booking = With(BookingStatus.Done);
 
-        // For 10 seconds the front desk can take the tap back.
-        Assert.False(booking.IsInReviewTime(Now.AddSeconds(10)));
-        Assert.True(booking.IsInReviewTime(Now.AddSeconds(11)));
+        // For 10 seconds the front desk can take the tap back, and saving that takes a moment.
+        Assert.False(booking.IsInReviewTime(Now.AddSeconds(20)));
+        Assert.True(booking.IsInReviewTime(Now.AddSeconds(21)));
         Assert.True(booking.IsInReviewTime(Now.AddDays(30)));
         Assert.False(booking.IsInReviewTime(Now.AddDays(30).AddMilliseconds(1)));
     }

@@ -75,6 +75,9 @@ public sealed class Booking(
 
     private static readonly TimeSpan UndoTime = TimeSpan.FromSeconds(10);
 
+    /// <summary>Longer than the time to undo, so that an undo that is still being saved cannot meet a review.</summary>
+    private static readonly TimeSpan ReviewAfter = 2 * UndoTime;
+
     private static readonly TimeSpan ReviewTime = TimeSpan.FromDays(30);
 
     public string Id { get; } = id;
@@ -129,7 +132,7 @@ public sealed class Booking(
     /// The patient can review a visit that is done, for 30 days. It starts when the front desk can no longer take the
     /// tap back, because a review stays. Whether there is a review already is not known here.
     /// </summary>
-    public bool IsInReviewTime(DateTime now) => DoneAt is { } done && now > done + UndoTime && now <= done + ReviewTime;
+    public bool IsInReviewTime(DateTime now) => DoneAt is { } done && now > done + ReviewAfter && now <= done + ReviewTime;
 
     /// <returns>False when the status does not allow it. Then nothing has changed.</returns>
     public bool Cancel(DateTime now)

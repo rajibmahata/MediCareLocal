@@ -28,20 +28,19 @@ public sealed class ReviewRequestPlanner(
 
         var recipient = new Recipient(RecipientType.Patient, view.Booking.PatientId);
         var isWhatsapp = await phone.ForPatientAsync(recipient.Id, cancellationToken) == NotificationChannel.Whatsapp;
-        var channel = isWhatsapp ? NotificationChannel.Whatsapp : NotificationChannel.Email;
         if (await patients.ReadAsync(recipient.Id, cancellationToken) is not { Status: PatientStatus.Active } patient)
         {
-            return [PlannedNotification.Skip(recipient, channel, "PERSON_ERASED")];
+            return [Skip("PERSON_ERASED")];
         }
 
         if (!view.Booking.IsInReviewTime(time.GetUtcNow().UtcDateTime))
         {
-            return [PlannedNotification.Skip(recipient, channel, "BOOKING_CHANGED")];
+            return [Skip("BOOKING_CHANGED")];
         }
 
         if (await reviews.ReadIsReviewedAsync(view.Booking.Id, cancellationToken))
         {
-            return [PlannedNotification.Skip(recipient, channel, "ALREADY_REVIEWED")];
+            return [Skip("ALREADY_REVIEWED")];
         }
 
         var text = $"How was your visit to {view.ClinicName}? Leave a rating: {app.PublicUrl}/bookings?review={view.Booking.Id}. "
@@ -51,10 +50,16 @@ public sealed class ReviewRequestPlanner(
         // Never by SMS, also when WhatsApp fails (docs/NOTIFICATIONS.md, section 2).
         return [isWhatsapp ? Plan(NotificationChannel.Whatsapp, patient.Phone, subject: null, email) : email];
 
-        PlannedNotification Plan(NotificationChannel through, string to, string? subject, PlannedNotification? fallback = null) =>
+        PlannedNotification Skip(string reason)
+        {
+            var email = PlannedNotification.Skip(recipient, NotificationChannel.Email, reason);
+            return isWhatsapp ? PlannedNotification.Skip(recipient, NotificationChannel.Whatsapp, reason, email) : email;
+        }
+
+        PlannedNotification Plan(NotificationChannel channel, string to, string? subject, PlannedNotification? fallback = null) =>
             PlannedNotification.Send(
                 recipient,
-                through,
+                channel,
                 new OutgoingMessage { To = to, Template = "review_request", Locale = "en", Subject = subject, Text = text },
                 TemplateVersion,
                 fallback);

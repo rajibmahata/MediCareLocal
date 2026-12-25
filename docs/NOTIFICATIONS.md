@@ -8,7 +8,7 @@
 - Email is always sent too when an address exists.
 - One message for each event, person and channel. The unique index enforces it.
 - Never include the specialty, a health detail, or a full phone number.
-- Reminders and review links are not sent between 9 pm and 8 am in India. An event with `NotBefore` waits in the outbox until its time. Booking and schedule messages are sent at any time.
+- Reminders and review links are not sent between 9 pm and 8 am in India. An event with `NotBefore` waits in the outbox until its time. A new try after a failure does not wait for the morning. Booking and schedule messages are sent at any time.
 - SMS in India needs a registered sender and approved templates (DLT). WhatsApp templates need approval as well. Store the provider template id in `templates`.
 
 ## 2. Events and recipients
