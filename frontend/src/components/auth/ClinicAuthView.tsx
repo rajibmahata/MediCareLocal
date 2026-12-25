@@ -15,8 +15,7 @@ import {
   AlertCircle 
 } from 'lucide-react';
 import { Avatar } from '../../shared/components/Avatar';
-import { authService, UserProfile } from '../../services/authService';
-import { dbService } from '../../services/db';
+import { demoStaff } from '../../demo/demoStaff';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { validation } from '../../utils/validation';
 import { useI18n } from '../../shared/i18n/useI18n';
@@ -24,7 +23,7 @@ import { useI18n } from '../../shared/i18n/useI18n';
 interface ClinicAuthViewProps {
   mode: 'login' | 'register' | 'account';
   onModeChange: (mode: 'login' | 'register' | 'account') => void;
-  onSuccess: (user: UserProfile) => void;
+  onSuccess: () => void;
 }
 
 export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
@@ -34,7 +33,7 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
 }) => {
   const { t } = useI18n();
   const fieldId = useId();
-  const currentUser = authService.getCurrentUser();
+  const currentUser = demoStaff.current();
 
   // --- LOGIN STATE ---
   const [loginIdentifier, setLoginIdentifier] = useState<string>('');
@@ -80,9 +79,9 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
     nativeFeedback.tap();
     setTimeout(() => {
       setIsLoggingIn(false);
-      const res = authService.loginClinic(loginIdentifier, loginCode);
+      const res = demoStaff.signInClinic(loginIdentifier, loginCode);
       if (res.success) {
-        onSuccess(res.user);
+        onSuccess();
         return;
       }
       setLoginError(res.reason === 'no_account' ? t('auth.signIn.noAccount') : t('auth.code.wrong'));
@@ -126,8 +125,7 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
 
     const facilitiesArray = regFacilities.split(',').map((f) => f.trim()).filter(Boolean);
 
-    // Save in dbService
-    const clinic = await dbService.registerClinic({
+    await demoStaff.registerClinic({
       name: regName.trim(),
       email: regEmail.trim(),
       phone: `+91 ${regPhone.trim()}`,
@@ -139,29 +137,14 @@ export const ClinicAuthView: React.FC<ClinicAuthViewProps> = ({
       facilities: facilitiesArray,
       openingHours: regHours.trim(),
       registrationNumber: regLicense.trim(),
-    });
-
-    // Save in authService user profile
-    const user = authService.registerClinicUser({
-      id: clinic.id,
-      name: regName,
-      phone: regPhone,
-      email: regEmail,
-      clinicRegistrationNumber: regLicense,
-      address: regAddress,
-      pinCode: regPinCode,
-      facilities: facilitiesArray,
-      openingHours: regHours,
-      deskManagerName: regManagerName,
-      chamberCount: Number(regChambers) || undefined,
-    });
+    }, { deskManagerName: regManagerName, chamberCount: Number(regChambers) || undefined });
 
     setIsSubmittingReg(false);
-    onSuccess(user);
+    onSuccess();
   };
 
   const handleSaveAccount = () => {
-    authService.updateCurrentUser({
+    demoStaff.updateAccount({
       name: accountName,
       email: accountEmail,
       address: accountAddress,

@@ -1,4 +1,4 @@
-import React, { useId, useState, useEffect } from 'react';
+import React, { useId, useState } from 'react';
 import { 
   Stethoscope, 
   ShieldCheck, 
@@ -18,9 +18,7 @@ import {
   UploadCloud
 } from 'lucide-react';
 import { Avatar } from '../../shared/components/Avatar';
-import { authService, UserProfile } from '../../services/authService';
-import { dbService } from '../../services/db';
-import { Clinic, DoctorCategory } from '../../types';
+import { demoStaff, useDemoChoices } from '../../demo/demoStaff';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { validation, withDoctorTitle } from '../../utils/validation';
 import { specialtyName } from '../../shared/i18n/specialty';
@@ -29,7 +27,7 @@ import { useI18n } from '../../shared/i18n/useI18n';
 interface DoctorAuthViewProps {
   mode: 'login' | 'register' | 'account';
   onModeChange: (mode: 'login' | 'register' | 'account') => void;
-  onSuccess: (user: UserProfile) => void;
+  onSuccess: () => void;
 }
 
 export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
@@ -39,14 +37,8 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
 }) => {
   const { t, format } = useI18n();
   const fieldId = useId();
-  const currentUser = authService.getCurrentUser();
-  const [clinics, setClinics] = useState<Clinic[]>([]);
-  const [categories, setCategories] = useState<DoctorCategory[]>([]);
-
-  useEffect(() => {
-    dbService.getClinics().then(setClinics);
-    dbService.getCategories().then(setCategories);
-  }, []);
+  const currentUser = demoStaff.current();
+  const { clinics = [], categories = [] } = useDemoChoices().data ?? {};
 
   // --- LOGIN STATE ---
   const [loginIdentifier, setLoginIdentifier] = useState<string>('');
@@ -93,9 +85,9 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
     nativeFeedback.tap();
     setTimeout(() => {
       setIsLoggingIn(false);
-      const res = authService.loginDoctor(loginIdentifier, loginRegPin, loginCode);
+      const res = demoStaff.signInDoctor(loginIdentifier, loginRegPin, loginCode);
       if (res.success) {
-        onSuccess(res.user);
+        onSuccess();
         return;
       }
       setLoginError(res.reason === 'no_account' ? t('auth.signIn.noAccount') : t('auth.code.wrong'));
@@ -138,7 +130,7 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
 
     const languagesArray = regLanguages.split(',').map((l) => l.trim()).filter(Boolean);
 
-    const doctor = await dbService.createDoctor({
+    await demoStaff.registerDoctor({
       name: withDoctorTitle(regName),
       categoryId: category.id,
       contactNumber: regPhone,
@@ -153,30 +145,14 @@ export const DoctorAuthView: React.FC<DoctorAuthViewProps> = ({
       clinicId: clinic.id,
       clinicName: clinic.name,
       availableDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-    });
-
-    // Register in authService user profile
-    const user = authService.registerDoctorUser({
-      id: doctor.id,
-      name: regName,
-      phone: regPhone,
-      email: regEmail,
-      regNumber: regCouncilNumber.trim(),
-      qualification: regQualification,
-      specialization: category.name,
-      experienceYears: Number(regExperience),
-      consultationFee: Number(regFee),
-      bio: regBio,
-      languages: languagesArray,
-      associatedClinicId: clinic.id,
-    });
+    }, regEmail);
 
     setIsSubmittingReg(false);
-    onSuccess(user);
+    onSuccess();
   };
 
   const handleSaveAccount = () => {
-    authService.updateCurrentUser({
+    demoStaff.updateAccount({
       name: withDoctorTitle(accountName),
       email: accountEmail,
       consultationFee: Number(accountFee) || undefined,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { 
   ArrowLeft, 
   MapPin, 
@@ -15,33 +15,24 @@ import {
   Share2
 } from 'lucide-react';
 import { Clinic, Doctor } from '../../types';
-import { dbService } from '../../services/db';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { Avatar } from '../../shared/components/Avatar';
 import { useI18n } from '../../shared/i18n/useI18n';
 
 interface ClinicDetailViewProps {
   clinic: Clinic;
+  doctors: Doctor[];
   onBack: () => void;
   onSelectDoctor: (doctor: Doctor, clinic: Clinic) => void;
 }
 
 export const ClinicDetailView: React.FC<ClinicDetailViewProps> = ({
   clinic,
+  doctors,
   onBack,
   onSelectDoctor,
 }) => {
   const { t, format } = useI18n();
-  const [doctors, setDoctors] = useState<Doctor[]>([]);
-
-  useEffect(() => {
-    loadDoctors();
-  }, [clinic.id]);
-
-  const loadDoctors = async () => {
-    const list = await dbService.getDoctorsByClinic(clinic.id);
-    setDoctors(list);
-  };
 
   const handleShare = () => {
     nativeFeedback.tap();

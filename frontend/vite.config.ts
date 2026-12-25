@@ -96,6 +96,8 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss(), completeMessages(), ...(isDemo ? [] : [withoutDemoMessages()]), appShell()],
     define: { __DEMO__: JSON.stringify(isDemo) },
+    // Used by `bun run dev:api`, with the API of the local stack.
+    server: isDemo ? {} : { proxy: { '/api': 'http://localhost:5080' } },
     build: { outDir: isDemo ? 'dist-demo/client' : 'dist/client' },
     resolve: {
       alias: {
