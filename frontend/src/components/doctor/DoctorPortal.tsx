@@ -1,4 +1,4 @@
-import React, { useId, useState, useEffect } from 'react';
+import React, { useId, useState } from 'react';
 import { 
   Calendar, 
   Star, 
@@ -26,27 +26,43 @@ import {
   GraduationCap,
   Award
 } from 'lucide-react';
-import { Doctor, Booking, Review, Slot, DoctorSocialLinks } from '../../types';
-import { dbService } from '../../services/db';
+import type { Booking, Slot, DoctorSocialLinks } from '../../types';
+import type { DoctorOverview } from '../../features/doctor-portal/data';
+import {
+  useAddSlot,
+  useCancelDay,
+  useCancelSlot,
+  useDoctorOverview,
+  useMoveSlot,
+  useReplyToReview,
+  useSetVisitStatus,
+  useToggleReview,
+  useUpdateDoctorProfile,
+} from '../../features/doctor-portal/hooks';
+import { errorText } from '../../shared/query/errorText';
+import { Loaded } from '../../shared/query/Loaded';
 import { nativeFeedback } from '../../services/nativeFeedback';
 import { validation } from '../../utils/validation';
 import { Avatar } from '../../shared/components/Avatar';
 import { useI18n } from '../../shared/i18n/useI18n';
 
-interface DoctorPortalProps {
-  /** The signed-in doctor. A doctor sees only their own chamber. */
-  doctorId: string;
-}
+/** The own work of the signed-in doctor. */
+export const DoctorPortal: React.FC = () => (
+  <Loaded query={useDoctorOverview()}>{(overview) => <Overview {...overview} />}</Loaded>
+);
 
-export const DoctorPortal: React.FC<DoctorPortalProps> = ({ doctorId }) => {
+const Overview: React.FC<DoctorOverview> = ({ doctor, bookings, reviews, slots }) => {
   const { t, format } = useI18n();
+  const setVisitStatus = useSetVisitStatus();
+  const toggleReview = useToggleReview();
+  const replyToReview = useReplyToReview();
+  const moveSlot = useMoveSlot();
+  const cancelSlot = useCancelSlot();
+  const cancelDay = useCancelDay();
+  const addSlot = useAddSlot();
+  const updateProfile = useUpdateDoctorProfile();
   const fieldId = useId();
   const [activeTab, setActiveTab] = useState<'today_queue' | 'slots' | 'profile_links' | 'reviews'>('today_queue');
-
-  const [doctor, setDoctor] = useState<Doctor | null>(null);
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [slots, setSlots] = useState<Slot[]>([]);
 
   // Filter slots in doctor schedule
   const todayStr = new Date().toISOString().split('T')[0];
@@ -66,7 +82,6 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ doctorId }) => {
   const [alternateEndTime, setAlternateEndTime] = useState<string>('10:30 AM');
   const [rescheduleReason, setRescheduleReason] = useState<string>('');
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
-  const [isRescheduling, setIsRescheduling] = useState<boolean>(false);
   const [rescheduleSuccessMsg, setRescheduleSuccessMsg] = useState<string | null>(null);
 
   // Cancel Modal State
@@ -76,7 +91,6 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ doctorId }) => {
   );
   const [cancelReason, setCancelReason] = useState<string>('');
   const [cancelError, setCancelError] = useState<string | null>(null);
-  const [isCancelling, setIsCancelling] = useState<boolean>(false);
 
   // Bulk Cancel Day Modal State
   const [isBulkCancelModalOpen, setIsBulkCancelModalOpen] = useState<boolean>(false);
@@ -91,124 +105,69 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ doctorId }) => {
   const [newSlotDate, setNewSlotDate] = useState<string>(todayStr);
   const [newSlotStartTime, setNewSlotStartTime] = useState<string>('04:00 PM');
   const [newSlotEndTime, setNewSlotEndTime] = useState<string>('04:30 PM');
-  const [newSlotPrice, setNewSlotPrice] = useState<number>(500);
+  const [newSlotPrice, setNewSlotPrice] = useState<number>(doctor.consultationFee || 500);
   const [slotFormError, setSlotFormError] = useState<string | null>(null);
 
   // Profile & Links Edit State
-  const [profileForm, setProfileForm] = useState<{
-    name: string;
-    specialization: string;
-    qualification: string;
-    experienceYears: number;
-    consultationFee: number;
-    contactNumber: string;
-    bio: string;
-    languages: string;
-    website: string;
-    linkedin: string;
-    twitter: string;
-    instagram: string;
-    youtube: string;
-    researchGate: string;
-    other: string;
-    educationText: string;
-    awardsText: string;
-  }>({
-    name: '',
-    specialization: '',
-    qualification: '',
-    experienceYears: 10,
-    consultationFee: 500,
-    contactNumber: '',
-    bio: '',
-    languages: '',
-    website: '',
-    linkedin: '',
-    twitter: '',
-    instagram: '',
-    youtube: '',
-    researchGate: '',
-    other: '',
-    educationText: '',
-    awardsText: '',
+  const [profileForm, setProfileForm] = useState(() => {
+    const links = doctor.socialLinks ?? {};
+    return {
+      name: doctor.name,
+      specialization: doctor.specialization,
+      qualification: doctor.qualification,
+      experienceYears: doctor.experienceYears,
+      consultationFee: doctor.consultationFee,
+      contactNumber: doctor.contactNumber ?? '',
+      bio: doctor.bio ?? '',
+      languages: (doctor.languages ?? []).join(', '),
+      website: links.website ?? '',
+      linkedin: links.linkedin ?? '',
+      twitter: links.twitter ?? '',
+      instagram: links.instagram ?? '',
+      youtube: links.youtube ?? '',
+      researchGate: links.researchGate ?? '',
+      other: links.other ?? '',
+      educationText: (doctor.education ?? []).join('\n'),
+      awardsText: (doctor.awards ?? []).join('\n'),
+    };
   });
   const [profileErrors, setProfileErrors] = useState<Record<string, string>>({});
-  const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
   const [profileSaveSuccess, setProfileSaveSuccess] = useState<boolean>(false);
 
-  useEffect(() => {
-    loadDoctorDashboard(doctorId);
-  }, [doctorId]);
-
-  const loadDoctorDashboard = async (docId: string) => {
-    const [docData, docBookings, docReviews, docSlots] = await Promise.all([
-      dbService.getDoctorById(docId),
-      dbService.getBookingsByDoctor(docId),
-      dbService.getReviewsByDoctor(docId, true),
-      dbService.getSlotsByDoctor(docId),
-    ]);
-    setDoctor(docData);
-    setBookings(docBookings);
-    setReviews(docReviews);
-    setSlots(docSlots);
-
-    if (docData) {
-      const links = docData.socialLinks || {};
-      setProfileForm({
-        name: docData.name || '',
-        specialization: docData.specialization || '',
-        qualification: docData.qualification || '',
-        experienceYears: docData.experienceYears || 5,
-        consultationFee: docData.consultationFee || 500,
-        contactNumber: docData.contactNumber || '',
-        bio: docData.bio || '',
-        languages: (docData.languages || []).join(', '),
-        website: links.website || '',
-        linkedin: links.linkedin || '',
-        twitter: links.twitter || '',
-        instagram: links.instagram || '',
-        youtube: links.youtube || '',
-        researchGate: links.researchGate || '',
-        other: links.other || '',
-        educationText: (docData.education || []).join('\n'),
-        awardsText: (docData.awards || []).join('\n'),
-      });
-      setNewSlotPrice(docData.consultationFee || 500);
-    }
-  };
-
-  const handleStatusChange = async (bookingId: string, newStatus: Booking['status']) => {
+  const handleStatusChange = (bookingId: string, status: Booking['status']) => {
     nativeFeedback.tap();
-    await dbService.updateBookingStatus(bookingId, newStatus, doctorId);
-    nativeFeedback.success();
-    loadDoctorDashboard(doctorId);
+    setVisitStatus.mutate({ bookingId, status }, { onSuccess: () => nativeFeedback.success() });
   };
 
-  const handleToggleHideReview = async (reviewId: string) => {
+  const handleToggleHideReview = (reviewId: string) => {
     setHideQuotaError(null);
     nativeFeedback.tap();
-    const result = await dbService.toggleHideReview(reviewId, doctorId);
-    if (result.success) {
-      nativeFeedback.success();
-      loadDoctorDashboard(doctorId);
-    } else {
-      nativeFeedback.error();
-      setHideQuotaError(result.error || t('common.error.generic'));
-    }
+    toggleReview.mutate(reviewId, {
+      onSuccess: () => nativeFeedback.success(),
+      onError: (error) => {
+        nativeFeedback.error();
+        setHideQuotaError(errorText(t, error));
+      },
+    });
   };
 
-  const handlePostReply = async (reviewId: string) => {
-    if (!replyText.trim() || !doctor) return;
+  const handlePostReply = (reviewId: string) => {
+    if (!replyText.trim()) return;
     nativeFeedback.tap();
-    await dbService.addReviewComment(reviewId, replyText.trim(), doctor.name);
-    nativeFeedback.success();
-    setReplyingReviewId(null);
-    setReplyText('');
-    loadDoctorDashboard(doctorId);
+    replyToReview.mutate(
+      { reviewId, text: replyText.trim() },
+      {
+        onSuccess: () => {
+          nativeFeedback.success();
+          setReplyingReviewId(null);
+          setReplyText('');
+        },
+      },
+    );
   };
 
   // Reschedule Slot Handler
-  const handleExecuteReschedule = async (e: React.FormEvent) => {
+  const handleExecuteReschedule = (e: React.FormEvent) => {
     e.preventDefault();
     if (!reschedulingSlot) return;
 
@@ -225,41 +184,40 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ doctorId }) => {
       return;
     }
 
-    setIsRescheduling(true);
     nativeFeedback.tap();
-
-    const result = await dbService.rescheduleDoctorSlot(
-      reschedulingSlot.id,
-      alternateDate,
-      alternateStartTime,
-      alternateEndTime,
-      rescheduleReason.trim()
+    moveSlot.mutate(
+      {
+        slotId: reschedulingSlot.id,
+        date: alternateDate,
+        startTime: alternateStartTime,
+        endTime: alternateEndTime,
+        reason: rescheduleReason.trim(),
+      },
+      {
+        onSuccess: (count) => {
+          nativeFeedback.success();
+          setRescheduleSuccessMsg(
+            t('doctor.slots.movedText', {
+              date: format.date(alternateDate),
+              time: format.time(alternateStartTime),
+              count: format.number(count),
+            }),
+          );
+          setTimeout(() => {
+            setRescheduleSuccessMsg(null);
+            setReschedulingSlot(null);
+          }, 1800);
+        },
+        onError: () => {
+          nativeFeedback.error();
+          setRescheduleError(t('doctor.slots.moveFailed'));
+        },
+      },
     );
-
-    setIsRescheduling(false);
-
-    if (result.success) {
-      nativeFeedback.success();
-      setRescheduleSuccessMsg(
-        t('doctor.slots.movedText', {
-          date: format.date(alternateDate),
-          time: format.time(alternateStartTime),
-          count: format.number(result.affectedBookingsCount),
-        })
-      );
-      setTimeout(() => {
-        setRescheduleSuccessMsg(null);
-        setReschedulingSlot(null);
-        loadDoctorDashboard(doctorId);
-      }, 1800);
-    } else {
-      nativeFeedback.error();
-      setRescheduleError(t('doctor.slots.moveFailed'));
-    }
   };
 
   // Cancel Slot Handler
-  const handleExecuteCancel = async (e: React.FormEvent) => {
+  const handleExecuteCancel = (e: React.FormEvent) => {
     e.preventDefault();
     if (!cancellingSlot) return;
 
@@ -270,50 +228,39 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ doctorId }) => {
       return;
     }
 
-    setIsCancelling(true);
     nativeFeedback.tap();
-
-    await dbService.cancelDoctorSlot(
-      cancellingSlot.id,
-      cancelReason.trim(),
-      cancelAlternateDate || undefined
+    cancelSlot.mutate(
+      { slotId: cancellingSlot.id, reason: cancelReason.trim(), alternateDate: cancelAlternateDate || undefined },
+      {
+        onSuccess: () => {
+          nativeFeedback.success();
+          setCancellingSlot(null);
+        },
+      },
     );
-
-    setIsCancelling(false);
-    nativeFeedback.success();
-    setCancellingSlot(null);
-    loadDoctorDashboard(doctorId);
   };
 
   // Bulk Cancel Entire Day
-  const handleExecuteBulkCancelDay = async (e: React.FormEvent) => {
+  const handleExecuteBulkCancelDay = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!doctor) return;
-
     const reasonVal = validation.isValidReason(bulkCancelReason);
     if (!reasonVal.isValid) return;
 
     nativeFeedback.tap();
-    const clinicId = doctor.associatedClinicIds?.[0] || 'cln-001';
-
-    await dbService.bulkCancelSlotsByDate(
-      doctor.id,
-      clinicId,
-      bulkCancelDate,
-      bulkCancelReason.trim(),
-      bulkCancelAlternateDate || undefined
+    cancelDay.mutate(
+      { date: bulkCancelDate, reason: bulkCancelReason.trim(), alternateDate: bulkCancelAlternateDate || undefined },
+      {
+        onSuccess: () => {
+          nativeFeedback.success();
+          setIsBulkCancelModalOpen(false);
+        },
+      },
     );
-
-    nativeFeedback.success();
-    setIsBulkCancelModalOpen(false);
-    loadDoctorDashboard(doctorId);
   };
 
   // Add Custom Slot
-  const handleAddSlot = async (e: React.FormEvent) => {
+  const handleAddSlot = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!doctor) return;
-
     setSlotFormError(null);
     const dateVal = validation.isDateNotPast(newSlotDate, t('common.field.date'));
     if (!dateVal.isValid) {
@@ -322,27 +269,25 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ doctorId }) => {
     }
 
     nativeFeedback.tap();
-    const clinicId = doctor.associatedClinicIds?.[0] || 'cln-001';
-
-    await dbService.createCustomSlot({
-      doctorId: doctor.id,
-      clinicId,
-      date: newSlotDate,
-      startTime: newSlotStartTime.trim(),
-      endTime: newSlotEndTime.trim(),
-      price: Number(newSlotPrice) || 500,
-    });
-
-    nativeFeedback.success();
-    setIsAddSlotOpen(false);
-    loadDoctorDashboard(doctorId);
+    addSlot.mutate(
+      {
+        date: newSlotDate,
+        startTime: newSlotStartTime.trim(),
+        endTime: newSlotEndTime.trim(),
+        price: Number(newSlotPrice) || 500,
+      },
+      {
+        onSuccess: () => {
+          nativeFeedback.success();
+          setIsAddSlotOpen(false);
+        },
+      },
+    );
   };
 
   // Save Profile & Web/Social Links
-  const handleSaveProfile = async (e: React.FormEvent) => {
+  const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!doctor) return;
-
     const errors: Record<string, string> = {};
 
     // Validate Doctor Name
@@ -398,7 +343,6 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ doctorId }) => {
     }
 
     setProfileErrors({});
-    setIsSavingProfile(true);
     nativeFeedback.tap();
 
     const socialLinks: DoctorSocialLinks = {
@@ -416,25 +360,28 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ doctorId }) => {
     const education = profileForm.educationText.split('\n').map((e) => e.trim()).filter(Boolean);
     const awards = profileForm.awardsText.split('\n').map((a) => a.trim()).filter(Boolean);
 
-    await dbService.updateDoctor(doctor.id, {
-      name: profileForm.name.trim(),
-      specialization: profileForm.specialization.trim(),
-      qualification: profileForm.qualification.trim(),
-      experienceYears: Number(profileForm.experienceYears) || 5,
-      consultationFee: Number(profileForm.consultationFee) || 500,
-      contactNumber: profileForm.contactNumber.trim(),
-      bio: profileForm.bio.trim(),
-      languages: langs,
-      socialLinks,
-      education,
-      awards,
-    });
-
-    setIsSavingProfile(false);
-    nativeFeedback.success();
-    setProfileSaveSuccess(true);
-    setTimeout(() => setProfileSaveSuccess(false), 3000);
-    loadDoctorDashboard(doctorId);
+    updateProfile.mutate(
+      {
+        name: profileForm.name.trim(),
+        specialization: profileForm.specialization.trim(),
+        qualification: profileForm.qualification.trim(),
+        experienceYears: Number(profileForm.experienceYears),
+        consultationFee: Number(profileForm.consultationFee),
+        contactNumber: profileForm.contactNumber.trim(),
+        bio: profileForm.bio.trim(),
+        languages: langs,
+        socialLinks,
+        education,
+        awards,
+      },
+      {
+        onSuccess: () => {
+          nativeFeedback.success();
+          setProfileSaveSuccess(true);
+          setTimeout(() => setProfileSaveSuccess(false), 3000);
+        },
+      },
+    );
   };
 
   const hiddenCount = reviews.filter((r) => !r.visible).length;
@@ -845,11 +792,11 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ doctorId }) => {
                   <div className="flex items-center space-x-2 pt-2">
                     <button
                       type="submit"
-                      disabled={isRescheduling}
+                      disabled={moveSlot.isPending}
                       className="flex-1 bg-[#003d9b] hover:bg-[#002d73] text-white font-bold py-2.5 rounded-xl flex items-center justify-center space-x-1.5 transition-colors shadow-sm cursor-pointer"
                     >
-                      {isRescheduling ? <RotateCw className="w-4 h-4 animate-spin" /> : <CalendarClock className="w-4 h-4" />}
-                      <span>{isRescheduling ? t('doctor.slots.moving') : t('doctor.slots.confirmMove')}</span>
+                      {moveSlot.isPending ? <RotateCw className="w-4 h-4 animate-spin" /> : <CalendarClock className="w-4 h-4" />}
+                      <span>{moveSlot.isPending ? t('doctor.slots.moving') : t('doctor.slots.confirmMove')}</span>
                     </button>
                     <button
                       type="button"
@@ -924,11 +871,11 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ doctorId }) => {
                 <div className="flex items-center space-x-2 pt-2">
                   <button
                     type="submit"
-                    disabled={isCancelling}
+                    disabled={cancelSlot.isPending}
                     className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 rounded-xl flex items-center justify-center space-x-1.5 transition-colors shadow-sm cursor-pointer"
                   >
-                    {isCancelling ? <RotateCw className="w-4 h-4 animate-spin" /> : <Ban className="w-4 h-4" />}
-                    <span>{isCancelling ? t('doctor.slots.cancelling') : t('doctor.slots.confirmCancel')}</span>
+                    {cancelSlot.isPending ? <RotateCw className="w-4 h-4 animate-spin" /> : <Ban className="w-4 h-4" />}
+                    <span>{cancelSlot.isPending ? t('doctor.slots.cancelling') : t('doctor.slots.confirmCancel')}</span>
                   </button>
                   <button
                     type="button"
@@ -1405,11 +1352,11 @@ export const DoctorPortal: React.FC<DoctorPortalProps> = ({ doctorId }) => {
             <div className="pt-2">
               <button
                 type="submit"
-                disabled={isSavingProfile}
+                disabled={updateProfile.isPending}
                 className="w-full bg-[#003d9b] hover:bg-[#002d73] text-white font-bold py-3 rounded-2xl flex items-center justify-center space-x-2 transition-all shadow-md active:scale-98 cursor-pointer"
               >
-                {isSavingProfile ? <RotateCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                <span>{isSavingProfile ? t('doctor.profile.saving') : t('doctor.profile.save')}</span>
+                {updateProfile.isPending ? <RotateCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                <span>{updateProfile.isPending ? t('doctor.profile.saving') : t('doctor.profile.save')}</span>
               </button>
             </div>
           </form>

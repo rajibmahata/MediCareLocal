@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
   Search, 
   MapPin, 
@@ -15,15 +15,16 @@ import {
   AlertCircle,
   Ticket
 } from 'lucide-react';
-import { Clinic, Doctor, DoctorCategory, Booking } from '../../types';
-import { dbService } from '../../services/db';
+import { useMyBookings } from '../../features/booking/hooks';
+import { useDirectory } from '../../features/search/hooks';
+import type { Clinic, Doctor } from '../../types';
 import { nativeFeedback } from '../../services/nativeFeedback';
-import type { UserProfile } from '../../services/authService';
 import { Avatar } from '../../shared/components/Avatar';
 import { SpecialtyHelper } from './SpecialtyHelper';
 import { specialtyName } from '../../shared/i18n/specialty';
 import { focusRing } from '../../shared/components/styles';
 import { useI18n } from '../../shared/i18n/useI18n';
+import { Loaded } from '../../shared/query/Loaded';
 
 type Point = Clinic['geo'];
 
@@ -34,7 +35,6 @@ function distance(a: Point, b: Point): number {
 }
 
 interface PatientHomeProps {
-  user: UserProfile | null;
   onSelectClinic: (clinic: Clinic) => void;
   onSelectDoctor: (doctor: Doctor, clinic: Clinic) => void;
   onOpenMyBookings: () => void;
@@ -42,17 +42,17 @@ interface PatientHomeProps {
 }
 
 export const PatientHome: React.FC<PatientHomeProps> = ({
-  user,
   onSelectClinic,
   onSelectDoctor,
   onOpenMyBookings,
   onOpenAccount,
 }) => {
   const { t, format } = useI18n();
-  const [clinics, setClinics] = useState<Clinic[]>([]);
-  const [doctors, setDoctors] = useState<Doctor[]>([]);
-  const [categories, setCategories] = useState<DoctorCategory[]>([]);
-  const [activeBookings, setActiveBookings] = useState<Booking[]>([]);
+  const directory = useDirectory();
+  const { clinics = [], doctors = [], categories = [] } = directory.data ?? {};
+  const activeBookings = (useMyBookings().data ?? [])
+    .map(({ booking }) => booking)
+    .filter((b) => b.status === 'waiting' || b.status === 'in_progress' || b.status === 'booked');
 
   // Search & Filters State
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -61,23 +61,6 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [filterRating4Plus, setFilterRating4Plus] = useState<boolean>(false);
   const [filterBudgetUnder500, setFilterBudgetUnder500] = useState<boolean>(false);
-
-  const loadData = useCallback(async () => {
-    const [cList, dList, catList, bList] = await Promise.all([
-      dbService.getApprovedClinics(),
-      dbService.getDoctors(),
-      dbService.getCategories(),
-      user ? dbService.getBookingsByPatient(user.phone) : [],
-    ]);
-    setClinics(cList);
-    setDoctors(dList);
-    setCategories(catList);
-    setActiveBookings(bList.filter((b) => b.status === 'waiting' || b.status === 'in_progress' || b.status === 'booked'));
-  }, [user]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
 
   const handleDetectLocation = () => {
     nativeFeedback.tap();
@@ -333,14 +316,16 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
           <span>{t('patient.home.lowFee', { fee: format.money(500) })}</span>
         </button>
 
-        <span className="text-slate-600 text-[11px] ml-auto font-semibold">
-          {t('patient.home.clinicCount', { count: format.number(filteredClinics.length) })}
-        </span>
+        {directory.data && (
+          <span className="text-slate-600 text-[11px] ml-auto font-semibold">
+            {t('patient.home.clinicCount', { count: format.number(filteredClinics.length) })}
+          </span>
+        )}
       </div>
 
       {/* Clinics & Doctors List */}
       <div className="space-y-4">
-        {filteredClinics.length === 0 ? (
+        <Loaded query={directory}>{() => filteredClinics.length === 0 ? (
           <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center space-y-3 shadow-xs">
             <AlertCircle className="w-10 h-10 text-amber-800 mx-auto" />
             <h4 className="text-sm font-bold text-slate-800">{t('patient.home.noClinics')}</h4>
@@ -465,7 +450,7 @@ export const PatientHome: React.FC<PatientHomeProps> = ({
               </div>
             );
           })
-        )}
+        )}</Loaded>
       </div>
     </div>
   );

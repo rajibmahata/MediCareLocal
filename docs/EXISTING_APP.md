@@ -1,6 +1,6 @@
 # The Existing App
 
-Checked on 24 December 2026, at commit `5c49322` of `rajibmahata/MediCareLocal`, by reading the code and running it. Since then INFRA-02 moved the app to `frontend/`, so paths such as `src/` below are now `frontend/src/`, and MIG-01 did the clean up in section 4.
+Checked on 24 December 2026, at commit `5c49322` of `rajibmahata/MediCareLocal`, by reading the code and running it. Since then INFRA-02 moved the app to `frontend/`, so paths such as `src/` below are now `frontend/src/`, MIG-01 did the clean up in section 4, and MIG-02 put hooks between the screens and the data. `APPLICATION_STRUCTURE.md` describes them.
 
 ## 1. What it is
 
@@ -16,9 +16,9 @@ A React 19, Vite and Tailwind PWA with a small Express server, made in Google AI
 
 ## 2. Why it cannot serve real people yet
 
-1. **Each browser has its own data.** The screens call `src/services/db.ts`, which saves to IndexedDB in the browser. A booking made on the phone of a patient never reaches the clinic. The screens do not call the Express API for clinics, doctors or bookings.
+1. **Each browser has its own data.** This is still so in the demo build. The screens called `src/services/db.ts`, which saves to IndexedDB in the browser. A booking made on the phone of a patient never reaches the clinic. The screens do not call the Express API for clinics, doctors or bookings.
 2. **The API has no login checks.** Tested on a private copy: without any login, `GET /api/bookings` returned names, phones and emails, and `PATCH /api/clinics/{id}/approve` approved a clinic. Export, erase and logs are open too.
-3. **Logins are for demonstration.** The OTP `123456` or `999999` always works, and the admin code `894021` is in the source.
+3. **Logins are for demonstration.** The standard build has the real login since MIG-02. The OTP `123456` or `999999` always works, and the admin code `894021` is in the source.
 4. **It stores medical data**, against the first rule of the product: blood group, allergies, family members with age and gender, "Symptoms / Notes" on a booking.
 5. **The server keeps data in memory.** A restart loses everything.
 
