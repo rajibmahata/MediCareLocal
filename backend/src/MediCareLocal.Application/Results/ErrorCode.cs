@@ -32,6 +32,7 @@ public enum ErrorCode
     HoldLimitReached,
     BookingLimitReached,
     ReviewNotAllowed,
+    ConsentRequired,
     HideLimitReached,
     InUse,
     LastRootAdmin,

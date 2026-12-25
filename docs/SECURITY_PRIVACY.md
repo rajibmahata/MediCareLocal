@@ -40,7 +40,7 @@ Build everything below in Phase 1. Adding consent to a live product later is muc
 |---|---|---|
 | `account_booking` | First OTP login | Yes, closes the account |
 | `whatsapp_messages` | First booking, separate choice | Yes, falls back to SMS |
-| `public_review` | On submitting a review | Yes, removes text, keeps rating |
+| `public_review` | On submitting a review | Yes, removes text and name, keeps rating |
 | `staff_account` | Clinic or doctor joins | Yes, ends the listing |
 
 The notice is short, in the language of the user, and lists the data, the purpose, how to withdraw and how to complain. Boxes are never ticked in advance.
@@ -50,7 +50,7 @@ The notice is short, in the language of the user, and lists the data, the purpos
 - **A withdrawal** never depends on the notice, and its effect starts in the same transaction:
   - `account_booking`: the account is `CLOSED`, every other consent and every session of the person ends, every booking that has not started is cancelled, and an `ERASE` data request with a due date of 30 days is saved. The person cannot log in to it. A new login with the phone starts a new account.
   - `whatsapp_messages`: every planner asks `PhoneChannel` before a message, so the next one is an SMS.
-  - `public_review`: the withdrawal is recorded. REV-01 adds the removal of the text.
+  - `public_review`: the text and the name are removed from every review of the person. The rating stays. The withdrawal of `account_booking` does the same.
   - `staff_account`: the owner of a clinic gives it at the registration, or after the first login when an admin created the clinic. A withdrawal makes the clinic `CLOSED`, so its listing ends. Giving it again makes the clinic `PENDING`, and an admin decides again. A doctor gives it after the first login, and the same rules make the doctor `CLOSED` and `PENDING`. A clinic cannot give it for a doctor (decision D-20). The front desk and admins have no listing, so the purpose is not theirs (403).
 - A hold and a booking of an account that is not `ACTIVE` are refused.
 

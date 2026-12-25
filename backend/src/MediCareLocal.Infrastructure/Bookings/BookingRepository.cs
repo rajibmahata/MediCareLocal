@@ -1,9 +1,11 @@
 using MediCareLocal.Application.Bookings;
 using MediCareLocal.Domain.Bookings;
+using MediCareLocal.Domain.Schedules;
 using MediCareLocal.Infrastructure.Access;
 using MediCareLocal.Infrastructure.Clinics;
 using MediCareLocal.Infrastructure.Doctors;
 using MediCareLocal.Infrastructure.Mongo.Transactions;
+using MediCareLocal.Infrastructure.Reviews;
 using MediCareLocal.Infrastructure.Schedules;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -29,6 +31,8 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
     private readonly IMongoCollection<DoctorDocument> _doctors = database.GetCollection<DoctorDocument>(DoctorDocument.Collection);
 
     private readonly IMongoCollection<ClinicDocument> _clinics = database.GetCollection<ClinicDocument>(ClinicDocument.Collection);
+
+    private readonly IMongoCollection<ReviewDocument> _reviews = database.GetCollection<ReviewDocument>(ReviewDocument.Collection);
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -68,7 +72,26 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
         // No limit: a booking that is left out would stay after the account has closed.
         var owner = ObjectId.Parse(patientId);
         var found = await _bookings
-            .Find(session.ForRead(), booking => booking.PatientId == owner && booking.StartAt > now)
+            .Find(
+                session.ForRead(),
+                booking => booking.PatientId == owner && (booking.StartAt > now || booking.Status == BookingStatus.NeedsReschedule))
+            .ToListAsync(cancellationToken);
+        return [.. found.Select(ToBooking)];
+    }
+
+    public async Task<IReadOnlyList<Booking>> FindOpenOfSessionsAsync(
+        IReadOnlyCollection<VisitSession> sessions, CancellationToken cancellationToken)
+    {
+        if (sessions.Count == 0)
+        {
+            return [];
+        }
+
+        // No limit: a booking that is left out would stay in a session that is cancelled.
+        var filter = Builders<BookingDocument>.Filter;
+        var found = await _bookings
+            .Find(session.ForRead(), filter.And(
+                OfSessions(sessions), filter.In(booking => booking.Status, Booking.Open), tenant.Of(Owners)))
             .ToListAsync(cancellationToken);
         return [.. found.Select(ToBooking)];
     }
@@ -181,6 +204,18 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
         return await WithNamesAsync(found, cancellationToken);
     }
 
+    /// <summary>The bookings of sessions at one clinic. The doctor, the clinic and the dates are there for the index.</summary>
+    internal static FilterDefinition<BookingDocument> OfSessions(IReadOnlyCollection<VisitSession> sessions)
+    {
+        var filter = Builders<BookingDocument>.Filter;
+        var link = sessions.Select(one => one.Link).Distinct().Single();
+        return filter.And(
+            filter.Eq(booking => booking.DoctorId, ObjectId.Parse(link.DoctorId)),
+            filter.Eq(booking => booking.ClinicId, ObjectId.Parse(link.ClinicId)),
+            filter.In(booking => booking.ServiceDate, sessions.Select(one => ScheduleText.Of(one.ServiceDate)).Distinct()),
+            filter.In(booking => booking.SessionId, sessions.Select(one => ObjectId.Parse(one.Id))));
+    }
+
     internal static Booking ToBooking(BookingDocument stored) => new(
         stored.Id.ToString(),
         stored.PatientId.ToString(),
@@ -213,11 +248,24 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
         var clinics = await _clinics.Find(Builders<ClinicDocument>.Filter.In(clinic => clinic.Id, clinicIds))
             .Project(clinic => new { clinic.Id, clinic.Name, clinic.Address })
             .ToListAsync(cancellationToken);
+        var now = Now;
+        var bookings = found.Select(ToBooking).ToList();
+        var toReview = bookings.Where(booking => booking.IsInReviewTime(now)).Select(booking => ObjectId.Parse(booking.Id)).ToList();
+        var reviewed = toReview.Count == 0
+            ? []
+            : await _reviews.Find(Builders<ReviewDocument>.Filter.In(review => review.BookingId, toReview))
+                .Project(review => review.BookingId)
+                .ToListAsync(cancellationToken);
+        var canReview = toReview.Except(reviewed).Select(id => id.ToString()).ToHashSet();
         var (doctorOf, clinicOf) = (doctors.ToDictionary(doctor => doctor.Id), clinics.ToDictionary(clinic => clinic.Id));
         return
         [
-            .. found.Select(booking => new BookingView(
-                ToBooking(booking), doctorOf[booking.DoctorId].Name, clinicOf[booking.ClinicId].Name, clinicOf[booking.ClinicId].Address)),
+            .. found.Zip(bookings, (stored, booking) => new BookingView(
+                booking,
+                doctorOf[stored.DoctorId].Name,
+                clinicOf[stored.ClinicId].Name,
+                clinicOf[stored.ClinicId].Address,
+                canReview.Contains(booking.Id))),
         ];
     }
 }

@@ -8,7 +8,7 @@
 - Email is always sent too when an address exists.
 - One message for each event, person and channel. The unique index enforces it.
 - Never include the specialty, a health detail, or a full phone number.
-- Reminders are not sent between 9 pm and 8 am. Booking and schedule messages are sent at any time.
+- Reminders and review links are not sent between 9 pm and 8 am in India. An event with `NotBefore` waits in the outbox until its time. A new try after a failure does not wait for the morning. Booking and schedule messages are sent at any time.
 - SMS in India needs a registered sender and approved templates (DLT). WhatsApp templates need approval as well. Store the provider template id in `templates`.
 
 ## 2. Events and recipients
@@ -40,13 +40,19 @@ About the clinic events:
 
 DOCTOR_DECIDED goes to the doctor and to the ACTIVE clinics with an ACTIVE link. It is told only while it is the latest decision and the doctor still has that status, and never to a doctor who has not opened the invitation.
 
+About the review events:
+
+- REVIEW_REQUEST goes to WhatsApp with the consent `whatsapp_messages`, and otherwise by email, never by SMS. When WhatsApp fails, it goes by email. It is saved with the DONE of a booking and waits a minute. When the front desk takes the tap back, the event is removed. It is skipped when the booking is no longer DONE, when there is a review already, and when the account is closed.
+- REVIEW_POSTED goes to the clinic of the visit, unless it has closed, and to a doctor who has opened the invitation. It has no text, no stars and no name of the patient.
+
 About the booking events:
 
 - They are told only while the booking still has that status, and never to a patient whose account is closed. A clinic that has closed gets nothing.
 - A booking that was moved sends one BOOKING_CONFIRMED, for the new booking. Its texts name the old and the new time (`booking_rescheduled`, `booking_rescheduled_clinic`), and nobody gets a BOOKING_CANCELLED for the old one.
 - Known gap: when a moved booking is moved or cancelled again before the worker has sent the first message, that message is skipped as out of date. The next one names only the latest change, so nobody is told about the oldest time. The bookings in the app are right.
 - The link to the patient opens the booking after a login: `/bookings#token=...` (`BookingLink`).
-- The day end job sends no message, also when it cancels a booking that waited for a new time (WORKFLOWS section 5).
+- The day end job sends only REVIEW_REQUEST, for a visit that had started. It sends no message when it cancels a booking that waited for a new time (WORKFLOWS section 5).
+- SCHEDULE_CHANGED has either a `bookingId`, for the patient of that booking, or a `changeId`, for one summary to the doctor, the clinic and the admins, however many sessions and bookings the change has. The patient is told only while the booking is NEEDS_RESCHEDULE. The summary never names a patient. It goes to the admins with `admin.approve` and the root admins by email, and to the doctor by email and by SMS when there is a contact number.
 - The messages to the clinic do not name the patient. The clinic sees the name after the login.
 
 ## 3. Starter templates in English
@@ -74,6 +80,18 @@ Hindi and Bengali versions need a native reader before approval.
 
 **schedule_changed, WhatsApp and SMS**
 > {doctorName} has changed the session on {date} at {clinicName}. Your {time} booking needs a new time. Choose one or cancel: {link}
+
+**schedule_changed, email**
+> Subject: Your visit on {date} needs a new time
+>
+> Hello {patientName}, {doctorName} has changed the session on {date} at {clinicName}, so your booking at {time} cannot take place. Choose a new time or cancel here: {link}
+
+**schedule_changed_summary, email and SMS to the doctor and the clinic, email to the admins**
+> Subject: A session with bookings is cancelled
+>
+> Cancelled for {doctorName} at {clinicName}: {when}. Sessions: {sessions}. Bookings that need a new time: {bookings}. See: {link}
+
+`{when}` is the date and time of one session, or the first and the last date of several.
 
 **booking_rescheduled, WhatsApp and SMS**
 > Your booking with {doctorName} on {oldDate} {oldTime} is moved to {date} {time}. New serial number {serialNumber}. View or cancel: {link}
@@ -106,6 +124,11 @@ Hindi and Bengali versions need a native reader before approval.
 
 **review_request**
 > How was your visit to {clinicName}? Leave a rating: {link}. Please do not include medical details.
+
+**review_posted, email**
+> Subject: New review for {doctorName}
+>
+> Hello, a patient has left a review for {doctorName}. Read it here: {link}
 
 **clinic_approved, email**
 > Subject: {clinicName} is now live
@@ -206,11 +229,11 @@ To add an event, write an `INotificationPlanner` and register it in `AddNotifica
 
 ### From WhatsApp to SMS
 
-- WhatsApp gets one try. When it fails, for any reason, the SMS goes out at once. Both attempts are stored, each in its own record of `notifications`.
+- WhatsApp gets one try. When it fails, for any reason, the SMS goes out at once. A message that is never sent by SMS has an email instead (`PlannedNotification.Fallback`), as REVIEW_REQUEST has. Both attempts are stored, each in its own record of `notifications`.
 - When the provider accepted it, `fallbackAt` is set to 2 minutes later. The worker looks every 10 seconds. A message that has not arrived by then becomes FAILED with `NOT_DELIVERED`, and its event goes back to the outbox in the same transaction. The planner runs again, so no SMS is sent about a booking that has changed.
 - After the first try the message stays with its channel, and only goes from WhatsApp to SMS, never back. So a consent that changes between two tries does not send the message twice. The next event asks `PhoneChannel` again.
 - An outbox record that went back becomes SENT again, also when another message of the event had failed for good. So a list of failed messages reads `notifications`, and the outbox only for events without a planner.
-- A FAILED WhatsApp record with an SMS record next to it is not a lost message. A list of failed messages must leave it out.
+- A FAILED WhatsApp record with an SMS record, or the email of a fallback, next to it is not a lost message. A list of failed messages must leave it out.
 
 ### Delivery reports
 

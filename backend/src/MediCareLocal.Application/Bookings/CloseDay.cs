@@ -5,8 +5,8 @@ using MediCareLocal.Domain;
 namespace MediCareLocal.Application.Bookings;
 
 /// <summary>
-/// Closes the bookings that are still open after their date in India (FR-BKG-10). Nobody gets a message, because the
-/// time of the visit is over. Safe to run twice, and on two workers at once.
+/// Closes the bookings that are still open after their date in India (FR-BKG-10). The only message is the review
+/// link for a visit that is done, because the time of the others is over. Safe to run twice, and on two workers at once.
 /// </summary>
 public sealed class CloseDayHandler(IUnitOfWork unitOfWork, IQueueRepository queue, IBookingRepository bookings, TimeProvider time)
 {
@@ -40,6 +40,10 @@ public sealed class CloseDayHandler(IUnitOfWork unitOfWork, IQueueRepository que
             }
 
             transaction.Audit(new AuditEntry(BookingAudit.ActionOf(booking.Status), "booking", booking.Id, "status"));
+            if (booking.DoneAt is not null)
+            {
+                transaction.Publish(BookingEvents.ReviewRequest(booking));
+            }
         }
 
         return open.Count;

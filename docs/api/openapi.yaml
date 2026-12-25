@@ -372,7 +372,7 @@ paths:
     put:
       tags: [schedule]
       operationId: setWeeklyPattern
-      summary: Replaces the weekly pattern. Its sessions of the next 30 days change at once, and the worker adds the later ones
+      summary: Replaces the weekly pattern. Its sessions of the next 30 days change at once, and the worker adds the later ones. Bookings of a session that ends become NEEDS_RESCHEDULE, and the patients are told
       x-policy: doctorOrClinicAdmin
       parameters: [{ $ref: '#/components/parameters/AffiliationId' }]
       requestBody: { required: true, content: { application/json: { schema: { type: array, maxItems: 49, items: { $ref: '#/components/schemas/SessionTemplate' } } } } }
@@ -380,7 +380,7 @@ paths:
         '200': { description: Saved, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/SessionTemplate' } } } } }
         '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else, or two lines overlap. SESSION_IN_USE when a session that ends has bookings', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else, or two lines overlap. SESSION_IN_USE while a patient of a session that ends is WAITING or IN_PROGRESS', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
   /affiliations/{affiliationId}/days-off:
@@ -399,12 +399,12 @@ paths:
     put:
       tags: [schedule]
       operationId: addDayOff
-      summary: The doctor is not at this clinic on this date. Cancels its sessions there. Doing it twice changes nothing
+      summary: The doctor is not at this clinic on this date. Cancels its sessions there. Their bookings become NEEDS_RESCHEDULE, and the patients are told. Doing it twice changes nothing
       x-policy: doctorOrClinicAdmin
       responses:
         '204': { description: Saved }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SESSION_IN_USE when a session of that date has bookings', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SESSION_IN_USE while a patient of that date is WAITING or IN_PROGRESS', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
     delete:
@@ -447,6 +447,7 @@ paths:
     get:
       tags: [schedule]
       operationId: previewSessionChange
+      summary: What cancelling this session would do. canChange is false when it is over or cancelled, and while a patient is WAITING or IN_PROGRESS
       x-policy: doctorOrClinicAdmin
       parameters: [{ $ref: '#/components/parameters/SessionId' }]
       responses:
@@ -456,11 +457,14 @@ paths:
     post:
       tags: [schedule]
       operationId: cancelSession
+      summary: Cancels the session, also while it is going on. Its bookings become NEEDS_RESCHEDULE, and the patients are told. The weekly pattern does not bring it back. Doing it twice changes nothing
       x-policy: doctorOrClinicAdmin
       parameters: [{ $ref: '#/components/parameters/SessionId' }]
       responses:
         '204': { description: Cancelled and bookings flagged }
-        '409': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'SESSION_IN_USE while a patient is WAITING or IN_PROGRESS. INVALID_STATE_CHANGE when the session is over', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/Error' }
   /public/doctors/{slug}/slots:
     get:
       tags: [schedule]
@@ -547,13 +551,13 @@ paths:
     post:
       tags: [bookings]
       operationId: cancelBooking
-      summary: Cancels a booking and frees its time. A patient can do it until the visit starts. Cancelling again gives the same answer and changes nothing
+      summary: Cancels a booking and frees its time. A patient can do it until the visit starts, or until the end of the day while the booking is NEEDS_RESCHEDULE. Cancelling again gives the same answer and changes nothing
       x-policy: patientOrClinicStaff
       parameters: [{ $ref: '#/components/parameters/BookingId' }]
       responses:
         '200': { description: Cancelled, content: { application/json: { schema: { $ref: '#/components/schemas/Booking' } } } }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { description: 'INVALID_STATE_CHANGE when the visit has started, is over or was moved', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'INVALID_STATE_CHANGE when the visit has started and is not NEEDS_RESCHEDULE, is over or was moved', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /bookings/{bookingId}/reschedule:
     post:
       tags: [bookings]
@@ -567,7 +571,7 @@ paths:
         '400': { description: 'The request cannot be read, or has a field that is not in the contract', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: The account of this patient is closed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { description: 'INVALID_STATE_CHANGE when the old visit has started, is over, or was cancelled or moved. HOLD_INVALID and SLOT_UNAVAILABLE as in confirmBooking. The old booking stays as it was', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'INVALID_STATE_CHANGE when the old visit has started and is not NEEDS_RESCHEDULE, is over, or was cancelled or moved. HOLD_INVALID and SLOT_UNAVAILABLE as in confirmBooking. The old booking stays as it was', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '410': { description: HOLD_EXPIRED, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: 'The Idempotency-Key is missing or was used for another booking, or the new time is not of the same doctor and clinic', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: 'Too many requests from this address, or too many new bookings with this phone in 24 hours', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -599,12 +603,17 @@ paths:
     post:
       tags: [reviews]
       operationId: submitReview
+      summary: One for each visit that is done, for 30 days. Needs the consent public_review. The text is public, so ask for no medical details
       x-policy: patient
       parameters: [{ $ref: '#/components/parameters/BookingId' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [rating], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, text: { type: string, maxLength: 1000 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [rating], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, text: { type: [string, 'null'], maxLength: 1000 } } } } } }
       responses:
         '201': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/Review' } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'REVIEW_NOT_ALLOWED when the visit is not done, was done more than 30 days ago, or has a review. CONSENT_REQUIRED when the patient has not given the consent public_review', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
   /public/doctors/{slug}/reviews:
     get:
       tags: [reviews]
@@ -1043,6 +1052,7 @@ components:
         - HOLD_LIMIT_REACHED
         - BOOKING_LIMIT_REACHED
         - REVIEW_NOT_ALLOWED
+        - CONSENT_REQUIRED
         - HIDE_LIMIT_REACHED
         - IN_USE
         - LAST_ROOT_ADMIN
@@ -1219,7 +1229,7 @@ components:
     BookingStatus: { type: string, enum: [CONFIRMED, WAITING, IN_PROGRESS, DONE, NO_SHOW, CANCELLED, NEEDS_RESCHEDULE, RESCHEDULED] }
     Booking: { type: object, required: [id, serialNumber, status, startAt, doctorName, clinicName], properties: { id: { type: string }, serialNumber: { type: integer }, status: { $ref: '#/components/schemas/BookingStatus' }, startAt: { type: string, format: date-time }, serviceDate: { type: string, format: date }, doctorName: { type: string }, clinicName: { type: string }, clinicAddress: { $ref: '#/components/schemas/Address' }, bookingFor: { type: string, enum: [SELF, FAMILY] }, canReview: { type: boolean } } }
     QueueItem: { type: object, required: [bookingId, serialNumber, status, startAt, patientName], properties: { bookingId: { type: string }, serialNumber: { type: integer }, status: { $ref: '#/components/schemas/BookingStatus' }, startAt: { type: string, format: date-time }, patientName: { type: string, description: Empty when the account of the patient is closed }, phoneLast4: { type: string, description: Missing when the account of the patient is closed } } }
-    Review: { type: object, required: [id, rating, author, createdAt, visible], properties: { id: { type: string }, rating: { type: integer }, text: { type: string }, author: { type: string }, createdAt: { type: string, format: date-time }, visible: { type: boolean }, reply: { type: [object, 'null'], properties: { text: { type: string }, at: { type: string, format: date-time } } } } }
+    Review: { type: object, required: [id, rating, author, createdAt, visible], properties: { id: { type: string }, rating: { type: integer }, text: { type: string, description: 'Plain text. Escape it. Empty when there is none, or when the patient has withdrawn the consent' }, author: { type: string, description: 'First name and last initial. Empty when the patient has withdrawn the consent' }, createdAt: { type: string, format: date-time }, visible: { type: boolean }, reply: { type: [object, 'null'], properties: { text: { type: string }, at: { type: string, format: date-time } } } } }
     Patient: { type: object, required: [id, name, email, phone, locale], properties: { id: { type: string }, name: { type: string }, email: { type: string }, phone: { type: string }, locale: { $ref: '#/components/schemas/Locale' } } }
     ConsentPurpose: { type: string, enum: [account_booking, whatsapp_messages, public_review, staff_account] }
     Consent: { type: object, required: [purpose, noticeVersion, granted], properties: { purpose: { $ref: '#/components/schemas/ConsentPurpose' }, noticeVersion: { type: string }, granted: { type: boolean }, grantedAt: { type: string, format: date-time }, withdrawnAt: { type: [string, 'null'], format: date-time } } }

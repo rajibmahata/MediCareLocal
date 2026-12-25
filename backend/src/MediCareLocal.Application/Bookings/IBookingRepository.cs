@@ -1,5 +1,6 @@
 using MediCareLocal.Domain.Bookings;
 using MediCareLocal.Domain.Clinics;
+using MediCareLocal.Domain.Schedules;
 
 namespace MediCareLocal.Application.Bookings;
 
@@ -18,8 +19,17 @@ public interface IBookingRepository
     /// <summary>How many confirmed bookings of the patient start after this moment.</summary>
     Task<int> CountUpcomingAsync(string patientId, DateTime now, CancellationToken cancellationToken);
 
-    /// <summary>Every booking of the patient that starts after this moment, whatever its status is.</summary>
+    /// <summary>
+    /// Every booking of the patient that starts after this moment, whatever its status is, and those that need a new
+    /// time, because their visit never starts.
+    /// </summary>
     Task<IReadOnlyList<Booking>> FindUpcomingAsync(string patientId, DateTime now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The bookings of these sessions that are not closed: CONFIRMED, WAITING and IN_PROGRESS. The sessions were found
+    /// for the caller, and can be at one clinic only.
+    /// </summary>
+    Task<IReadOnlyList<Booking>> FindOpenOfSessionsAsync(IReadOnlyCollection<VisitSession> sessions, CancellationToken cancellationToken);
 
     /// <summary>The next number for this doctor, clinic and date. A number that was given once never comes again.</summary>
     Task<int> NextSerialNumberAsync(BookedSlot slot, CancellationToken cancellationToken);
@@ -43,4 +53,9 @@ public interface IBookingRepository
 }
 
 /// <summary>A booking with the names that people see.</summary>
-public sealed record BookingView(Booking Booking, string DoctorName, string ClinicName, ClinicAddress ClinicAddress);
+/// <param name="Booking">The visit.</param>
+/// <param name="DoctorName">As it is now.</param>
+/// <param name="ClinicName">As it is now.</param>
+/// <param name="ClinicAddress">As it is now.</param>
+/// <param name="CanReview">The visit is done, not longer than 30 days ago, and has no review.</param>
+public sealed record BookingView(Booking Booking, string DoctorName, string ClinicName, ClinicAddress ClinicAddress, bool CanReview);

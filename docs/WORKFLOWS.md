@@ -90,10 +90,10 @@ A doctor is visible when the doctor is VERIFIED **and** the affiliation is ACTIV
 
 - Planning needs an ACTIVE link, an ACTIVE clinic, and a doctor who is PENDING or VERIFIED. A PENDING doctor can plan, so there are free times on the first day, but nobody sees them before the approval.
 - A new pattern keeps the sessions that it has in common with the old one, with their bookings. Sessions that only the old one had are cancelled, and their slots become BLOCKED. A new pattern does not change a session that has started.
-- When a session that would be cancelled has bookings, nothing changes and the answer is `SESSION_IN_USE`. The doctor can let the old line end with `validTo` and the new one start with `validFrom`. BOOK-06 adds the way to cancel with bookings.
+- When a session that a new pattern or a day off cancels has bookings, section 6 applies. The list of sessions has the number of bookings of each, so the app can show it before the doctor saves. For a session that is going on, the preview of section 6 is exact, because the list also counts visits that are over. To keep the bookings, the doctor can let the old line end with `validTo` and the new one start with `validFrom`.
 - A day off counts for one clinic. It cancels every session there on that date, also the one-time ones. It also cancels a session that is going on, so nobody books the rest of it. Removing it brings back only the sessions of the pattern. A one-time session can still be added on a day off.
 - A pattern may not overlap one that another clinic has, also when the date is a day off there, because a day off can be removed.
-- A single session that was cancelled by hand (BOOK-06) does not come back with the next run of the worker.
+- A single session that was cancelled by hand (section 6) does not come back with the next run of the worker.
 - When a link ends, its pattern and its days off are deleted, and its sessions without bookings are cancelled, so the time is free for another clinic. BOOK-07 takes care of the sessions with bookings.
 - A doctor can have at most 10 upcoming sessions on one date at one clinic when a one-time session is added.
 - Only the mode `SLOT` is accepted (decision D-01).
@@ -143,7 +143,7 @@ stateDiagram-v2
 - Refused: an expired hold (`HOLD_EXPIRED`), a token that does not hold the slot (`HOLD_INVALID`, also some time after the hold has expired), a visit that has started or a doctor who is no longer visible (`SLOT_UNAVAILABLE`), and an account that is not ACTIVE (`FORBIDDEN`).
 - A patient can have at most 5 upcoming bookings (a setting, from 1 to 20), which are CONFIRMED ones in the future (`BOOKING_LIMIT_REACHED`).
 - When a patient withdraws the consent `account_booking`, every booking that has not started is cancelled and its time is free again. The clinic is told.
-- The patient can cancel or move a booking until the visit starts. The clinic can also cancel later, such as for a patient who leaves while WAITING. Cancelling twice gives the same answer and tells people once.
+- The patient can cancel or move a booking until the visit starts. A booking that is NEEDS_RESCHEDULE has no visit that starts, so the patient can do it until the day end. The clinic can also cancel later, such as for a patient who leaves while WAITING. Cancelling twice gives the same answer and tells people once.
 - RESCHEDULED closes the old booking and creates a new CONFIRMED one with a new serial number, in one transaction. It needs a hold on the new time. If anything fails, the old booking stays as it was.
 - The new time must be of the same doctor at the same clinic, because one message tells the clinic about both times. For another doctor, the patient cancels and books again.
 - Moving a booking is possible with 5 upcoming bookings too.
@@ -158,11 +158,16 @@ stateDiagram-v2
 
 ## 6. Schedule change
 
-1. The doctor cancels or moves a session.
-2. In one transaction the session changes, its slots become BLOCKED, and its CONFIRMED bookings become NEEDS_RESCHEDULE.
-3. One `SCHEDULE_CHANGED` event is saved for each affected booking, plus one summary for the clinic, doctor and admin.
+1. The doctor, or the clinic admin for them, cancels a session, sets a day off or saves a new weekly pattern. To move a session, they cancel it and add another one. A preview says how many bookings are affected.
+2. In one transaction the session is CANCELLED, its slots become BLOCKED, and its CONFIRMED bookings become NEEDS_RESCHEDULE.
+3. One `SCHEDULE_CHANGED` event is saved for each affected booking, plus one summary of the whole change for the clinic, doctor and admin. Without affected bookings there is no message.
 4. The patient gets a link to choose a new time or cancel.
-5. Bookings that are WAITING or IN_PROGRESS block the change. The clinic must close them first.
+5. Bookings that are WAITING or IN_PROGRESS block the change (`SESSION_IN_USE`). The clinic must close them first.
+
+- A session that is going on can be cancelled too. Every booking that is still CONFIRMED needs a new time then, also one whose time has passed. DONE and NO_SHOW stay as they are, and a NO_SHOW can no longer be taken back. A session that is over cannot be cancelled.
+- Cancelling a session twice gives the same answer and tells people once.
+- A suspended doctor or clinic can still cancel a session, but cannot plan a new one.
+- A flagged booking stays flagged when a day off is removed. The patient can pick one of the times that are back.
 
 ## 7. Notifications
 
@@ -181,11 +186,18 @@ A failed message is retried 5 times with growing delays, then moves to a dead le
 
 ## 8. Reviews
 
-1. When a booking becomes DONE, the patient gets a review link, valid for 30 days.
+1. When a booking becomes DONE, the patient gets a review link, valid for 30 days from that moment.
 2. One rating, with optional text.
-3. The rating total changes in the same transaction.
+3. The rating total and the rank score of the doctor change in the same transaction.
 4. The doctor or clinic can reply, or hide.
 5. A hide uses one of 10. The 11th returns `HIDE_LIMIT_REACHED`. Showing it again is allowed and does not give the hide back.
+
+- The link goes out one minute after the tap, so it is not sent for a tap that was taken back. It is also sent when a no-show is corrected and when the day end closes a visit that had started. Between 9 pm and 8 am it waits until 8 am.
+- Refused with `REVIEW_NOT_ALLOWED`: a visit that is not DONE, that became DONE less than 20 seconds ago, because the tap can be taken back for 10 seconds, was done more than 30 days ago, or has a review. The booking of somebody else is not found.
+- The patient first gives the consent `public_review`, otherwise the answer is `CONSENT_REQUIRED`. It is also needed for a rating without text, because the name is shown with it.
+- The public name is the first name and the first letter of the last name, such as Meena D. It is stored with the review, so a later change of the name does not change it.
+- A review cannot be changed or taken back. When the patient withdraws `public_review`, or closes the account, the text and the name are removed and the rating stays.
+- The doctor and the clinic get an email about a new review. The text is not in it, because it may have medical details.
 
 ## 9. Data requests
 

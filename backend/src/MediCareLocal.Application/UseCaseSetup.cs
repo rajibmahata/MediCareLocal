@@ -4,6 +4,7 @@ using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Doctors;
 using MediCareLocal.Application.Privacy;
+using MediCareLocal.Application.Reviews;
 using MediCareLocal.Application.Schedules;
 using MediCareLocal.Application.Search;
 using MediCareLocal.Application.Settings;
@@ -55,6 +56,8 @@ public static class UseCaseSetup
             .AddScoped<SetWeeklyPatternHandler>()
             .AddScoped<SetDayOffHandler>()
             .AddScoped<CreateSessionHandler>()
+            .AddScoped<PreviewSessionChangeHandler>()
+            .AddScoped<CancelSessionHandler>()
             .AddScoped<HoldSlotHandler>()
             .AddScoped<ReleaseHoldHandler>()
             .AddScoped<ConfirmBookingHandler>()
@@ -66,6 +69,7 @@ public static class UseCaseSetup
             .AddScoped<OpenBookingLinkHandler>()
             .AddScoped<BookingCancellation>()
             .AddScoped<ChangeBookingStatusHandler>()
+            .AddScoped<SubmitReviewHandler>()
             .AddScoped<ReadApprovalQueueHandler>()
             .AddScoped<ReviewClinicHandler>()
             .AddScoped<UpdateSettingsHandler>()

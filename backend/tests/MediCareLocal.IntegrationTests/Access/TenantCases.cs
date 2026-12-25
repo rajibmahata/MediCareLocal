@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using MediCareLocal.Domain;
 using MediCareLocal.Domain.Auth;
+using MediCareLocal.Domain.Bookings;
 using MediCareLocal.Domain.Clinics;
 using MediCareLocal.Domain.Doctors;
 using MediCareLocal.Domain.Privacy;
@@ -218,7 +220,7 @@ internal static class TenantCases
 
         new("listSessions", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
         {
-            var session = await SaveCancelledSession(database, owner);
+            var session = await SaveSession(database, owner);
             return new TenantAttempt(session.Id.ToString(), new HttpRequestMessage(HttpMethod.Get, $"/api/v1/sessions?from={Tomorrow}&to={Tomorrow}"));
         }),
 
@@ -285,9 +287,21 @@ internal static class TenantCases
             return new TenantAttempt(booking.Id.ToString(), reschedule);
         }),
 
+        new("previewSessionChange", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            var session = await SaveSession(database, owner, SessionStatus.Open);
+            return new TenantAttempt(session.Id.ToString(), new HttpRequestMessage(HttpMethod.Get, $"/api/v1/sessions/{session.Id}/change-preview"));
+        }),
+
+        new("cancelSession", StrangerGets.NotFound, async (database, owner, _) =>
+        {
+            var session = await SaveSession(database, owner, SessionStatus.Open);
+            return new TenantAttempt(session.Id.ToString(), new HttpRequestMessage(HttpMethod.Post, $"/api/v1/sessions/{session.Id}/cancel"));
+        }),
+
         new("getQueue", StrangerGets.NotFound, async (database, owner, _) =>
         {
-            var session = await SaveCancelledSession(database, owner);
+            var session = await SaveSession(database, owner);
             var booking = await BookingData.SaveBooking(database, owner, session.StartAt, sessionId: session.Id.ToString());
             var queue = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/sessions/{session.Id}/queue");
             return new TenantAttempt(session.Id.ToString(), queue, booking.Id.ToString());
@@ -301,6 +315,22 @@ internal static class TenantCases
                 Content = JsonContent.Create(new { status = "WAITING" }),
             };
             return new TenantAttempt(booking.Id.ToString(), arrival);
+        }),
+
+        new("submitReview", StrangerGets.NotFound, async (database, owner, caller) =>
+        {
+            await SaveActiveLink(database, owner);
+            await BookingData.SavePatient(database, owner.PatientId);
+            await SaveConsent(database, owner, ConsentPurposes.PublicReview);
+            if (caller.PatientId != owner.PatientId)
+            {
+                await BookingData.SavePatient(database, caller.PatientId);
+                await SaveConsent(database, caller, ConsentPurposes.PublicReview);
+            }
+
+            var booking = await BookingData.SaveBooking(database, owner, DateTime.UtcNow, BookingStatus.Done);
+            var review = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/bookings/{booking.Id}/review") { Content = JsonContent.Create(new { rating = 5 }) };
+            return new TenantAttempt(booking.Id.ToString(), review);
         }),
     ];
 
@@ -327,9 +357,16 @@ internal static class TenantCases
         return there?.Id.ToString() ?? await SaveLink(database, owner.ClinicId, owner.DoctorId, AffiliationStatus.Active);
     }
 
-    private static async Task<SessionDocument> SaveCancelledSession(IMongoDatabase database, TenantOwner owner)
+    private static async Task<SessionDocument> SaveSession(
+        IMongoDatabase database, TenantOwner owner, SessionStatus status = SessionStatus.Cancelled)
     {
+        // An open one has a time of its own, because a doctor has one session at a time.
         var start = IndiaTime.ToUtc(ScheduleText.ToDate(Tomorrow), new TimeOnly(18, 0));
+        if (status == SessionStatus.Open)
+        {
+            start = start.AddMilliseconds(RandomNumberGenerator.GetInt32(3_600_000));
+        }
+
         var session = new SessionDocument
         {
             Id = ObjectId.Parse(EntityId.New()),
@@ -337,15 +374,13 @@ internal static class TenantCases
             ClinicId = ObjectId.Parse(owner.ClinicId),
             DoctorId = ObjectId.Parse(owner.DoctorId),
             ServiceDate = Tomorrow,
-
-            // Cancelled, so that two of one doctor can have the same time.
             StartAt = start,
             EndAt = start.AddHours(3),
             Mode = SessionMode.Slot,
             SlotMinutes = 15,
             FromPattern = false,
-            Status = SessionStatus.Cancelled,
-            CancelReason = CancelReason.ByHand,
+            Status = status,
+            CancelReason = status == SessionStatus.Cancelled ? CancelReason.ByHand : null,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
         };
@@ -354,7 +389,7 @@ internal static class TenantCases
         return session;
     }
 
-    private static async Task<ConsentDocument> SaveConsent(IMongoDatabase database, TenantOwner owner)
+    internal static async Task<ConsentDocument> SaveConsent(IMongoDatabase database, TenantOwner owner, string? purpose = null)
     {
         var isPatient = owner.Role == UserRole.Patient;
         var now = DateTime.UtcNow;
@@ -363,7 +398,7 @@ internal static class TenantCases
             Id = ObjectId.Parse(EntityId.New()),
             SubjectType = isPatient ? ConsentSubject.Patient : ConsentSubject.Staff,
             SubjectId = ObjectId.Parse(owner.UserId),
-            Purpose = isPatient ? ConsentPurposes.WhatsappMessages : ConsentPurposes.StaffAccount,
+            Purpose = purpose ?? (isPatient ? ConsentPurposes.WhatsappMessages : ConsentPurposes.StaffAccount),
             NoticeVersion = $"version-{EntityId.New()}",
             Locale = Locale.En,
             GrantedAt = now,

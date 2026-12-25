@@ -33,10 +33,19 @@ public sealed class ChangeBookingStatusHandler(
             return NotFound;
         }
 
+        var request = booking.DoneAt is null ? null : BookingEvents.ReviewRequest(booking);
         var now = time.GetUtcNow().UtcDateTime;
         if (!(command.Undo ? booking.UndoInQueue(command.Status, now) : booking.MoveInQueue(command.Status, now)))
         {
             return command.Undo ? TooLate : NotAllowed;
+        }
+
+        // The patients of a cancelled session have been asked for a new time. A no-show that is open again would miss that.
+        if (command.Undo
+            && booking.Status is BookingStatus.Confirmed or BookingStatus.Waiting
+            && !await queue.IsSessionOpenAsync(booking.Slot.SessionId, cancellationToken))
+        {
+            return TooLate;
         }
 
         // All reads of a transaction see one moment, and a change since then makes it run again.
@@ -48,6 +57,17 @@ public sealed class ChangeBookingStatusHandler(
         // An undo removes the change from the booking, so the audit log is the only place that still has it.
         var action = command.Undo ? "BOOKING_STATUS_UNDONE" : BookingAudit.ActionOf(booking.Status);
         transaction.Audit(new AuditEntry(action, "booking", booking.Id, "status"));
+        if (request is not null)
+        {
+            // Otherwise the patient gets the link twice when the visit is done again.
+            transaction.TakeBack(request);
+        }
+
+        if (booking.DoneAt is not null)
+        {
+            transaction.Publish(BookingEvents.ReviewRequest(booking));
+        }
+
         return Result.Success();
     }
 }

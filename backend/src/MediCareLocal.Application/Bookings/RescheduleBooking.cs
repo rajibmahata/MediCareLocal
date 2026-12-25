@@ -60,7 +60,7 @@ public sealed class RescheduleBookingHandler(
         await patients.SaveAsync(patient, cancellationToken);
 
         var now = time.GetUtcNow().UtcDateTime;
-        if (old.Slot.StartAt <= now)
+        if (old.IsTooLateForPatient(now))
         {
             return BookingErrors.Started;
         }

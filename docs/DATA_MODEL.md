@@ -35,7 +35,7 @@ Two levels: a category with a `parentId` cannot be a parent. An inactive categor
 
 ### sessions
 A block of time when a doctor sits at a clinic on one date.
-`affiliationId`, `clinicId`, `doctorId`, `serviceDate` (YYYY-MM-DD), `startAt`, `endAt`, `mode` (SLOT, TOKEN), `slotMinutes`, `tokenLimit`, `status` (OPEN, CANCELLED), `cancelReason` (DAY_OFF, PATTERN_CHANGED, LINK_ENDED, BY_HAND), `fromPattern` (false for a one-time session), `queueVersion` (raised by every change of the status of a booking, so that a change of the session at the same moment collides with it)
+`affiliationId`, `clinicId`, `doctorId`, `serviceDate` (YYYY-MM-DD), `startAt`, `endAt`, `mode` (SLOT, TOKEN), `slotMinutes`, `tokenLimit`, `status` (OPEN, CANCELLED), `cancelReason` (DAY_OFF, PATTERN_CHANGED, LINK_ENDED, BY_HAND), `changeId` (the same for all sessions that one change cancelled, for the message about it), `fromPattern` (false for a one-time session), `queueVersion` (raised by every change of the status of a booking, so that a change of the session at the same moment collides with it)
 
 A session of a pattern is found again by its link and `startAt`, so it has no reference to a template. A session that was cancelled BY_HAND is not created again.
 
@@ -65,7 +65,7 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `_id` = `serial:{doctorId}:{clinicId}:{serviceDate}`, `value`. Increased inside the booking transaction.
 
 ### reviews
-`bookingId`, `patientId`, `doctorId`, `clinicId`, `rating` (1 to 5), `text` P, `authorDisplayName`, `visible`, `hiddenAt`, `hiddenBy`, `reply { text, by, at }`
+`bookingId`, `patientId`, `doctorId`, `clinicId`, `rating` (1 to 5), `text` P (null), `authorDisplayName` P (null), `visible`, `hiddenAt`, `hiddenBy`, `reply { text, by, at }`. The text and the name become null when the patient withdraws the consent `public_review`
 
 ### staffUsers
 `email` P, `passwordHash`, `role` (ROOT_ADMIN, ADMIN, CLINIC_ADMIN, FRONT_DESK, DOCTOR), `clinicId`, `doctorId`, `permissions[]`, `totpSecret` (encrypted), `totpConfirmedAt` (the second factor counts from here on), `totpLastStep` (no code works twice), `failedLogins`, `lockedUntil`, `status` (ACTIVE, SUSPENDED). The email is in lower case. `passwordHash` is empty until the invitation is accepted.
@@ -147,6 +147,7 @@ One document for each setting that an admin has changed: `_id` = `booking.holdMi
 | sessions | `doctorId, startAt` | Overlap check, and sessions of a doctor |
 | sessions | `doctorId, startAt` unique, where `status` is OPEN | BR-4, safety net |
 | sessions | `clinicId, startAt` | Sessions of a clinic |
+| sessions | `changeId`, where it exists | Message about a schedule change |
 | slots | `doctorId, startAt` unique, where `status` is OPEN, HELD or BOOKED | BR-4, safety net across clinics |
 | slots | `doctorId, clinicId, startAt`, where `status` is OPEN or HELD | Free times and next free time |
 | slots | `sessionId, startAt` | Calendar |
@@ -160,7 +161,8 @@ One document for each setting that an admin has changed: `_id` = `booking.holdMi
 | bookings | `status, serviceDate` | Day end |
 | bookings | `patientId, idempotencyKey` unique | Safe retry |
 | reviews | `bookingId` unique | BR-6 |
-| reviews | `doctorId, visible, createdAt desc` | Public list |
+| reviews | `doctorId, visible, createdAt desc, _id desc` | Public list |
+| reviews | `patientId` | Withdrawal of the consent, export and erasure |
 | patients | `phone` unique, where `status` is ACTIVE | Login |
 | consents | `subjectId, subjectType, purpose, grantedAt desc` | Latest answer |
 | consents | `subjectId, subjectType, purpose, noticeVersion, locale` unique, where `withdrawnAt` is null | No double consent |
@@ -201,7 +203,7 @@ The unique index stops two slots with the same start. It does not stop 6:00 to 6
 
 All reads of the transaction see the same moment, so step 1 may also come after them. A change since that moment makes the transaction run again. `DoctorSchedule` in the Domain layer holds the rules, and `IScheduleRepository.LockAsync` does step 1.
 
-Everything that cancels or blocks sessions must do step 1 too, such as BOOK-06 and BOOK-07. Otherwise a session that is created at the same moment stays open.
+Everything that cancels or blocks sessions must do step 1 too. `ScheduleChanges.CancelWithBookingsAsync` then cancels sessions together with their bookings. Otherwise a session that is created at the same moment stays open.
 
 ## 5. Retention defaults
 

@@ -109,7 +109,7 @@ internal static class BookingData
             SerialNumber = serialNumber ?? RandomNumberGenerator.GetInt32(1_000, int.MaxValue),
             BookingFor = BookingFor.Self,
             Status = status,
-            StatusHistory = [new StatusChange(status, DateTime.UtcNow)],
+            StatusHistory = [new StatusChange(status, DateTime.UtcNow.AddMinutes(-1))],
             SlotActive = status is BookingStatus.Confirmed or BookingStatus.Waiting or BookingStatus.InProgress or BookingStatus.Done,
             IdempotencyKey = Guid.NewGuid().ToString(),
             CreatedAt = DateTime.UtcNow,

@@ -14,4 +14,7 @@ public sealed class OutboxEvent
     public string Type { get; }
 
     public IReadOnlyDictionary<string, string> Ids { get; }
+
+    /// <summary>In UTC. The worker leaves the event alone until then. Empty means at once.</summary>
+    public DateTime? NotBefore { get; init; }
 }

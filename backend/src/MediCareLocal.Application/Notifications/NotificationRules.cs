@@ -1,8 +1,13 @@
+using MediCareLocal.Domain;
+
 namespace MediCareLocal.Application.Notifications;
 
 /// <summary>The numbers of <c>docs/NOTIFICATIONS.md</c>, section 4.</summary>
 public static class NotificationRules
 {
+    /// <summary>In India. Reminders and review links are sent between these two. Messages about a booking go out at any time.</summary>
+    private static readonly (TimeOnly From, TimeOnly To) Allowed = (new(8, 0), new(21, 0));
+
     /// <summary>The wait before each new try. After the last one the event goes to the dead letter queue.</summary>
     public static readonly IReadOnlyList<TimeSpan> RetryDelays =
     [
@@ -23,4 +28,13 @@ public static class NotificationRules
 
     /// <summary>WhatsApp has one try, because after it an SMS is faster than waiting.</summary>
     public static int MaxTriesOf(NotificationChannel channel) => channel == NotificationChannel.Whatsapp ? 1 : MaxTries;
+
+    /// <summary>The first moment, in UTC, from this one on when a message that can wait does not disturb anybody at night.</summary>
+    public static DateTime NextAllowed(DateTime utc)
+    {
+        var (date, time) = (IndiaTime.DateOf(utc), IndiaTime.TimeOf(utc));
+        return time < Allowed.From ? IndiaTime.ToUtc(date, Allowed.From)
+            : time >= Allowed.To ? IndiaTime.ToUtc(date.AddDays(1), Allowed.From)
+            : utc;
+    }
 }

@@ -28,12 +28,12 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | Done |
 | BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | Done |
 | BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | Done |
-| BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | To do |
+| BOOK-06 | Doctor changes a session | backend-engineer | BOOK-04 | QA-BOOK-06 | Done |
 | BOOK-07 | Suspension flags future bookings | backend-engineer | BOOK-06, CLINIC-02 | QA-CLINIC-04 | To do |
 | NOTIF-01 | Outbox publisher and consumer | backend-engineer | INFRA-05 | QA-NOTIF-01 | Done |
 | NOTIF-02 | Channels, consent and fallback | backend-engineer | NOTIF-01, BOOK-03, PRIV-01 | QA-NOTIF-02 | Done |
 | NOTIF-03 | Templates and reminders | backend-engineer | NOTIF-02, BOOK-06 | QA-NOTIF-03 | To do |
-| REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | To do |
+| REV-01 | Submit a review | backend-engineer | BOOK-05 | QA-REV-01 | Done |
 | REV-02 | Reply, hide and show | backend-engineer | REV-01 | QA-REV-02, QA-REV-03 | To do |
 | PRIV-01 | Consent records | backend-engineer | AUTH-01 | QA-PRIV-01, QA-PRIV-02 | Done |
 | PRIV-02 | Export and erasure | backend-engineer | PRIV-01, REV-01, NOTIF-01 | QA-PRIV-03, QA-PRIV-04 | To do |
@@ -242,11 +242,11 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-06: Doctor changes a session
 
-- [ ] Preview gives the number of affected bookings
-- [ ] Change, slots, bookings and events in one transaction
-- [ ] Refused while a patient is waiting or in progress
-- [ ] A session that is cancelled here gets the cancelReason BY_HAND, so that the worker does not create it again
-- [ ] A new weekly pattern or a day off can cancel sessions with bookings and flags them, instead of the SESSION_IN_USE of BOOK-01
+- [x] Preview gives the number of affected bookings
+- [x] Change, slots, bookings and events in one transaction
+- [x] Refused while a patient is waiting or in progress
+- [x] A session that is cancelled here gets the cancelReason BY_HAND, so that the worker does not create it again
+- [x] A new weekly pattern or a day off can cancel sessions with bookings and flags them, instead of the SESSION_IN_USE of BOOK-01
 
 ### BOOK-07: Suspension flags future bookings
 
@@ -285,11 +285,11 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### REV-01: Submit a review
 
-- [ ] Own DONE booking, once, within 30 days
-- [ ] The review link (REVIEW_REQUEST) is sent for every way to DONE: the tap, the correction of a no-show and the day end. It waits until the 10 seconds to undo are over, and is not sent when the booking is no longer DONE
-- [ ] Rating totals and rankScore change in the same transaction
-- [ ] Public name is first name and last initial
-- [ ] Withdrawing the consent public_review removes the text and keeps the rating, in SetConsentHandler
+- [x] Own DONE booking, once, within 30 days
+- [x] The review link (REVIEW_REQUEST) is sent for every way to DONE: the tap, the correction of a no-show and the day end. It waits until the 10 seconds to undo are over, and is not sent when the booking is no longer DONE
+- [x] Rating totals and rankScore change in the same transaction
+- [x] Public name is first name and last initial
+- [x] Withdrawing the consent public_review removes the text and keeps the rating, in SetConsentHandler
 
 ### REV-02: Reply, hide and show
 
@@ -297,6 +297,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Rating does not change on hide
 - [ ] Profile returns the hidden count
 - [ ] No delete endpoint
+- [ ] The public list, GET /public/doctors/{slug}/reviews, shows only visible reviews of a visible doctor, and the reply
 
 ### PRIV-01: Consent records
 
@@ -379,6 +380,8 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] Time taken and hold expired both offer the next times
 - [ ] Playwright test from PIN to serial number
 - [ ] The link of a message, /bookings#token=..., opens the booking after the login (getBookingByLink)
+- [ ] The review link /bookings?review={bookingId} opens the review form after the login
+- [ ] The review form shows the notice of public_review and saves the consent before the review, and a review without a name shows a translated text instead
 
 ### UI-04: Connect the clinic portal
 
