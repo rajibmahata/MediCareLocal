@@ -5,6 +5,9 @@ public enum NotificationStatus
     Sending,
     Retrying,
     Sent,
+
+    /// <summary>The provider said that it arrived.</summary>
+    Delivered,
     Failed,
     Skipped,
 }
@@ -37,6 +40,12 @@ public sealed record NotificationClaim(ClaimOutcome Outcome, int Try = 0);
 /// </summary>
 public interface INotificationLog
 {
+    /// <summary>
+    /// Whether this message goes by WhatsApp or by SMS, because of what has happened with it before. Nothing when it
+    /// was not tried yet. A consent that changes between two tries must not send it through both.
+    /// </summary>
+    Task<NotificationChannel?> FindPhoneChannelAsync(string eventId, Recipient recipient, CancellationToken cancellationToken);
+
     /// <param name="eventId">The event that the message is about.</param>
     /// <param name="notification">The message to send.</param>
     /// <param name="retry">How often the event was tried again. 0 the first time.</param>

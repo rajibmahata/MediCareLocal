@@ -15,6 +15,9 @@ internal sealed class NotificationQueueOptions
     /// <summary>How often an empty outbox is read.</summary>
     public TimeSpan PollEvery { get; set; } = TimeSpan.FromSeconds(1);
 
+    /// <summary>How often the worker looks for WhatsApp messages that did not arrive.</summary>
+    public TimeSpan LookForUndeliveredEvery { get; set; } = TimeSpan.FromSeconds(10);
+
     /// <summary>The wait after the queue did not take an event, and before a lost consumer starts again.</summary>
     public TimeSpan RecoverAfter { get; set; } = TimeSpan.FromSeconds(10);
 }

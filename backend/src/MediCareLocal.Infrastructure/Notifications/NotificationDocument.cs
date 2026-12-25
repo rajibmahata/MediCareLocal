@@ -30,6 +30,9 @@ internal sealed class NotificationDocument
 
     public string? ProviderMessageId { get; init; }
 
+    /// <summary>When an SMS follows, while a WhatsApp message is SENT and has not arrived.</summary>
+    public DateTime? FallbackAt { get; init; }
+
     public required IReadOnlyList<NotificationAttempt> Attempts { get; init; }
 
     public required DateTime CreatedAt { get; init; }

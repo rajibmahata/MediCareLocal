@@ -181,6 +181,25 @@ How the worker does it:
 
 To add an event, write an `INotificationPlanner` and register it in `AddNotificationDelivery`, or with the services of its feature as `AddStaffAccounts` does. A message that lets a person in sets `HoldsSecret`, and the fake sender refuses it in production. It loads the people, the language and the consent, and returns the messages.
 
+### From WhatsApp to SMS
+
+- WhatsApp gets one try. When it fails, for any reason, the SMS goes out at once. Both attempts are stored, each in its own record of `notifications`.
+- When the provider accepted it, `fallbackAt` is set to 2 minutes later. The worker looks every 10 seconds. A message that has not arrived by then becomes FAILED with `NOT_DELIVERED`, and its event goes back to the outbox in the same transaction. The planner runs again, so no SMS is sent about a booking that has changed.
+- After the first try the message stays with its channel, and only goes from WhatsApp to SMS, never back. So a consent that changes between two tries does not send the message twice. The next event asks `PhoneChannel` again.
+- An outbox record that went back becomes SENT again, also when another message of the event had failed for good. So a list of failed messages reads `notifications`, and the outbox only for events without a planner.
+- A FAILED WhatsApp record with an SMS record next to it is not a lost message. A list of failed messages must leave it out.
+
+### Delivery reports
+
+The provider posts to `/api/v1/webhooks/messaging`, which the policy `providerSignature` protects. The signature of the raw body is checked before anything reads it. A wrong one gets 401, and so does every report while `Messaging__WebhookSecret` is empty.
+
+- Delivered: the record becomes DELIVERED, and no SMS follows.
+- Failed: the record becomes FAILED. For WhatsApp, the SMS follows at once. An SMS or email is not sent again.
+- Each change has an audit record: `MESSAGE_DELIVERED` or `MESSAGE_NOT_DELIVERED`.
+- A report about an unknown message, such as a login code, changes nothing.
+
+Until D-11 is decided, `SignedWebhook` reads a format of our own: the header `X-Signature-256: sha256=<HMAC-SHA256 of the body in hex>`, and the body `{"reports":[{"messageId":"...","status":"DELIVERED"}]}` with DELIVERED, READ or FAILED.
+
 ## 5. Provider interface
 
 ```csharp
@@ -192,5 +211,9 @@ public interface INotificationSender
 ```
 
 A `FakeNotificationSender` writes to the database and is the default outside production, so no test or developer can message a real person by mistake. Find the messages in the collection `fakeMessages`. They are deleted after a day.
+
+The fake sender says at once that a WhatsApp message has arrived, because nobody will report it later.
+
+When a provider is chosen (D-11), it needs one `INotificationSender` for each channel, an `IMessagingWebhook` for its signature and format, and a required webhook secret. Check first if its message ids contain the phone number, as the ids of WhatsApp can. Then store a hash of the id.
 
 In production `Messaging__Provider` has no default. The API and the worker do not start without it.
