@@ -74,6 +74,9 @@ internal sealed class DoctorDocument
     /// <summary>Goes up with every change of a schedule, so that two changes at the same time collide.</summary>
     public int ScheduleVersion { get; init; }
 
+    /// <summary>Since when the doctor waits for a decision, or when it did so the last time.</summary>
+    public DateTime? SubmittedAt { get; init; }
+
     public required DateTime CreatedAt { get; init; }
 
     public required DateTime UpdatedAt { get; init; }

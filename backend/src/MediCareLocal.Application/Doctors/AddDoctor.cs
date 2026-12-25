@@ -64,7 +64,8 @@ public sealed class AddDoctorHandler(
     IStaffUserRepository staff,
     StaffInvitations invitations,
     InvitationLimit limit,
-    ICaller caller)
+    ICaller caller,
+    TimeProvider time)
 {
     public const string RequestedEvent = "AFFILIATION_REQUESTED";
     public const string AffiliationId = "affiliationId";
@@ -132,7 +133,8 @@ public sealed class AddDoctorHandler(
             EntityId.New(),
             new DoctorIdentity(
                 request.Name.Trim(), category.Id, request.Qualification.Trim(), ClinicText.OrNothing(request.Specialisation), registration),
-            new DoctorProfile { ExperienceYears = request.ExperienceYears, ContactNumber = ClinicText.OrNothing(request.ContactNumber) });
+            new DoctorProfile { ExperienceYears = request.ExperienceYears, ContactNumber = ClinicText.OrNothing(request.ContactNumber) },
+            time.GetUtcNow().UtcDateTime);
         var invited = await invitations.InviteAsync(
             transaction, email, UserRole.Doctor, StaffScope.OfDoctor(doctor.Id), cancellationToken);
         if (!invited.IsSuccess)

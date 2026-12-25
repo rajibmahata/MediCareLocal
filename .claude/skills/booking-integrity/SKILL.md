@@ -34,12 +34,13 @@ return slot is null ? Error.SlotUnavailable : Success(token, slot.HoldExpiresAt)
 
 ## Confirm a booking
 
-First, outside the transaction, look for a booking with the same `patientId` and `idempotencyKey`. If found, return it.
-
-Then one transaction, in this order:
-1. Update the slot to BOOKED **where** the id matches, status is HELD, the token hash matches and the hold has not expired. No match: `HOLD_EXPIRED` or `HOLD_INVALID`.
-2. Increase the serial counter with `$inc` and upsert, and read the new value.
-3. Insert the booking, the outbox event and the audit record.
+One transaction, in this order:
+1. Look for a booking with the same `patientId` and `idempotencyKey`. If found, return it, or refuse when it is for another slot.
+2. Check that the patient is ACTIVE, and write the patient. This makes two bookings of one patient collide, and also a booking and the closing of the account. So the key and the limit of upcoming bookings, which are only read, stay true.
+3. Update the slot to BOOKED **where** the id matches, status is HELD, the token hash matches and the hold has not expired. No match: `HOLD_EXPIRED` or `HOLD_INVALID`.
+4. Check again that the doctor is visible, and remove the hold owner.
+5. Increase the serial counter with `$inc` and upsert, and read the new value.
+6. Insert the booking, the outbox event and the audit record.
 
 ```csharp
 using var session = await client.StartSessionAsync(cancellationToken: ct);
@@ -49,15 +50,16 @@ return await session.WithTransactionAsync((s, token) => ConfirmAsync(s, command,
 - `WithTransactionAsync` **may run the function more than once.** So no message, no HTTP call and no change to outside variables inside it.
 - Pass the session `s` to every operation. An operation without it runs outside the transaction and nothing warns you.
 - Use write concern majority and read concern snapshot.
-- Two requests with the same key at the same time: only one can turn the slot to BOOKED. The other finds no match, so look up the key again before returning an error.
+- Two requests with the same key at the same time: both write the patient, so one runs again and finds the booking of the other.
 - Parallel first bookings can conflict on a new counter. The retry handles it, and a test must prove it.
 
 ## Cancel, reschedule and session change
 
 - Change the booking **where** its status is one that allows it, then free the slot **where** `bookingId` is this booking. Both in one transaction.
-- Reschedule needs a valid hold on the new slot first. If anything fails, the old booking stays as it was.
+- Reschedule needs a valid hold on the new slot first. If anything fails, the old booking stays as it was. Like confirm, it writes the patient, so it collides with other bookings of the patient.
+- `BookingCancellation` is the one place that closes a booking and frees its slot. `HeldSlotBooking` is the one place that turns a hold into a booking.
 - A cancelled booking keeps its serial number. Never use a number again.
-- Session change: refuse if any booking is WAITING or IN_PROGRESS. Every status change also updates `queueVersion` on the session document, so a parallel change conflicts and is tried again.
+- Session change: refuse if any booking is WAITING or IN_PROGRESS. Every status change also updates `queueVersion` on the session document (`IBookingRepository.SaveStatusAsync` does it), so a parallel change conflicts and is tried again.
 
 ## Overlapping sessions
 

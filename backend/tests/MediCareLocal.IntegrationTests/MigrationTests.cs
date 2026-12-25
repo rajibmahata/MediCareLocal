@@ -25,6 +25,7 @@ public sealed class MigrationTests(SharedDependencies shared) : IAsyncLifetime
 
         Assert.Contains("entityType_1_entityId_1_at_-1", await IndexNames("auditLogs"));
         Assert.Contains("status_1_nextAttemptAt_1", await IndexNames("outbox"));
+        Assert.Contains("status_1_serviceDate_1", await IndexNames("bookings"));
         Assert.Contains("2026-12-24-audit-and-outbox-indexes", await RecordedIds());
         Assert.Empty(await _database.All(MigrationLock.Collection));
     }

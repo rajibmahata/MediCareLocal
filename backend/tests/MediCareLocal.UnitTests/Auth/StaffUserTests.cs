@@ -42,5 +42,38 @@ public sealed class StaffUserTests
         user.LogIn(totpStep: null);
     }
 
+    [Fact]
+    public void ChangePermissions_IsForAdminsAndKnownPermissionsOnly()
+    {
+        var admin = Invite(UserRole.Admin, StaffScope.OfAdmin([AdminPermissions.Audit]));
+
+        Assert.True(admin.ChangePermissions([AdminPermissions.Support, AdminPermissions.Approve]));
+        Assert.Equal([AdminPermissions.Approve, AdminPermissions.Support], admin.Scope.Permissions);
+        Assert.Throws<ArgumentException>(() => admin.ChangePermissions(["admin.everything"]));
+        Assert.False(Invite(UserRole.RootAdmin, StaffScope.Platform).ChangePermissions([]));
+        Assert.False(Invite(UserRole.ClinicAdmin, StaffScope.OfClinic("c")).ChangePermissions([AdminPermissions.Audit]));
+    }
+
+    [Fact]
+    public void ResetTotp_AlsoEndsThePassword_AndNeedsASecondFactor()
+    {
+        var user = Invite(UserRole.ClinicAdmin, StaffScope.OfClinic("c"));
+        user.SetPassword("hash");
+        Assert.False(user.ResetTotp("unknown"));
+        Assert.Equal("hash", user.PasswordHash);
+
+        user.StartTotp("secret");
+        user.ConfirmTotp(DateTime.UnixEpoch);
+        Assert.True(user.ResetTotp("unknown"));
+
+        Assert.Equal("unknown", user.PasswordHash);
+        Assert.False(user.HasTotp);
+        Assert.False(user.MayHaveSession);
+        Assert.False(user.ResetTotp("other"));
+        Assert.True(user.ResetTotp("other", mayRepeat: true));
+        Assert.False(Invite(UserRole.RootAdmin, StaffScope.Platform).ResetTotp("other", mayRepeat: true));
+        user.StartTotp("another secret");
+    }
+
     private static StaffUser Invite(UserRole role, StaffScope scope) => StaffUser.Invite(Id, "staff@example.com", role, scope);
 }

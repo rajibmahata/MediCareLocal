@@ -1,3 +1,5 @@
+using MediCareLocal.Domain.Bookings;
+
 namespace MediCareLocal.Application.Bookings;
 
 /// <summary>Changes of one slot. Every condition is in the same command as its change. All of it takes part in the unit of work.</summary>
@@ -29,12 +31,34 @@ public interface ISlotRepository
     /// <returns>False when somebody else has it by now, or it is booked or blocked.</returns>
     Task<bool> ReleaseAsync(string slotId, string tokenHash, CancellationToken cancellationToken);
 
+    /// <summary>Gives the slot to a booking, when it is held with this token, the hold has not expired and the visit has not started.</summary>
+    /// <returns>Null when one of that is not so. <see cref="WhyNotBookedAsync"/> says which.</returns>
+    Task<BookedSlot?> BookAsync(string slotId, string tokenHash, string bookingId, DateTime now, CancellationToken cancellationToken);
+
+    /// <summary>The reason why <see cref="BookAsync"/> found nothing.</summary>
+    Task<HoldProblem> WhyNotBookedAsync(string slotId, string tokenHash, DateTime now, CancellationToken cancellationToken);
+
+    /// <summary>Opens the slot when it still belongs to this booking. A blocked slot stays blocked.</summary>
+    /// <returns>False when it does not.</returns>
+    Task<bool> FreeBookedAsync(string slotId, string bookingId, CancellationToken cancellationToken);
+
     /// <summary>Opens slots with an expired hold.</summary>
     /// <param name="now">Holds that end after this stay.</param>
     /// <param name="most">Not more than this many.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>The ids of the slots.</returns>
     Task<IReadOnlyList<string>> FreeExpiredAsync(DateTime now, int most, CancellationToken cancellationToken);
+}
+
+public enum HoldProblem
+{
+    /// <summary>The slot is not held with this token, or does not exist.</summary>
+    Invalid,
+
+    Expired,
+
+    /// <summary>The hold is good, but the visit has started since.</summary>
+    Started,
 }
 
 public sealed record NewHold(string SlotId, string TokenHash, DateTime HeldAt, DateTime ExpiresAt);

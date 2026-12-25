@@ -1,6 +1,12 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MediCareLocal.Application.Privacy;
+using MediCareLocal.Domain.Auth;
+using MediCareLocal.IntegrationTests.Access;
+using MediCareLocal.IntegrationTests.Bookings;
+using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
@@ -64,6 +70,49 @@ public sealed class ApiLogTests(SharedDependencies shared) : IAsyncLifetime
             ["Asha", "9876543210", "asha@example.com"],
             personal => Assert.DoesNotContain(personal, string.Join('\n', lines), StringComparison.Ordinal));
     }
+
+    /// <summary>QA-INFRA-03: from the login to the serial number.</summary>
+    [Fact]
+    public async Task Logs_OfAFullBooking_HaveNoNamePhoneEmailOrToken()
+    {
+        const string phone = "+916000000077";
+        var database = _api.Services.GetRequiredService<IMongoDatabase>();
+        var owner = TenantOwner.New(UserRole.Patient);
+        await TenantCases.SaveActiveLink(database, owner);
+        var (slotId, _) = await BookingData.SaveHeldSlot(database, owner);
+        await database.GetCollection<BsonDocument>("slots").UpdateOneAsync(
+            new BsonDocument("_id", ObjectId.Parse(slotId)), Builders<BsonDocument>.Update.Set("status", "OPEN"), cancellationToken: Cancel);
+
+        using var console = new ConsoleCapture();
+        using var asked = await _client.PostAsJsonAsync(Address("/api/v1/auth/otp"), new { phone }, Cancel);
+        var sms = await database.GetCollection<BsonDocument>("fakeMessages").Find(new BsonDocument("to", phone)).SingleAsync(Cancel);
+        var login = new
+        {
+            challengeId = (await Body(asked)).GetProperty("challengeId").GetString(),
+            code = sms["text"].AsString[..6],
+            profile = new { name = "Asha Rao", email = "asha@example.com", adultConfirmed = true, noticeVersion = ConsentNotices.CurrentVersion, whatsappConsent = false },
+        };
+        using var verified = await _client.PostAsJsonAsync(Address("/api/v1/auth/otp/verify"), login, Cancel);
+        var accessToken = (await Body(verified)).GetProperty("accessToken").GetString()!;
+        using var held = await _client.PostAsync(Address($"/api/v1/slots/{slotId}/hold"), content: null, Cancel);
+        var holdToken = (await Body(held)).GetProperty("holdToken").GetString()!;
+        using var confirm = new HttpRequestMessage(HttpMethod.Post, Address("/api/v1/bookings"))
+        {
+            Content = JsonContent.Create(new { slotId, holdToken, bookingFor = "SELF" }),
+        };
+        confirm.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        confirm.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        using var confirmed = await _client.SendAsync(confirm, Cancel);
+        var lines = console.Lines();
+
+        Assert.Equal(HttpStatusCode.Created, confirmed.StatusCode);
+        Assert.Contains(lines, line => line.TryGetProperty("RequestPath", out var path) && path.GetString() == "/api/v1/bookings");
+        Assert.All(
+            ["Asha", phone[3..], "asha@example.com", holdToken, accessToken],
+            secret => Assert.DoesNotContain(secret, string.Join('\n', lines), StringComparison.Ordinal));
+    }
+
+    private static Task<JsonElement> Body(HttpResponseMessage response) => response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
 
     private static bool IsTrace(JsonElement line, string traceId) =>
         line.TryGetProperty("@tr", out var trace) && trace.GetString() == traceId;

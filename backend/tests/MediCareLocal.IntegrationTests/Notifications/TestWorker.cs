@@ -1,3 +1,4 @@
+using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Notifications;
 using MediCareLocal.Application.Results;
 using MediCareLocal.Application.Transactions;
@@ -25,7 +26,13 @@ internal sealed class TestWorker : IAsyncDisposable
     private readonly IHost _host;
     private readonly string _name;
 
-    public TestWorker(Dependencies dependencies, string name, INotificationSender? sender = null, Type? planner = null, string? certificates = null)
+    public TestWorker(
+        Dependencies dependencies,
+        string name,
+        INotificationSender? sender = null,
+        Type? planner = null,
+        string? certificates = null,
+        INotificationSender? whatsapp = null)
     {
         _name = name;
         var settings = dependencies.Settings;
@@ -40,19 +47,29 @@ internal sealed class TestWorker : IAsyncDisposable
             .AddNotificationDelivery()
             .AddCertificateCleaning()
             .AddScoped<ICaller, TestDatabase.TestCaller>()
-            .AddScoped(typeof(INotificationPlanner), planner ?? typeof(TestBookingPlanner))
             .Configure<NotificationQueueOptions>(options =>
             {
                 options.Queue = name;
                 options.RetryDelays = [.. Enumerable.Repeat(TimeSpan.FromMilliseconds(50), NotificationRules.RetryDelays.Count)];
                 options.LookAgainDelay = TimeSpan.FromMilliseconds(200);
                 options.PollEvery = TimeSpan.FromMilliseconds(50);
+                options.LookForUndeliveredEvery = TimeSpan.FromMilliseconds(50);
                 options.RecoverAfter = TimeSpan.FromMilliseconds(500);
             });
+        planner ??= typeof(TestBookingPlanner);
+        if (planner != typeof(BookingConfirmedPlanner))
+        {
+            // An event has one planner, so this one takes the place of the real one.
+            var real = builder.Services.Single(service => service.ImplementationType == typeof(BookingConfirmedPlanner));
+            builder.Services.Remove(real);
+            builder.Services.AddScoped(typeof(INotificationPlanner), planner);
+        }
+
         if (sender is not null)
         {
             builder.Services.RemoveAll<INotificationSender>()
                 .AddSingleton(sender)
+                .AddSingleton(whatsapp ?? new ScriptedSender(NotificationChannel.Whatsapp))
                 .AddSingleton<INotificationSender>(new ScriptedSender(NotificationChannel.Email));
         }
 

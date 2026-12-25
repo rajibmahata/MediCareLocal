@@ -370,12 +370,18 @@ public sealed class HoldTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Hold_WithAnotherHoldTime_UsesIt()
+    public async Task Hold_AfterAnAdminChangedTheHoldTime_UsesIt()
     {
-        await using var api = _api.WithWebHostBuilder(host => host.UseSetting("Booking:HoldMinutes", "3"));
-        using var client = api.CreateClient();
+        // The same request as from the settings screen.
+        using var change = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/admin/settings") { Content = JsonContent.Create(new { holdMinutes = 3 }) };
+        change.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            _api.Services.GetRequiredService<IAccessTokens>()
+                .Issue(EntityId.New(), UserRole.Admin, StaffScope.OfAdmin([AdminPermissions.Settings])).Token);
+        using var changed = await _client.SendAsync(change, Cancel);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
 
-        using var response = await client.PostAsync(new Uri($"/api/v1/slots/{await SaveSlot()}/hold", UriKind.Relative), content: null, Cancel);
+        using var response = await _client.PostAsync(new Uri($"/api/v1/slots/{await SaveSlot()}/hold", UriKind.Relative), content: null, Cancel);
 
         var hold = await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
         Assert.Equal(TimeSpan.FromMinutes(3), hold.GetProperty("expiresAt").GetDateTime() - hold.GetProperty("serverTime").GetDateTime());

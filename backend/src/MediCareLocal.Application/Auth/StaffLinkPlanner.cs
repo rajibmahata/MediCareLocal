@@ -45,6 +45,27 @@ public sealed class PasswordResetPlanner(IStaffLinkRepository links, StaffLinkTo
         """);
 }
 
+/// <summary>The email after an admin has removed a lost authenticator app.</summary>
+public sealed class TotpResetPlanner(IStaffLinkRepository links, StaffLinkToken linkToken, IAppInfo app, TimeProvider time)
+    : StaffLinkPlanner(links, linkToken, time)
+{
+    public override string EventType => StaffTotpReset.ResetEvent;
+
+    protected override string Template => "totp_reset";
+
+    protected override (string Subject, string Text) Write(string address) => (
+        $"Set up your {app.ProductName} login again",
+        $"""
+        Hello,
+
+        an admin has removed the authenticator app from your account. Your old password has ended too. Choose a new one here:
+        {address}
+
+        After that, log in and set up the authenticator app again. The link works once, for 1 hour. If it is too old,
+        ask for a new password on the login page. If you did not ask for this, choose a new password anyway and tell us.
+        """);
+}
+
 public abstract class StaffLinkPlanner(IStaffLinkRepository links, StaffLinkToken linkToken, TimeProvider time) : INotificationPlanner
 {
     // The texts move to the templates of NOTIF-03, with the other languages.

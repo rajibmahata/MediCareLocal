@@ -53,10 +53,13 @@ internal sealed class OutboxStore(IMongoDatabase database, TimeProvider time)
                 .Set(record => record.UpdatedAt, Now),
             cancellationToken: cancellationToken);
 
-    /// <summary>The event is in the dead letter queue.</summary>
-    public Task MarkFailedAsync(string eventId, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// This copy of the event is in the dead letter queue. When the event was published again since, the newer copy
+    /// decides, or an event that waits here for its SMS would never go out.
+    /// </summary>
+    public Task MarkFailedAsync(string eventId, int attempt, CancellationToken cancellationToken) =>
         _outbox.UpdateOneAsync(
-            Filter.Eq(record => record.EventId, eventId),
+            Filter.Eq(record => record.EventId, eventId) & Filter.Eq(record => record.Attempts, attempt),
             Update.Set(record => record.Status, OutboxStatus.Failed)
                 .Set(record => record.LeaseUntil, null)
                 .Set(record => record.UpdatedAt, Now),

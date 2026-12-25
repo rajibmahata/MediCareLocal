@@ -70,7 +70,7 @@ internal sealed partial class OutboxPublisher(
         {
             _channel ??= await queues.OpenAsync(consumers: 1, timeout.Token);
             var message = new EventMessage(
-                taken.EventId, taken.Type, taken.Payload.ToDictionary(id => id.Name, id => id.Value.ToString()!));
+                taken.EventId, taken.Type, taken.Payload.ToDictionary(id => id.Name, id => id.Value.ToString()!), taken.Attempts);
             await NotificationQueues.PublishAsync(_channel, queues.Work, message.ToBytes(), retry: 0, timeout.Token);
             _wasDown = false;
             return true;

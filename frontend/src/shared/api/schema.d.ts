@@ -541,9 +541,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The visits of the caller, also past and cancelled ones, with the latest visit first */
         get: operations["listMyBookings"];
         put?: never;
+        /** Turns a hold into a booking with a serial number. The same Idempotency-Key gives the same booking, and never a second one */
         post: operations["confirmBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bookings/by-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The booking of a link in a message. The link alone shows nothing, because the patient of the booking must log in with an OTP */
+        get: operations["getBookingByLink"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -559,6 +578,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Cancels a booking and frees its time. A patient can do it until the visit starts. Cancelling again gives the same answer and changes nothing */
         post: operations["cancelBooking"];
         delete?: never;
         options?: never;
@@ -575,6 +595,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Moves a booking to another time of the same doctor at the same clinic. Needs a hold on the new time. The answer is a new booking with a new serial number, and the old one is RESCHEDULED */
         post: operations["rescheduleBooking"];
         delete?: never;
         options?: never;
@@ -607,6 +628,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Moves a booking along the arrows of WORKFLOWS section 5. With undo, status is the change to take back, up to 10 seconds after it */
         post: operations["changeBookingStatus"];
         delete?: never;
         options?: never;
@@ -693,6 +715,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/public/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The settings that the app needs before a login */
+        get: operations["getPublicSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/public/consent-notices": {
@@ -786,6 +825,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Clinics and doctors that wait for a decision, also those that cannot be approved yet */
         get: operations["getApprovalQueue"];
         put?: never;
         post?: never;
@@ -806,6 +846,23 @@ export interface paths {
         put?: never;
         /** Creates a PENDING clinic and invites its owner. The owner accepts the privacy notice after the first login */
         post: operations["adminCreateClinic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/clinics/{clinicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What an admin needs for a decision */
+        get: operations["reviewClinic"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -928,6 +985,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** Changes the settings that are sent. A change counts at once. English is always one of the languages */
         patch: operations["updateSettings"];
         trace?: never;
     };
@@ -938,8 +996,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Root admins and admins, also those who have not opened the invitation */
         get: operations["listAdmins"];
         put?: never;
+        /** Invites an admin. The same email and permissions again send a new link, until the person has set a password */
         post: operations["createAdmin"];
         delete?: never;
         options?: never;
@@ -960,7 +1020,42 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** Changes permissions, or closes and opens the account. New permissions count at the next access token, 15 minutes later at most */
         patch: operations["updateAdmin"];
+        trace?: never;
+    };
+    "/admin/admins/{adminId}/totp-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** For an admin who lost the authenticator app. Ends the password and all sessions too, and sends a link for a new password */
+        post: operations["resetAdminTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff/totp-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The same for a doctor or the staff of a clinic. The email of an admin gives 404 */
+        post: operations["resetStaffTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/audit": {
@@ -1175,6 +1270,28 @@ export interface components {
             pinDistanceKm?: number | null;
             /** @description MAP_PIN_FAR: more than 10 km from the centre of the PIN code. PIN_CENTRE_UNKNOWN: the distance could not be checked */
             warnings?: string[];
+        };
+        ClinicReview: {
+            clinic: components["schemas"]["Clinic"];
+            /** @description The owner has opened the invitation and accepted the privacy notice. Without it there is no approval */
+            ownerConfirmed: boolean;
+        };
+        ApprovalItem: {
+            /** @enum {string} */
+            type: "CLINIC" | "DOCTOR";
+            id: string;
+            name: string;
+            /**
+             * Format: date-time
+             * @description Since when it waits. A clinic or doctor that comes back waits from then on
+             */
+            submittedAt: string;
+            /** @description It waits longer than 48 hours */
+            overdue: boolean;
+            /** @description As in Clinic */
+            warnings: string[];
+            /** @description Why an approval is refused now. The same codes as the errors of the decision. A rejection is possible */
+            blockers: ("OWNER_NOT_CONFIRMED" | "DOCTOR_NOT_CONFIRMED" | "CERTIFICATE_MISSING")[];
         };
         ClinicCard: {
             id: string;
@@ -1394,7 +1511,9 @@ export interface components {
             status: components["schemas"]["BookingStatus"];
             /** Format: date-time */
             startAt: string;
+            /** @description Empty when the account of the patient is closed */
             patientName: string;
+            /** @description Missing when the account of the patient is closed */
             phoneLast4?: string;
         };
         Review: {
@@ -1504,8 +1623,15 @@ export interface components {
         Admin: {
             id: string;
             email: string;
+            /** @enum {string} */
+            role: "ADMIN" | "ROOT_ADMIN";
+            /** @description Empty for a root admin, who has them all */
             permissions: components["schemas"]["Permissions"];
             active: boolean;
+            /** @description False while the invitation is open */
+            hasPassword: boolean;
+            /** @description The second factor is set up */
+            hasTotp: boolean;
         };
         AuditRecord: {
             id: string;
@@ -2708,6 +2834,7 @@ export interface operations {
                     };
                 };
             };
+            422: components["responses"]["Error"];
         };
     };
     confirmBooking: {
@@ -2739,8 +2866,110 @@ export interface operations {
                     "application/json": components["schemas"]["Booking"];
                 };
             };
-            409: components["responses"]["Error"];
-            410: components["responses"]["Error"];
+            /** @description The request cannot be read, or has a field that is not in the contract */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account of this patient is closed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description HOLD_INVALID when the token does not hold this slot, also some time after the hold has expired. SLOT_UNAVAILABLE when the visit has started or can no longer be booked. BOOKING_LIMIT_REACHED when the patient has too many upcoming bookings */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description HOLD_EXPIRED */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Idempotency-Key is missing, or was used for another booking */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests from this address, or too many new bookings with this phone in 24 hours */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getBookingByLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The part of the address after #token= */
+                "X-Booking-Link": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The booking */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            /** @description LINK_INVALID: the link was not made here, or is not complete */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The booking belongs to another patient */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The header is missing */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     cancelBooking: {
@@ -2764,7 +2993,15 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the visit has started, is over or was moved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     rescheduleBooking: {
@@ -2796,7 +3033,61 @@ export interface operations {
                     "application/json": components["schemas"]["Booking"];
                 };
             };
-            409: components["responses"]["Error"];
+            /** @description The request cannot be read, or has a field that is not in the contract */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account of this patient is closed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the old visit has started, is over, or was cancelled or moved. HOLD_INVALID and SLOT_UNAVAILABLE as in confirmBooking. The old booking stays as it was */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description HOLD_EXPIRED */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The Idempotency-Key is missing or was used for another booking, or the new time is not of the same doctor and clinic */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests from this address, or too many new bookings with this phone in 24 hours */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getQueue: {
@@ -2810,7 +3101,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Queue */
+            /** @description Sorted by time, then by serial number. Without CANCELLED and RESCHEDULED bookings */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2851,7 +3142,25 @@ export interface operations {
                     "application/json": components["schemas"]["QueueItem"];
                 };
             };
-            409: components["responses"]["Error"];
+            /** @description The request cannot be read, or has a field that is not in the contract */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the status or the date does not allow it, or the time to undo is over */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     submitReview: {
@@ -3022,6 +3331,30 @@ export interface operations {
                     "application/json": components["schemas"]["Patient"];
                 };
             };
+        };
+    };
+    getPublicSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The languages that people can choose */
+                        locales: components["schemas"]["Locale"][];
+                    };
+                };
+            };
+            429: components["responses"]["Error"];
         };
     };
     listConsentNotices: {
@@ -3210,26 +3543,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Oldest first */
+            /** @description The longest wait first */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        items: {
-                            /** @enum {string} */
-                            type: "CLINIC" | "DOCTOR";
-                            id: string;
-                            name: string;
-                            /** Format: date-time */
-                            submittedAt: string;
-                            warnings?: string[];
-                        }[];
+                        items: components["schemas"]["ApprovalItem"][];
                         nextCursor?: string | null;
                     };
                 };
             };
+            422: components["responses"]["Error"];
         };
     };
     adminCreateClinic: {
@@ -3266,6 +3592,29 @@ export interface operations {
             };
             422: components["responses"]["Error"];
             429: components["responses"]["Error"];
+        };
+    };
+    reviewClinic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Clinic */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicReview"];
+                };
+            };
+            404: components["responses"]["Error"];
         };
     };
     decideClinic: {
@@ -3533,6 +3882,7 @@ export interface operations {
                     "application/json": components["schemas"]["Settings"];
                 };
             };
+            400: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };
@@ -3582,6 +3932,18 @@ export interface operations {
                     "application/json": components["schemas"]["Admin"];
                 };
             };
+            400: components["responses"]["Error"];
+            /** @description IN_USE when the email belongs to another account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     updateAdmin: {
@@ -3611,7 +3973,86 @@ export interface operations {
                     "application/json": components["schemas"]["Admin"];
                 };
             };
-            409: components["responses"]["Error"];
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description LAST_ROOT_ADMIN when nobody else could manage the admins, INVALID_STATE_CHANGE for permissions of a root admin, who has them all */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resetAdminTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adminId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reset */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the account has no second factor or is suspended, LAST_ROOT_ADMIN for the only root admin, who uses the command on the server */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["Error"];
+        };
+    };
+    resetStaffTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Reset */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description INVALID_STATE_CHANGE when the account has no second factor or is suspended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     searchAudit: {
