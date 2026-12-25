@@ -58,7 +58,7 @@ public sealed class Clinic(
     /// <param name="profile">What the clinic told us.</param>
     /// <param name="pinCentre">The centre of the PIN code, when it is known.</param>
     public static Clinic Register(string id, string email, ClinicProfile profile, Location? pinCentre) =>
-        new(id, ClinicSlug.Of(profile.Name, id), email, profile, DistanceKm(profile, pinCentre), ClinicStatus.Pending, statusReason: null);
+        new(id, PublicSlug.Of(profile.Name, id, "clinic"), email, profile, DistanceKm(profile, pinCentre), ClinicStatus.Pending, statusReason: null);
 
     /// <summary>
     /// Changes the profile. An admin approves the name and the PIN code, so those stay as they are after
@@ -78,7 +78,7 @@ public sealed class Clinic(
 
         if (profile.Name != Profile.Name)
         {
-            Slug = ClinicSlug.Of(profile.Name, Id);
+            Slug = PublicSlug.Of(profile.Name, Id, "clinic");
         }
 
         Profile = profile;

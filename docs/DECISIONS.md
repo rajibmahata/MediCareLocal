@@ -23,6 +23,7 @@ ACCEPTED means settled. PROPOSED means a working default that the owner has not 
 | D-17 | No booking while offline | ACCEPTED |
 | D-18 | A clinic that withdraws its consent is CLOSED, and needs a new approval to come back | PROPOSED |
 | D-19 | An approved clinic can change its address, phone and map pin without a new approval, but the pin stays within 10 km of the PIN code | PROPOSED |
+| D-20 | A doctor joins and gives consent before the approval. A doctor who withdraws it is CLOSED, and needs a new approval to come back | PROPOSED |
 | D-21 | When an admin creates a clinic, its owner accepts the privacy notice after the first login, and the clinic cannot be approved before that | PROPOSED |
 
 ## D-01 Booking mode
@@ -68,6 +69,9 @@ The privacy notice promises that a withdrawal ends the listing. Search shows onl
 
 ## D-19 Changes after the approval
 FR-CLN-4 lets a clinic edit its own profile, and an admin has approved the address against the PIN code. So small corrections are public at once, and a move to another area is refused. When the centre of the PIN code is unknown, the distance cannot be checked and the change is accepted. **To make it stricter:** send the clinic back to PENDING in `Clinic.Change`.
+
+## D-20 Consent of a doctor
+A clinic types the details of a doctor, but it cannot agree for the doctor, and the listing is public. So the invitation goes out when the clinic adds the doctor, and an admin can approve only after the doctor has given the consent `staff_account`. Search then needs no extra check: a VERIFIED doctor always has a consent. A withdrawal makes the doctor CLOSED, as D-18 does for a clinic. **The cost:** a doctor who never opens the invitation is never listed. **To reverse:** drop the check of the consent in the approval of DOC-03.
 
 ## D-21 Consent for a clinic that an admin creates
 Nobody can consent for someone else, so an admin does not send a notice version, and no consent is recorded. The owner gets the invitation, logs in, and gives `staff_account`. Seeding an area by hand therefore needs one step from each owner. **To reverse:** remove the consent check in `DecideClinicHandler`, after a lawyer has agreed to another basis.

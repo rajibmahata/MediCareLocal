@@ -77,6 +77,8 @@ public static class DependencyInjection
         services.AddSingleton<IPinCodeFile, PinCodeCsv>();
         services.AddScoped<IClinicRepository, ClinicRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IDoctorRepository, DoctorRepository>();
+        services.AddScoped<IAffiliationRepository, AffiliationRepository>();
         services.AddScoped<IConsentRepository, ConsentRepository>();
         services.AddScoped<IDataRequestRepository, DataRequestRepository>();
         services.AddSingleton<IConsentLookup, ConsentLookup>();
@@ -115,6 +117,7 @@ public static class DependencyInjection
         services.AddScoped<DeliverEvent>();
         services.AddScoped<INotificationPlanner, ClinicSubmittedPlanner>();
         services.AddScoped<INotificationPlanner, ClinicDecidedPlanner>();
+        services.AddScoped<INotificationPlanner, AffiliationRequestedPlanner>();
         services.AddHostedService<OutboxPublisher>();
         services.AddHostedService<EventConsumer>();
         return services;

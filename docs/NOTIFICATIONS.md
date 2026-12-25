@@ -114,6 +114,14 @@ Hindi and Bengali versions need a native reader before approval.
 >
 > Hello, you are invited to work with {productName}. Choose your password here: {link}. The link works once, for 72 hours.
 
+**affiliation_requested, email**
+> Subject: {clinicName} asks to work with you
+>
+> Hello, {clinicName} wants to add you to its doctors on {productName}. Log in to accept or refuse: {link}. Until you accept, patients do not see you at this clinic.
+
+**affiliation_requested, SMS, when the doctor has a contact number**
+> {clinicName} asks to add you to its doctors on {productName}. Accept or refuse: {link}
+
 **password_reset, email**
 > Subject: A new password for {productName}
 >

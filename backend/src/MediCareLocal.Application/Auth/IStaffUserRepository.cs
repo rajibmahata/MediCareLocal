@@ -14,6 +14,9 @@ public interface IStaffUserRepository
 
     Task<StaffUser?> FindAsync(string id, CancellationToken cancellationToken);
 
+    /// <summary>The login of a doctor.</summary>
+    Task<StaffUser?> FindOfDoctorAsync(string doctorId, CancellationToken cancellationToken);
+
     /// <summary>The first root admin, also when the invitation is still open.</summary>
     Task<StaffUser?> FindRootAdminAsync(CancellationToken cancellationToken);
 

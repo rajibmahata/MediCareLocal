@@ -21,6 +21,9 @@ internal sealed class StaffUserRepository(IMongoDatabase database, MongoSession 
     public Task<StaffUser?> FindAsync(string id, CancellationToken cancellationToken) =>
         FindOneAsync(Builders<StaffUserDocument>.Filter.Eq(user => user.Id, ObjectId.Parse(id)), cancellationToken);
 
+    public Task<StaffUser?> FindOfDoctorAsync(string doctorId, CancellationToken cancellationToken) =>
+        FindOneAsync(Builders<StaffUserDocument>.Filter.Eq(user => user.DoctorId, ObjectId.Parse(doctorId)), cancellationToken);
+
     public Task<StaffUser?> FindRootAdminAsync(CancellationToken cancellationToken) =>
         FindOneAsync(Builders<StaffUserDocument>.Filter.Eq(user => user.Role, UserRole.RootAdmin), cancellationToken);
 

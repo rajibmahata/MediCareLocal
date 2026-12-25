@@ -46,12 +46,29 @@ stateDiagram-v2
   REJECTED --> PENDING: corrected
   VERIFIED --> SUSPENDED: admin action
   SUSPENDED --> VERIFIED: restored
+  PENDING --> CLOSED: doctor withdraws consent
+  VERIFIED --> CLOSED: doctor withdraws consent
+  REJECTED --> CLOSED: doctor withdraws consent
+  SUSPENDED --> CLOSED: doctor withdraws consent
+  CLOSED --> PENDING: doctor gives consent again
 ```
 
-1. The clinic enters the details and uploads the certificate. No registration number means the form cannot be saved.
-2. If the registration number and council already exist, a link request goes to that doctor instead.
-3. The admin compares name, number and council with the certificate, and with the public register of the council.
-4. The doctor gets an invitation to set a password.
+The link between a doctor and a clinic has a status of its own:
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE: clinic adds a new doctor
+  [*] --> REQUESTED: clinic adds a doctor who is here already
+  REQUESTED --> ACTIVE: doctor accepts
+  REQUESTED --> ENDED: doctor refuses
+  ACTIVE --> ENDED: doctor leaves
+  ENDED --> REQUESTED: clinic asks again
+```
+
+1. The clinic enters the details and uploads the certificate. No registration number means the form cannot be saved. Only an ACTIVE clinic can add a doctor, because this sends a message to the doctor.
+2. If the registration number and council already exist, a link request goes to that doctor instead. The clinic learns nothing about the doctor, and what it typed is not used.
+3. A new doctor gets an invitation at once, sets a password, and gives the consent `staff_account` (decision D-20). If the invitation is lost or went to a wrong email, the clinic adds the doctor again, and a new one is sent. This works until the first login.
+4. The admin compares name, number and council with the certificate, and with the public register of the council. The approval is refused while the doctor has not given the consent.
 5. Changing the registration number later returns the doctor to PENDING.
 
 A doctor is visible when the doctor is VERIFIED **and** the affiliation is ACTIVE **and** the clinic is ACTIVE.

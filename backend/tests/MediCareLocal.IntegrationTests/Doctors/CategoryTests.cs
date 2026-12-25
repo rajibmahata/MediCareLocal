@@ -280,7 +280,16 @@ public sealed class CategoryTests : IAsyncLifetime
     {
         var id = await Create(Input("Used"));
         await _database.GetCollection<BsonDocument>("doctors")
-            .InsertOneAsync(new BsonDocument("categoryId", ObjectId.Parse(id)), cancellationToken: Cancel);
+            .InsertOneAsync(
+                new BsonDocument
+                {
+                    ["categoryId"] = ObjectId.Parse(id),
+                    ["slug"] = "dr-sen",
+                    ["registrationNumber"] = "1",
+                    ["registrationCouncil"] = "WBMC",
+                    ["registrationKey"] = "WBMC:1",
+                },
+                cancellationToken: Cancel);
 
         using var response = await Send(HttpMethod.Delete, $"{Admin}/{id}", _admin);
 

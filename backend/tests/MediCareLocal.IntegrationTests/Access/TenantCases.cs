@@ -2,9 +2,11 @@ using System.Net.Http.Json;
 using MediCareLocal.Domain;
 using MediCareLocal.Domain.Auth;
 using MediCareLocal.Domain.Clinics;
+using MediCareLocal.Domain.Doctors;
 using MediCareLocal.Domain.Privacy;
 using MediCareLocal.Infrastructure.Auth;
 using MediCareLocal.Infrastructure.Clinics;
+using MediCareLocal.Infrastructure.Doctors;
 using MediCareLocal.Infrastructure.Privacy;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -35,11 +37,11 @@ internal static class TenantCases
             return new TenantAttempt(consent.Id.ToString(), new HttpRequestMessage(HttpMethod.Get, "/api/v1/me/consents"), consent.NoticeVersion);
         }),
 
-        // The front desk and the admins have no consent of their own, and DOC-02 adds the doctors.
+        // The front desk and the admins have no consent of their own.
         new("setConsent", StrangerGets.NotFound, async (database, owner, caller) =>
         {
-            await SaveClinicAdmin(database, owner);
-            await SaveClinicAdmin(database, caller);
+            await SaveListing(database, owner);
+            await SaveListing(database, caller);
             var consent = await SaveConsent(database, owner);
             var withdrawal = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/me/consents/{consent.Purpose}")
             {
@@ -48,7 +50,7 @@ internal static class TenantCases
             return new TenantAttempt(consent.Id.ToString(), withdrawal);
         })
         {
-            OnlyRoles = [UserRole.Patient, UserRole.ClinicAdmin],
+            OnlyRoles = [UserRole.Patient, UserRole.ClinicAdmin, UserRole.Doctor],
         },
 
         new("getOwnClinic", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
@@ -79,6 +81,68 @@ internal static class TenantCases
             };
             return new TenantAttempt(owner.ClinicId, invitation);
         }),
+
+        new("addDoctor", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            await SaveClinic(database, owner, ClinicStatus.Active);
+            var category = await database.GetCollection<BsonDocument>("categories")
+                .Find(new BsonDocument("active", true)).FirstAsync(TestContext.Current.CancellationToken);
+            var doctor = new HttpRequestMessage(HttpMethod.Post, "/api/v1/clinic/doctors")
+            {
+                Content = JsonContent.Create(new
+                {
+                    name = "Dr Sen",
+                    email = $"{EntityId.New()}@example.com",
+                    categoryId = category["_id"].ToString(),
+                    qualification = "MBBS",
+                    experienceYears = 5,
+                    registrationNumber = EntityId.New(),
+                    registrationCouncil = "WBMC",
+                }),
+            };
+            return new TenantAttempt(owner.ClinicId, doctor);
+        }),
+
+        new("listClinicDoctors", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            var doctor = await SaveDoctor(database, EntityId.New());
+            await SaveLink(database, owner.ClinicId, doctor.Id.ToString(), AffiliationStatus.Active);
+            return new TenantAttempt(doctor.Id.ToString(), new HttpRequestMessage(HttpMethod.Get, "/api/v1/clinic/doctors"), doctor.Name);
+        }),
+
+        new("getOwnDoctor", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            var doctor = await SaveDoctor(database, owner.DoctorId);
+            return new TenantAttempt(owner.DoctorId, new HttpRequestMessage(HttpMethod.Get, "/api/v1/doctor"), doctor.Name);
+        }),
+
+        new("updateOwnDoctor", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            var doctor = await SaveDoctor(database, owner.DoctorId);
+            var change = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/doctor") { Content = JsonContent.Create(new { consultationFee = 500 }) };
+            return new TenantAttempt(owner.DoctorId, change, doctor.Name);
+        }),
+
+        new("listAffiliations", StrangerGets.OnlyTheirOwn, async (database, owner, _) =>
+        {
+            await SaveClinic(database, owner);
+            await SaveDoctor(database, owner.DoctorId);
+            var link = await SaveLink(database, owner.ClinicId, owner.DoctorId, AffiliationStatus.Active);
+            return new TenantAttempt(link, new HttpRequestMessage(HttpMethod.Get, "/api/v1/doctor/affiliations"));
+        }),
+
+        new("decideAffiliation", StrangerGets.NotFound, async (database, owner, caller) =>
+        {
+            await SaveClinic(database, owner);
+            await SaveDoctor(database, owner.DoctorId);
+            await SaveDoctor(database, caller.DoctorId);
+            var link = await SaveLink(database, owner.ClinicId, owner.DoctorId, AffiliationStatus.Requested);
+            var decision = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/doctor/affiliations/{link}/decision")
+            {
+                Content = JsonContent.Create(new { accept = true }),
+            };
+            return new TenantAttempt(link, decision);
+        }),
     ];
 
     /// <summary>Endpoints that need no case, each with the reason. Keep it short: every line is a place that nobody checks.</summary>
@@ -108,14 +172,24 @@ internal static class TenantCases
         return consent;
     }
 
-    private static async Task SaveClinicAdmin(IMongoDatabase database, TenantOwner owner)
+    /// <summary>The login of a clinic admin or a doctor, with the clinic or the doctor that patients find.</summary>
+    private static async Task SaveListing(IMongoDatabase database, TenantOwner owner)
     {
-        if (owner.Role != UserRole.ClinicAdmin)
+        if (owner.Role is not (UserRole.ClinicAdmin or UserRole.Doctor))
         {
             return;
         }
 
-        await SaveClinic(database, owner);
+        var isDoctor = owner.Role == UserRole.Doctor;
+        if (isDoctor)
+        {
+            await SaveDoctor(database, owner.DoctorId);
+        }
+        else
+        {
+            await SaveClinic(database, owner);
+        }
+
         var staff = database.GetCollection<StaffUserDocument>(StaffUserDocument.Collection);
         var id = ObjectId.Parse(owner.StaffUserId);
         if (!await staff.Find(user => user.Id == id).AnyAsync(TestContext.Current.CancellationToken))
@@ -126,7 +200,8 @@ internal static class TenantCases
                     Id = id,
                     Email = $"{owner.StaffUserId}@example.com",
                     Role = owner.Role,
-                    ClinicId = ObjectId.Parse(owner.ClinicId),
+                    ClinicId = isDoctor ? null : ObjectId.Parse(owner.ClinicId),
+                    DoctorId = isDoctor ? ObjectId.Parse(owner.DoctorId) : null,
                     Permissions = [],
                     CreatedAt = DateTime.UtcNow,
                     UpdatedAt = DateTime.UtcNow,
@@ -166,5 +241,56 @@ internal static class TenantCases
         };
         await clinics.InsertOneAsync(clinic, cancellationToken: TestContext.Current.CancellationToken);
         return clinic;
+    }
+
+    private static async Task<DoctorDocument> SaveDoctor(IMongoDatabase database, string doctorId)
+    {
+        var doctors = database.GetCollection<DoctorDocument>(DoctorDocument.Collection);
+        var id = ObjectId.Parse(doctorId);
+        if (await doctors.Find(stored => stored.Id == id).FirstOrDefaultAsync(TestContext.Current.CancellationToken) is { } there)
+        {
+            return there;
+        }
+
+        var unique = EntityId.New();
+        var doctor = new DoctorDocument
+        {
+            Id = id,
+            Name = $"Doctor {unique}",
+            Slug = unique,
+            CategoryId = ObjectId.Parse(EntityId.New()),
+            Qualification = "MBBS",
+            ExperienceYears = 5,
+            RegistrationNumber = unique,
+            RegistrationCouncil = "WBMC",
+            RegistrationKey = unique,
+            Education = [],
+            Awards = [],
+            Links = [],
+            Languages = [],
+            VerificationStatus = VerificationStatus.Verified,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+        };
+        await doctors.InsertOneAsync(doctor, cancellationToken: TestContext.Current.CancellationToken);
+        return doctor;
+    }
+
+    private static async Task<string> SaveLink(IMongoDatabase database, string clinicId, string doctorId, AffiliationStatus status)
+    {
+        var id = EntityId.New();
+        await database.GetCollection<AffiliationDocument>(AffiliationDocument.Collection).InsertOneAsync(
+            new AffiliationDocument
+            {
+                Id = ObjectId.Parse(id),
+                ClinicId = ObjectId.Parse(clinicId),
+                DoctorId = ObjectId.Parse(doctorId),
+                Status = status,
+                RequestedBy = ObjectId.Parse(EntityId.New()),
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow,
+            },
+            cancellationToken: TestContext.Current.CancellationToken);
+        return id;
     }
 }
