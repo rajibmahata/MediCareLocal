@@ -43,6 +43,7 @@ DOCTOR_DECIDED goes to the doctor and to the ACTIVE clinics with an ACTIVE link.
 About the booking events:
 
 - They are told only while the booking still has that status, and never to a patient whose account is closed. A clinic that has closed gets nothing.
+- The day end job sends no message, also when it cancels a booking that waited for a new time (WORKFLOWS section 5).
 - The messages to the clinic do not name the patient. The clinic sees the name after the login.
 
 ## 3. Starter templates in English

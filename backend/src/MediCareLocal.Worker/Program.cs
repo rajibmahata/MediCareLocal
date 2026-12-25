@@ -45,6 +45,7 @@ builder.Services.AddCertificateCleaning();
 builder.Services.AddWorkerUseCases();
 builder.Services.AddHostedService<ScheduleFiller>();
 builder.Services.AddHostedService<HoldSweeper>();
+builder.Services.AddHostedService<DayCloser>();
 builder.Services.Configure<HealthCheckPublisherOptions>(options =>
 {
     options.Delay = TimeSpan.Zero;

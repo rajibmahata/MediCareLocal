@@ -35,7 +35,7 @@ Two levels: a category with a `parentId` cannot be a parent. An inactive categor
 
 ### sessions
 A block of time when a doctor sits at a clinic on one date.
-`affiliationId`, `clinicId`, `doctorId`, `serviceDate` (YYYY-MM-DD), `startAt`, `endAt`, `mode` (SLOT, TOKEN), `slotMinutes`, `tokenLimit`, `status` (OPEN, CANCELLED), `cancelReason` (DAY_OFF, PATTERN_CHANGED, LINK_ENDED, BY_HAND), `fromPattern` (false for a one-time session)
+`affiliationId`, `clinicId`, `doctorId`, `serviceDate` (YYYY-MM-DD), `startAt`, `endAt`, `mode` (SLOT, TOKEN), `slotMinutes`, `tokenLimit`, `status` (OPEN, CANCELLED), `cancelReason` (DAY_OFF, PATTERN_CHANGED, LINK_ENDED, BY_HAND), `fromPattern` (false for a one-time session), `queueVersion` (raised by every change of the status of a booking, so that a change of the session at the same moment collides with it)
 
 A session of a pattern is found again by its link and `startAt`, so it has no reference to a template. A session that was cancelled BY_HAND is not created again.
 
@@ -154,8 +154,9 @@ One document for each setting that an admin has changed: `_id` = `booking.holdMi
 | holdOwners | `expiresAt` TTL | These may be deleted |
 | bookings | `slotId` unique, where `slotActive` is true | BR-3, safety net |
 | bookings | `patientId, startAt desc, _id desc` | My bookings, and upcoming ones |
-| bookings | `clinicId, serviceDate, serialNumber` | Queue |
-| bookings | `doctorId, clinicId, serviceDate, serialNumber` unique | Serial numbers |
+| bookings | `clinicId, serviceDate, serialNumber` | Bookings of a clinic |
+| bookings | `doctorId, clinicId, serviceDate, serialNumber` unique | Serial numbers, and the queue of a session |
+| bookings | `status, serviceDate` | Day end |
 | bookings | `patientId, idempotencyKey` unique | Safe retry |
 | reviews | `bookingId` unique | BR-6 |
 | reviews | `doctorId, visible, createdAt desc` | Public list |

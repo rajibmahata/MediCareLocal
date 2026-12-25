@@ -100,6 +100,7 @@ public static class DependencyInjection
         services.AddScoped<IWaitingApprovals, WaitingApprovals>();
         services.AddScoped<IPatientRepository, PatientRepository>();
         services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<IQueueRepository, QueueRepository>();
         services.AddScoped<IConsentRepository, ConsentRepository>();
         services.AddScoped<IDataRequestRepository, DataRequestRepository>();
         services.AddSingleton<IConsentLookup, ConsentLookup>();
