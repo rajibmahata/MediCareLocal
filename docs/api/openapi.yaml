@@ -363,7 +363,7 @@ paths:
     put:
       tags: [schedule]
       operationId: setWeeklyPattern
-      summary: Replaces the weekly pattern. Its sessions of the next 30 days change at once, and the worker adds the later ones
+      summary: Replaces the weekly pattern. Its sessions of the next 30 days change at once, and the worker adds the later ones. Bookings of a session that ends become NEEDS_RESCHEDULE, and the patients are told
       x-policy: doctorOrClinicAdmin
       parameters: [{ $ref: '#/components/parameters/AffiliationId' }]
       requestBody: { required: true, content: { application/json: { schema: { type: array, maxItems: 49, items: { $ref: '#/components/schemas/SessionTemplate' } } } } }
@@ -371,7 +371,7 @@ paths:
         '200': { description: Saved, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/SessionTemplate' } } } } }
         '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else, or two lines overlap. SESSION_IN_USE when a session that ends has bookings', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SCHEDULE_OVERLAP when the doctor is somewhere else, or two lines overlap. SESSION_IN_USE while a patient of a session that ends is WAITING or IN_PROGRESS', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
   /affiliations/{affiliationId}/days-off:
@@ -390,12 +390,12 @@ paths:
     put:
       tags: [schedule]
       operationId: addDayOff
-      summary: The doctor is not at this clinic on this date. Cancels its sessions there. Doing it twice changes nothing
+      summary: The doctor is not at this clinic on this date. Cancels its sessions there. Their bookings become NEEDS_RESCHEDULE, and the patients are told. Doing it twice changes nothing
       x-policy: doctorOrClinicAdmin
       responses:
         '204': { description: Saved }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SESSION_IN_USE when a session of that date has bookings', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'INVALID_STATE_CHANGE when the link is not ACTIVE, or the clinic or doctor cannot have a schedule. SESSION_IN_USE while a patient of that date is WAITING or IN_PROGRESS', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
     delete:
@@ -438,6 +438,7 @@ paths:
     get:
       tags: [schedule]
       operationId: previewSessionChange
+      summary: What cancelling this session would do. canChange is false when it is over or cancelled, and while a patient is WAITING or IN_PROGRESS
       x-policy: doctorOrClinicAdmin
       parameters: [{ $ref: '#/components/parameters/SessionId' }]
       responses:
@@ -447,11 +448,14 @@ paths:
     post:
       tags: [schedule]
       operationId: cancelSession
+      summary: Cancels the session, also while it is going on. Its bookings become NEEDS_RESCHEDULE, and the patients are told. The weekly pattern does not bring it back. Doing it twice changes nothing
       x-policy: doctorOrClinicAdmin
       parameters: [{ $ref: '#/components/parameters/SessionId' }]
       responses:
         '204': { description: Cancelled and bookings flagged }
-        '409': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'SESSION_IN_USE while a patient is WAITING or IN_PROGRESS. INVALID_STATE_CHANGE when the session is over', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/Error' }
   /public/doctors/{slug}/slots:
     get:
       tags: [schedule]

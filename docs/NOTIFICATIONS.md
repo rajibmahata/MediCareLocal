@@ -46,6 +46,7 @@ About the booking events:
 - Known gap: when a moved booking is moved or cancelled again before the worker has sent the first message, that message is skipped as out of date. The next one names only the latest change, so nobody is told about the oldest time. The bookings in the app are right.
 - The link to the patient opens the booking after a login: `/bookings#token=...` (`BookingLink`).
 - The day end job sends no message, also when it cancels a booking that waited for a new time (WORKFLOWS section 5).
+- SCHEDULE_CHANGED has either a `bookingId`, for the patient of that booking, or a `changeId`, for one summary to the doctor, the clinic and the admins, however many sessions and bookings the change has. The patient is told only while the booking is NEEDS_RESCHEDULE. The summary never names a patient. It goes to the admins with `admin.approve` and the root admins by email, and to the doctor by email and by SMS when there is a contact number.
 - The messages to the clinic do not name the patient. The clinic sees the name after the login.
 
 ## 3. Starter templates in English
@@ -73,6 +74,18 @@ Hindi and Bengali versions need a native reader before approval.
 
 **schedule_changed, WhatsApp and SMS**
 > {doctorName} has changed the session on {date} at {clinicName}. Your {time} booking needs a new time. Choose one or cancel: {link}
+
+**schedule_changed, email**
+> Subject: Your visit on {date} needs a new time
+>
+> Hello {patientName}, {doctorName} has changed the session on {date} at {clinicName}, so your booking at {time} cannot take place. Choose a new time or cancel here: {link}
+
+**schedule_changed_summary, email and SMS to the doctor and the clinic, email to the admins**
+> Subject: A session with bookings is cancelled
+>
+> The session of {doctorName} at {clinicName} on {date}, {time} is cancelled. {count} bookings need a new time. See: {link}
+>
+> For more than one session: {sessions} sessions of {doctorName} at {clinicName} from {date} to {lastDate} are cancelled.
 
 **booking_rescheduled, WhatsApp and SMS**
 > Your booking with {doctorName} on {oldDate} {oldTime} is moved to {date} {time}. New serial number {serialNumber}. View or cancel: {link}

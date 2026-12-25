@@ -312,7 +312,7 @@ public sealed class QueueTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// A change of the session, as BOOK-06 will do it: it reads the bookings, and then writes the session. The tap comes
+    /// A change of the session, step by step: it reads the bookings, and then writes the session. The tap comes
     /// between the two, so the change must collide and look again.
     /// </summary>
     [Fact]

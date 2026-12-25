@@ -1,5 +1,6 @@
 using MediCareLocal.Application.Bookings;
 using MediCareLocal.Domain.Bookings;
+using MediCareLocal.Domain.Schedules;
 using MediCareLocal.Infrastructure.Access;
 using MediCareLocal.Infrastructure.Clinics;
 using MediCareLocal.Infrastructure.Doctors;
@@ -69,6 +70,23 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
         var owner = ObjectId.Parse(patientId);
         var found = await _bookings
             .Find(session.ForRead(), booking => booking.PatientId == owner && booking.StartAt > now)
+            .ToListAsync(cancellationToken);
+        return [.. found.Select(ToBooking)];
+    }
+
+    public async Task<IReadOnlyList<Booking>> FindOpenOfSessionsAsync(
+        IReadOnlyCollection<VisitSession> sessions, CancellationToken cancellationToken)
+    {
+        if (sessions.Count == 0)
+        {
+            return [];
+        }
+
+        // No limit: a booking that is left out would stay in a session that is cancelled.
+        var filter = Builders<BookingDocument>.Filter;
+        var found = await _bookings
+            .Find(session.ForRead(), filter.And(
+                OfSessions(sessions), filter.In(booking => booking.Status, Booking.Open), tenant.Of(Owners)))
             .ToListAsync(cancellationToken);
         return [.. found.Select(ToBooking)];
     }
@@ -179,6 +197,18 @@ internal sealed class BookingRepository(IMongoDatabase database, MongoSession se
             .Limit(most)
             .ToListAsync(cancellationToken);
         return await WithNamesAsync(found, cancellationToken);
+    }
+
+    /// <summary>The bookings of sessions at one clinic. The doctor, the clinic and the dates are there for the index.</summary>
+    internal static FilterDefinition<BookingDocument> OfSessions(IReadOnlyCollection<VisitSession> sessions)
+    {
+        var filter = Builders<BookingDocument>.Filter;
+        var link = sessions.Select(one => one.Link).Distinct().Single();
+        return filter.And(
+            filter.Eq(booking => booking.DoctorId, ObjectId.Parse(link.DoctorId)),
+            filter.Eq(booking => booking.ClinicId, ObjectId.Parse(link.ClinicId)),
+            filter.In(booking => booking.ServiceDate, sessions.Select(one => ScheduleText.Of(one.ServiceDate)).Distinct()),
+            filter.In(booking => booking.SessionId, sessions.Select(one => ObjectId.Parse(one.Id))));
     }
 
     internal static Booking ToBooking(BookingDocument stored) => new(

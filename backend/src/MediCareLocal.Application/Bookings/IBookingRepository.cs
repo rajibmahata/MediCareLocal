@@ -1,5 +1,6 @@
 using MediCareLocal.Domain.Bookings;
 using MediCareLocal.Domain.Clinics;
+using MediCareLocal.Domain.Schedules;
 
 namespace MediCareLocal.Application.Bookings;
 
@@ -20,6 +21,12 @@ public interface IBookingRepository
 
     /// <summary>Every booking of the patient that starts after this moment, whatever its status is.</summary>
     Task<IReadOnlyList<Booking>> FindUpcomingAsync(string patientId, DateTime now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The bookings of these sessions that are not closed: CONFIRMED, WAITING and IN_PROGRESS. The sessions were found
+    /// for the caller, and can be at one clinic only.
+    /// </summary>
+    Task<IReadOnlyList<Booking>> FindOpenOfSessionsAsync(IReadOnlyCollection<VisitSession> sessions, CancellationToken cancellationToken);
 
     /// <summary>The next number for this doctor, clinic and date. A number that was given once never comes again.</summary>
     Task<int> NextSerialNumberAsync(BookedSlot slot, CancellationToken cancellationToken);

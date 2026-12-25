@@ -11,6 +11,9 @@ public interface IQueueRepository
     /// <summary>A booking of the clinic or the doctor who calls.</summary>
     Task<Booking?> FindAsync(string bookingId, CancellationToken cancellationToken);
 
+    /// <summary>False when the doctor has cancelled the session.</summary>
+    Task<bool> IsSessionOpenAsync(string sessionId, CancellationToken cancellationToken);
+
     /// <summary>For the worker: bookings that are still open after their date.</summary>
     /// <param name="today">In India. Only bookings of earlier dates count.</param>
     /// <param name="most">Not more than this many.</param>

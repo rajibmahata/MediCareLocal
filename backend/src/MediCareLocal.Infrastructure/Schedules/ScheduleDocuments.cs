@@ -88,6 +88,9 @@ internal sealed class SessionDocument
 
     public CancelReason? CancelReason { get; init; }
 
+    /// <summary>The same for all sessions that one change cancelled.</summary>
+    public ObjectId? ChangeId { get; init; }
+
     /// <summary>Raised by every change of the status of a booking in this session.</summary>
     public int QueueVersion { get; init; }
 

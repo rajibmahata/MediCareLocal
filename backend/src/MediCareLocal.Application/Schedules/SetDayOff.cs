@@ -6,7 +6,7 @@ namespace MediCareLocal.Application.Schedules;
 
 /// <summary>
 /// Adds or removes a day off of a doctor at one clinic. A day off cancels every session there on that date,
-/// also one that is going on, because a doctor can fall ill during it.
+/// also one that is going on, because a doctor can fall ill during it. Their patients are asked for a new time.
 /// Removing it brings back the sessions of the weekly pattern, and not those that were added for one date.
 /// </summary>
 public sealed class SetDayOffHandler(

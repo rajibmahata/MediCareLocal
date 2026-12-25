@@ -50,6 +50,9 @@ public sealed class Booking(
     IReadOnlyList<StatusChange> history,
     string? rescheduledFrom = null)
 {
+    /// <summary>The visit is still to come, or is going on.</summary>
+    public static readonly IReadOnlyList<BookingStatus> Open = [BookingStatus.Confirmed, BookingStatus.Waiting, BookingStatus.InProgress];
+
     /// <summary>What becomes of a booking that is still open when its day is over.</summary>
     public static readonly IReadOnlyDictionary<BookingStatus, BookingStatus> AtDayEnd = new Dictionary<BookingStatus, BookingStatus>
     {
@@ -100,6 +103,12 @@ public sealed class Booking(
     /// <summary>The slot belongs to this booking, so nobody else can book it.</summary>
     public bool KeepsSlot => Status is BookingStatus.Confirmed or BookingStatus.Waiting or BookingStatus.InProgress or BookingStatus.Done;
 
+    /// <summary>
+    /// The patient can cancel or move the booking until the visit starts. When the doctor changed the session there is
+    /// no visit that starts, so the patient has time until the day end closes the booking.
+    /// </summary>
+    public bool IsTooLateForPatient(DateTime now) => Status != BookingStatus.NeedsReschedule && Slot.StartAt <= now;
+
     public static Booking Confirm(
         string id,
         string patientId,
@@ -133,6 +142,19 @@ public sealed class Booking(
         }
 
         Add(BookingStatus.Rescheduled, now);
+        return true;
+    }
+
+    /// <summary>The doctor changed the session, so the patient must pick a new time or cancel.</summary>
+    /// <returns>False when the status does not allow it. Then nothing has changed.</returns>
+    public bool AskForNewTime(DateTime now)
+    {
+        if (Status != BookingStatus.Confirmed)
+        {
+            return false;
+        }
+
+        Add(BookingStatus.NeedsReschedule, now);
         return true;
     }
 

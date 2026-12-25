@@ -15,6 +15,33 @@ public sealed class BookingTests
 
     [Theory]
     [InlineData(BookingStatus.Confirmed, true)]
+    [InlineData(BookingStatus.Waiting, false)]
+    [InlineData(BookingStatus.InProgress, false)]
+    [InlineData(BookingStatus.Done, false)]
+    [InlineData(BookingStatus.NoShow, false)]
+    [InlineData(BookingStatus.Cancelled, false)]
+    [InlineData(BookingStatus.NeedsReschedule, false)]
+    [InlineData(BookingStatus.Rescheduled, false)]
+    public void AskForNewTime_FollowsTheArrowsOfTheWorkflow(BookingStatus status, bool allowed)
+    {
+        var booking = With(status);
+
+        Assert.Equal(allowed, booking.AskForNewTime(Now));
+
+        Assert.Equal(allowed ? BookingStatus.NeedsReschedule : status, booking.Status);
+        Assert.Equal(allowed ? 2 : 1, booking.History.Count);
+    }
+
+    [Theory]
+    [InlineData(BookingStatus.Confirmed, -1, false)]
+    [InlineData(BookingStatus.Confirmed, 0, true)]
+    [InlineData(BookingStatus.NeedsReschedule, 0, false)]
+    [InlineData(BookingStatus.NeedsReschedule, 60, false)]
+    public void PatientCanChange_UntilTheVisitStarts_OrLongerWhenTheSessionWasCancelled(BookingStatus status, int minutesAfterStart, bool tooLate) =>
+        Assert.Equal(tooLate, With(status).IsTooLateForPatient(Visit.AddMinutes(minutesAfterStart)));
+
+    [Theory]
+    [InlineData(BookingStatus.Confirmed, true)]
     [InlineData(BookingStatus.Waiting, true)]
     [InlineData(BookingStatus.NeedsReschedule, true)]
     [InlineData(BookingStatus.InProgress, false)]

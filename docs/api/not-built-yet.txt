@@ -5,8 +5,6 @@ GET /search/clinics
 GET /search/areas
 GET /public/clinics/{slug}
 GET /public/doctors/{slug}
-GET /sessions/{sessionId}/change-preview
-POST /sessions/{sessionId}/cancel
 GET /public/doctors/{slug}/slots
 POST /bookings/{bookingId}/review
 GET /public/doctors/{slug}/reviews
