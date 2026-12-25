@@ -160,7 +160,7 @@ One document for each setting that an admin has changed: `_id` = `booking.holdMi
 | bookings | `status, serviceDate` | Day end |
 | bookings | `patientId, idempotencyKey` unique | Safe retry |
 | reviews | `bookingId` unique | BR-6 |
-| reviews | `doctorId, visible, createdAt desc` | Public list |
+| reviews | `doctorId, visible, createdAt desc, _id desc` | Public list |
 | reviews | `patientId` | Withdrawal of the consent, export and erasure |
 | patients | `phone` unique, where `status` is ACTIVE | Login |
 | consents | `subjectId, subjectType, purpose, grantedAt desc` | Latest answer |

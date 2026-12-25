@@ -16,7 +16,10 @@ internal sealed class ReviewIndexes : IMigration
                 new CreateIndexModel<ReviewDocument>(
                     reviews.Ascending(review => review.BookingId), new CreateIndexOptions { Unique = true }),
                 new CreateIndexModel<ReviewDocument>(
-                    reviews.Ascending(review => review.DoctorId).Ascending(review => review.Visible).Descending(review => review.CreatedAt)),
+                    reviews.Ascending(review => review.DoctorId)
+                        .Ascending(review => review.Visible)
+                        .Descending(review => review.CreatedAt)
+                        .Descending(review => review.Id)),
                 new CreateIndexModel<ReviewDocument>(reviews.Ascending(review => review.PatientId)),
             ],
             cancellationToken);
