@@ -146,7 +146,7 @@ const Times: React.FC<TimesProps> = ({ doctorSlug, clinicId, nextFreeAt, onBookS
         }}
         days={days.map((date) => ({ date, freeCount: date < firstFree ? 0 : undefined }))}
       />
-      <Button variant="quiet" className="px-0" onClick={() => setDayCount(dayCount + DAYS_AT_ONCE)}>{t('patient.doctor.laterDays')}</Button>
+      <Button variant="quiet" onClick={() => setDayCount(dayCount + DAYS_AT_ONCE)}>{t('patient.doctor.laterDays')}</Button>
       <Loaded query={slots}>
         {(free) => (
           <SlotGrid

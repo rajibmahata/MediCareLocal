@@ -57,7 +57,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onSearch, onOpenMyBookin
         <p role="status" className={chosen ? 'flex flex-wrap items-center gap-x-3 text-base' : 'sr-only'}>
           {chosen && <span>{t('patient.home.lookingFor', { specialty: localText(chosen.name, language) })}</span>}
         </p>
-        {chosen && <Button variant="quiet" className="-mt-3 px-0" onClick={() => setCategoryId(undefined)}>{t('patient.home.anySpecialty')}</Button>}
+        {chosen && <Button variant="quiet" className="-mt-3" onClick={() => setCategoryId(undefined)}>{t('patient.home.anySpecialty')}</Button>}
         <SearchForm place={null} onSearch={searchAt} />
         {__DEMO__ && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
