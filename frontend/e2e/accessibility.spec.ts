@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectNoSeriousProblem, openIn, outsideTheScreen, texts, visitEveryScreen, type Language } from './screens';
 
 // QA-UI-01: no serious problem on any screen, and everything works at 320 px, at 200 % zoom and by keyboard.
@@ -70,6 +70,38 @@ test('a person can search and open a clinic by keyboard', async ({ page }) => {
   expect(reached).toBe(true);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Demo Family Clinic', level: 2 })).toBeVisible();
+});
+
+test('a person can filter the clinics and choose a time by keyboard', async ({ page }) => {
+  await openIn(page, 'en', '/search?q=560034');
+  await page.getByRole('button', { name: 'Demo Family Clinic' }).waitFor();
+  const tabTo = async (target: Locator) => {
+    for (let i = 0; i < 80; i++) {
+      if (await target.evaluate((e) => e === document.activeElement)) return;
+      await page.keyboard.press('Tab');
+    }
+    await expect(target).toBeFocused({ timeout: 1 });
+  };
+  const filters = page.getByRole('button', { name: 'Filters' });
+  await tabTo(filters);
+  await page.keyboard.press('Enter');
+  await tabTo(page.getByLabel(texts.en['patient.filter.available']));
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await tabTo(page.getByRole('button', { name: texts.en['ui.filter.apply'] }));
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/search?q=560034&available=week');
+  await expect(filters).toBeFocused();
+
+  await tabTo(page.getByRole('button', { name: 'Demo Family Clinic' }));
+  await page.keyboard.press('Enter');
+  await tabTo(page.getByRole('button', { name: 'Dr. Asha Demo' }));
+  await page.keyboard.press('Enter');
+  const time = page.getByRole('group', { name: texts.en['ui.slots.label'] }).getByRole('button').first();
+  await time.waitFor();
+  await tabTo(time);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/book\//);
 });
 
 // QA-I18N-02

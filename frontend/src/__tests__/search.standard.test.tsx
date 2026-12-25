@@ -362,3 +362,63 @@ describe('P4: doctor', () => {
     await see(en['ui.notFound.title']);
   });
 });
+
+// Every screen needs loading, error with retry, and offline (DESIGN_BRIEF, part 4). A screen has one row for each thing it loads.
+describe('while there is no answer yet, or none at all', () => {
+  const soon = at(addDays(TODAY, 2), '09:30');
+  const doctorAddress = '/clinics/clinic-1/doctors/dr-test';
+  const review = { id: 'r1', rating: 4, text: 'Short wait', author: 'Test P.', createdAt: soon, visible: true };
+  const parts: [string, string, string, () => Response, string][] = [
+    ['P1, the specialties', '/', '/categories', () => Response.json([category(DENTIST, 'Dentist')]), 'Dentist'],
+    ['P2, the clinics', '/search?q=700029', '/search/clinics', () => page([clinicCard(1)]), 'Test Clinic 1'],
+    ['P3, the clinic', '/clinics/clinic-1', '/public/clinics/clinic-1', () => Response.json(clinic()), '1 Test Road'],
+    ['P4, the doctor', doctorAddress, '/public/doctors/dr-test', () => Response.json(doctor()), 'REG-77'],
+    ['P4, the times', doctorAddress, '/public/doctors/dr-test/slots', () => Response.json([{ id: 's1', startAt: at(addDays(TODAY, 2), '09:50'), endAt: at(addDays(TODAY, 2), '10:00') }]), '09:50 am'],
+    ['P4, the reviews', doctorAddress, '/public/doctors/dr-test/reviews', () => Response.json({ items: [review], hiddenCount: 0, nextCursor: null }), 'Short wait'],
+  ];
+  const isLoading = () => [...app.element.querySelectorAll('[role="status"]')].some((one) => one.textContent === en['common.label.loading']);
+  const prepare = (path: string) => {
+    if (path.endsWith('/slots')) handlers['/public/doctors/dr-test'] = () => Response.json(doctor({ clinics: [clinicCard(1, { nextFreeAt: soon })] }));
+  };
+
+  it.each(parts)('%s: shows that it is loading', async (_name, address, path, answer, content) => {
+    prepare(path);
+    let give!: (response: Response) => void;
+    handlers[path] = () => new Promise<Response>((resolve) => { give = resolve; });
+    app = await openApp(address);
+    await app.until(() => expect(asked(path)).toHaveLength(1));
+    expect(isLoading()).toBe(true);
+    expect(app.text()).not.toContain(content);
+    give(answer());
+    await see(content);
+    expect(isLoading()).toBe(false);
+  });
+
+  it.each(parts)('%s: says that it failed, and tries again', async (_name, address, path, answer, content) => {
+    prepare(path);
+    handlers[path] = () => refuse(429, 'RATE_LIMITED');
+    app = await openApp(address);
+    await see(en['ui.error.title']);
+    expect(app.element.querySelector('[role="alert"]')!.textContent).toContain(en['ui.error.title']);
+    handlers[path] = answer;
+    await app.press(app.button(en['common.action.retry']));
+    await see(content);
+    expect(app.text()).not.toContain(en['ui.error.title']);
+  });
+
+  it.each(parts)('%s: says that there is no internet', async (_name, address, path) => {
+    prepare(path);
+    vi.stubGlobal('navigator', Object.create(navigator, { onLine: { value: false } }));
+    handlers[path] = () => Promise.reject(new TypeError('Failed to fetch'));
+    app = await openApp(address);
+    // The app tries three times before it gives up.
+    await vi.waitFor(() => see(en['ui.offline.title'], en['ui.offline.help']), { timeout: 8000 });
+    expect(app.text()).not.toContain(en['ui.error.title']);
+  }, 12_000);
+
+  it('P3: says what to do when the clinic has no doctors', async () => {
+    handlers['/public/clinics/clinic-1'] = () => Response.json(clinic({ doctors: [] }));
+    app = await openApp('/clinics/clinic-1');
+    await see(en['patient.clinic.noDoctors'], en['patient.clinic.noDoctorsHelp']);
+  });
+});
