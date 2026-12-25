@@ -16,7 +16,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | AUTH-02 | Staff login with second factor and invitations | backend-engineer | INFRA-05 | QA-AUTH-02 | Done |
 | AUTH-03 | Refresh tokens and logout | backend-engineer | AUTH-01, AUTH-02 | QA-AUTH-03 | Done |
 | AUTH-04 | Policies and tenant isolation | backend-engineer | AUTH-02 | QA-AUTH-04 | Done |
-| CLINIC-01 | Clinic registration and profile | backend-engineer | AUTH-04, DATA-01 | QA-CLINIC-01, QA-CLINIC-03 | To do |
+| CLINIC-01 | Clinic registration and profile | backend-engineer | AUTH-04, DATA-01 | QA-CLINIC-01, QA-CLINIC-03 | Done |
 | CLINIC-02 | Clinic approval, suspension and admin creation | backend-engineer | CLINIC-01 | QA-CLINIC-02 | To do |
 | DOC-01 | Doctor categories | backend-engineer | AUTH-04, DATA-01 | QA-DOC-01 | Done |
 | DOC-02 | Add doctor and link to clinics | backend-engineer | CLINIC-01, DOC-01 | QA-DOC-02, QA-DOC-04 | To do |
@@ -145,18 +145,21 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### CLINIC-01: Clinic registration and profile
 
-- [ ] Fields from FR-CLN-1, status PENDING
-- [ ] Distance between map pin and PIN centre is calculated and flagged above 10 km
-- [ ] Resubmit after rejection
-- [ ] Own profile, hours and radius can be edited
-- [ ] The consent staff_account can be given and withdrawn, and the withdrawal ends the listing, instead of the 409 of SetConsentHandler
+- [x] Fields from FR-CLN-1, status PENDING
+- [x] Distance between map pin and PIN centre is calculated and flagged above 10 km
+- [x] Resubmit after rejection
+- [x] Own profile, hours and radius can be edited
+- [x] The owner of a clinic can give and withdraw the consent staff_account, and the withdrawal ends the listing, instead of the 409 of SetConsentHandler
+- [x] A clinic admin can invite the front desk
 
 ### CLINIC-02: Clinic approval, suspension and admin creation
 
 - [ ] All arrows of WORKFLOWS section 1 and no others
 - [ ] Reject and suspend need a reason
 - [ ] Admin can create a clinic and invite its owner
-- [ ] Events are saved in the outbox
+- [ ] Events are saved in the outbox, also CLINIC_SUBMITTED when a clinic registers or sends itself again
+- [ ] Approval is refused until the owner has opened the invitation, because anyone can type an email at the registration
+- [ ] An invitation that nobody accepted does not block its email for ever
 
 ### DOC-01: Doctor categories
 
@@ -170,6 +173,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] An existing registration creates a link request, without showing private data to the clinic
 - [ ] Doctor accepts or refuses links
 - [ ] Doctor sees all linked clinics
+- [ ] A doctor can give and withdraw the consent staff_account, and the withdrawal ends the listing, instead of the 409 of StaffConsent
 
 ### DOC-03: Certificate upload and verification
 
@@ -236,7 +240,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-07: Suspension flags future bookings
 
-- [ ] Suspending a clinic or doctor blocks open slots and flags bookings
+- [ ] Suspending a clinic or doctor blocks open slots and flags bookings, and so does closing a clinic by withdrawing its consent
 - [ ] Patients are told
 
 ### BOOK-08: Token queue mode and walk-in tokens
@@ -294,6 +298,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 - [ ] A test fails when a new personal field is missing from export or erasure
 - [ ] Erasure list can be applied after a restore
 - [ ] Retention jobs of DATA_MODEL section 5
+- [ ] A period, set by the owner and the lawyer, after which closed clinics, registrations and invitations that nobody accepted are erased
 
 ### PRIV-03: Practise the breach runbook
 

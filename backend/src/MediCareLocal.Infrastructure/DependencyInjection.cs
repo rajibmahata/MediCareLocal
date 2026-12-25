@@ -1,9 +1,11 @@
+using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Doctors;
 using MediCareLocal.Application.Notifications;
 using MediCareLocal.Application.Privacy;
 using MediCareLocal.Application.Search;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure.Access;
+using MediCareLocal.Infrastructure.Clinics;
 using MediCareLocal.Infrastructure.Doctors;
 using MediCareLocal.Infrastructure.Messaging;
 using MediCareLocal.Infrastructure.Mongo;
@@ -73,6 +75,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, MongoUnitOfWork>();
         services.AddScoped<IPinCodeRepository, PinCodeRepository>();
         services.AddSingleton<IPinCodeFile, PinCodeCsv>();
+        services.AddScoped<IClinicRepository, ClinicRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IConsentRepository, ConsentRepository>();
         services.AddScoped<IDataRequestRepository, DataRequestRepository>();

@@ -9,6 +9,9 @@ public static class RateLimitPolicies
     public const string Hold = "hold";
     public const string Support = "support";
 
+    /// <summary>Everything that sends an invitation by email to an address that the caller types, such as the registration of a clinic.</summary>
+    public const string Invitation = "invitation";
+
     /// <summary>
     /// Requests from one address. Mobile networks in India put many people behind one address, so
     /// these stop floods only. Limits for one phone or account belong to the use cases.
@@ -21,6 +24,7 @@ public static class RateLimitPolicies
         [Login] = new() { Requests = 30, Window = TimeSpan.FromMinutes(15) },
         [Hold] = new() { Requests = 30, Window = TimeSpan.FromMinutes(1) },
         [Support] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
+        [Invitation] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
     };
 }
 

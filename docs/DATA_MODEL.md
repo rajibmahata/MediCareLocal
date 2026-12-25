@@ -20,7 +20,7 @@ erDiagram
 ## 2. Collections
 
 ### clinics
-`name`, `slug`, `email` P, `phone` P, `address { line1, line2, city, district, state }`, `pinCode`, `location` (GeoJSON Point, **longitude first**), `serviceRadiusKm`, `openingHours[]`, `languages[]`, `facilities[]`, `registrationNumber`, `status`, `statusReason`, `decidedBy`, `decidedAt`, `hfrId` (null)
+`name`, `slug`, `email` P, `phone` P, `address { line1, line2, city, district, state }`, `pinCode`, `location` (GeoJSON Point, **longitude first**), `pinDistanceKm` (from the map pin to the centre of the PIN code, null when that is unknown), `serviceRadiusKm`, `openingHours[]` (`weekday` 1 to 7 from Monday, `opens`, `closes`), `languages[]`, `facilities[]`, `registrationNumber`, `status` (PENDING, ACTIVE, REJECTED, SUSPENDED, CLOSED), `statusReason`, `decidedBy`, `decidedAt`, `hfrId` (null)
 
 ### doctors
 `name`, `slug`, `categoryId`, `qualification`, `specialisation`, `experienceYears`, `registrationNumber`, `registrationCouncil`, `registrationKey` (upper case, no spaces, council and number), `contactNumber` P (null), `contactPublic`, `consultationFee`, `bio`, `education[]`, `awards[]`, `links[]`, `languages[]`, `verificationStatus`, `verificationReason`, `ratingSum`, `ratingCount`, `rankScore`, `hiddenReviewCount`, `hideActionsUsed`, `hprId` (null)
@@ -70,7 +70,7 @@ There is **no field for a reason, symptom, note, age or gender**. The prototype 
 `phoneEncrypted` P, `codeHash`, `attempts`, `expiresAt`, `confirmedAt` (right code, but the profile was missing), `usedAt`. The phone is needed to create the patient, so it is encrypted and not only hashed.
 
 ### otpSendLimits
-`_id` = hash of the phone, or of the staff email for a password reset, `sentAt[]`, `expiresAt`. Counts what was sent to one person in 15 minutes.
+`_id` = hash of the phone, or of the staff email for a password reset or a front desk invitation, `sentAt[]`, `expiresAt`. Counts what was sent to one person in 15 minutes.
 
 ### fakeMessages
 What the fake sender wrote instead of sending. `channel`, `to` P, `template`, `locale`, `subject`, `text` P. A login code is in the `text`, so in production the login refuses to use the fake sender.

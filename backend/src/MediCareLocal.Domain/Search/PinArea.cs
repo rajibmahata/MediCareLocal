@@ -30,6 +30,24 @@ public sealed partial record PinArea
     /// <summary>An area as it was stored.</summary>
     public static PinArea Stored(PinAreaKey key, string state, Location? location) => new(key, state, location);
 
+    /// <summary>
+    /// The middle of the areas of one PIN code. It is the median, because a few locations in the directory
+    /// are far off, and an average would move with them. Nothing when no area has a location.
+    /// </summary>
+    public static Location? CentreOf(IEnumerable<PinArea> areas)
+    {
+        var located = areas.Select(area => area.Location).OfType<Location>().ToList();
+        return located.Count == 0
+            ? null
+            : Search.Location.InIndia(Median(located.Select(point => point.Latitude)), Median(located.Select(point => point.Longitude)));
+    }
+
+    private static double Median(IEnumerable<double> values)
+    {
+        var sorted = values.Order().ToList();
+        return (sorted[(sorted.Count - 1) / 2] + sorted[sorted.Count / 2]) / 2;
+    }
+
     // The directory writes many names in capitals: WEST BENGAL becomes West Bengal.
     private static string Name(string text)
     {
