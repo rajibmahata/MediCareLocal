@@ -24,7 +24,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 | SEARCH-01 | Search by PIN, area or location | backend-engineer | CLINIC-02, DOC-03 | QA-SEARCH-01, QA-SEARCH-04 | To do |
 | SEARCH-02 | Filters and ranking | backend-engineer | SEARCH-01, BOOK-01 | QA-SEARCH-02, QA-SEARCH-03 | To do |
 | BOOK-01 | Weekly pattern, sessions and slots | backend-engineer | DOC-02 | QA-BOOK-01 | Done |
-| BOOK-02 | Hold a slot | backend-engineer | BOOK-01, AUTH-01 | QA-BOOK-02 | To do |
+| BOOK-02 | Hold a slot | backend-engineer | BOOK-01, AUTH-01 | QA-BOOK-02 | Done |
 | BOOK-03 | Confirm a booking with serial number | backend-engineer | BOOK-02 | QA-BOOK-03 | To do |
 | BOOK-04 | Cancel and reschedule | backend-engineer | BOOK-03 | QA-BOOK-04 | To do |
 | BOOK-05 | Day queue and day end job | backend-engineer | BOOK-03 | QA-BOOK-05, QA-BOOK-07 | To do |
@@ -208,18 +208,20 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 ### BOOK-02: Hold a slot
 
-- [ ] One conditional atomic update
-- [ ] An expired hold can be taken without the sweeper
-- [ ] The token is returned once and stored as a hash
-- [ ] One active hold for a person, with rate limit
-- [ ] Release endpoint and sweeper
-- [ ] A hold of a patient who is not ACTIVE is refused
+- [x] One conditional atomic update
+- [x] An expired hold can be taken without the sweeper
+- [x] The token is returned once and stored as a hash
+- [x] One active hold for a person, with rate limit
+- [x] Release endpoint and sweeper
+- [x] A hold of a patient who is not ACTIVE is refused
 
 ### BOOK-03: Confirm a booking with serial number
 
 - [ ] Slot, counter, booking, outbox and audit in one transaction
 - [ ] Idempotency-Key is required
 - [ ] Transient transaction errors are retried
+- [ ] The hold owner is removed in the same transaction, so the patient can hold another slot
+- [ ] Refused when the doctor, clinic or link is no longer visible since the hold
 - [ ] My bookings list
 - [ ] A booking of a patient who is not ACTIVE is refused, and withdrawing the consent account_booking cancels future bookings in the same transaction
 
@@ -429,6 +431,7 @@ Generated from `tasks.json` by `node scripts/tasks.mjs render`. Do not edit.
 
 - [ ] ZAP baseline on staging
 - [ ] Every line of SECURITY_PRIVACY section 7 has a passing test
+- [ ] The owner has decided on a limit for slots held from one address (section Abuse)
 
 ### LAUNCH-03: Human check and go live
 

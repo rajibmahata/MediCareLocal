@@ -470,17 +470,19 @@ paths:
     post:
       tags: [bookings]
       operationId: holdSlot
-      summary: Possible before login. Rate limited
+      summary: Keeps a free slot for 5 minutes. Possible before login. Rate limited. The cookie cm_device tells the device apart and lives as long as the hold
       security: []
       x-policy: public
       parameters: [{ $ref: '#/components/parameters/SlotId' }]
       responses:
-        '200': { description: Held, content: { application/json: { schema: { $ref: '#/components/schemas/Hold' } } } }
-        '409': { $ref: '#/components/responses/Error' }
+        '200': { description: Held. The token is in this answer only, content: { application/json: { schema: { $ref: '#/components/schemas/Hold' } } } }
+        '403': { description: The account of this patient is closed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'SLOT_UNAVAILABLE when the slot is taken, has started, or cannot be booked. HOLD_LIMIT_REACHED when this device or patient holds a slot already', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { $ref: '#/components/responses/Error' }
     delete:
       tags: [bookings]
       operationId: releaseHold
+      summary: Gives the slot back before the hold ends. Doing it twice, or with a wrong token, changes nothing
       security: []
       x-policy: public
       parameters:
@@ -488,6 +490,8 @@ paths:
         - { name: X-Hold-Token, in: header, required: true, schema: { type: string } }
       responses:
         '204': { description: Released or already free }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /bookings:
     get:
       tags: [bookings]

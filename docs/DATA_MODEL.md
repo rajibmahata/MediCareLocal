@@ -48,6 +48,11 @@ Days on which a doctor is not at one clinic: `affiliationId`, `clinicId`, `docto
 ### slots
 `sessionId`, `clinicId`, `doctorId`, `serviceDate`, `startAt`, `endAt`, `status` (OPEN, HELD, BOOKED, BLOCKED), `holdTokenHash`, `holdExpiresAt`, `bookingId`
 
+A slot is free when it has not started and is OPEN, or HELD with `holdExpiresAt` in the past. `SlotFilters.FreeAt` is the one place with this rule.
+
+### holdOwners
+Who holds a slot, so that nobody holds two: `_id` = hash of the device, or of the patient when somebody is logged in, `slotId`, `holdTokenHash`, `expiresAt`. A hold of a patient has both documents. Written in the same transaction as the slot. Deleted when the hold ends.
+
 ### patients
 `name` P, `email` P, `phone` P (E.164), `phoneVerifiedAt`, `locale`, `adultConfirmedAt` (no blood group, allergy or record), `status` (ACTIVE, CLOSED, ERASED). CLOSED: the consent for the account is withdrawn, and erasure follows
 
@@ -143,6 +148,8 @@ One document for each setting, with `updatedBy`.
 | slots | `doctorId, startAt` unique, where `status` is OPEN, HELD or BOOKED | BR-4, safety net across clinics |
 | slots | `sessionId, startAt` | Calendar |
 | slots | `status, holdExpiresAt` | Sweeper. **Not a TTL index** |
+| holdOwners | `holdTokenHash` | Release |
+| holdOwners | `expiresAt` TTL | These may be deleted |
 | bookings | `slotId` unique, where `slotActive` is true | BR-3, safety net |
 | bookings | `patientId, startAt desc` | My bookings |
 | bookings | `clinicId, serviceDate, serialNumber` | Queue |

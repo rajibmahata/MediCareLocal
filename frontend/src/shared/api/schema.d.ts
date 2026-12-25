@@ -521,8 +521,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Possible before login. Rate limited */
+        /** Keeps a free slot for 5 minutes. Possible before login. Rate limited. The cookie cm_device tells the device apart and lives as long as the hold */
         post: operations["holdSlot"];
+        /** Gives the slot back before the hold ends. Doing it twice, or with a wrong token, changes nothing */
         delete: operations["releaseHold"];
         options?: never;
         head?: never;
@@ -2600,7 +2601,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Held */
+            /** @description Held. The token is in this answer only */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2609,7 +2610,24 @@ export interface operations {
                     "application/json": components["schemas"]["Hold"];
                 };
             };
-            409: components["responses"]["Error"];
+            /** @description The account of this patient is closed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description SLOT_UNAVAILABLE when the slot is taken, has started, or cannot be booked. HOLD_LIMIT_REACHED when this device or patient holds a slot already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             429: components["responses"]["Error"];
         };
     };
@@ -2633,6 +2651,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     listMyBookings: {
