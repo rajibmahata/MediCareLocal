@@ -138,7 +138,7 @@ internal sealed class ClinicRepository(IMongoDatabase database, MongoSession ses
             ? new ClinicDecision(id.ToString(), action, by.ToString(), at)
             : null;
 
-    private static Location ToLocation(GeoJson2DGeographicCoordinates point) =>
+    internal static Location ToLocation(GeoJson2DGeographicCoordinates point) =>
         Location.InIndia(point.Latitude, point.Longitude)
         ?? throw new InvalidOperationException("A stored clinic is not in India.");
 

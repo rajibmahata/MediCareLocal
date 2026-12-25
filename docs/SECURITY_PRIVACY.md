@@ -26,6 +26,7 @@ Build everything below in Phase 1. Adding consent to a live product later is muc
 | Contact number | Doctor | Contact | Only if the doctor agrees |
 | Certificate image | Doctor | Verification | Never |
 | Clinic contact and location | Clinic | Public listing | Yes |
+| Place of the person who searches | Patient | One search by location. Not stored, and kept out of the access log. See Logs in section 6 | No |
 
 **A booking can hint at health.** A visit to a cancer specialist says something about the patient. So bookings are treated as sensitive even though no medical field exists:
 - Messages on SMS and WhatsApp name the doctor and time but **not the specialty**.
@@ -103,7 +104,7 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 - The registration of a clinic says when the email already has a staff account (409), because the owner must know to log in instead.
 
 **Logs**
-- Never log name, phone, email, OTP, token, or registration certificate. Log ids. A filter removes such fields, phone numbers, emails and tokens from every log line of the API and the worker. Nginx logs whole addresses, so personal data never goes in a web address. The filter cannot recognise a name inside a sentence, so the rule still counts.
+- Never log name, phone, email, OTP, token, or registration certificate. Log ids. A filter removes such fields, phone numbers, emails and tokens from every log line of the API and the worker. Nginx logs addresses without the part after the question mark, because a search by location has the place of a person there. Its error log still has whole addresses, for example when the API does not answer, so the app sends a location with at most 3 decimals (100 metres). The API rounds it too, because MongoDB logs slow queries. Everything else about a person never goes in a web address. The filter cannot recognise a name inside a sentence, so the rule still counts.
 - Keep access logs for at least 12 months.
 
 **Supply chain**

@@ -3,7 +3,8 @@ namespace MediCareLocal.Domain.Search;
 /// <summary>A point on the map of India.</summary>
 public sealed record Location
 {
-    private const double EarthRadiusKm = 6371;
+    /// <summary>The usual average, for distances on a sphere.</summary>
+    public const double EarthRadiusKm = 6371;
 
     private Location(double latitude, double longitude) => (Latitude, Longitude) = (latitude, longitude);
 
