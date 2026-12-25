@@ -1,4 +1,5 @@
 using MediCareLocal.Application.Admin;
+using MediCareLocal.Application.Auth;
 using MediCareLocal.Application.Bookings;
 using MediCareLocal.Application.Clinics;
 using MediCareLocal.Application.Doctors;
@@ -10,6 +11,7 @@ using MediCareLocal.Application.Settings;
 using MediCareLocal.Application.Transactions;
 using MediCareLocal.Infrastructure.Access;
 using MediCareLocal.Infrastructure.Admin;
+using MediCareLocal.Infrastructure.Auth;
 using MediCareLocal.Infrastructure.Bookings;
 using MediCareLocal.Infrastructure.Certificates;
 using MediCareLocal.Infrastructure.Clinics;
@@ -94,6 +96,8 @@ public static class DependencyInjection
         services.AddScoped<ISettings, SettingsRepository>();
         services.AddScoped<ISettingsRepository, SettingsRepository>();
         services.AddScoped<IWaitingApprovals, WaitingApprovals>();
+        services.AddScoped<IPatientRepository, PatientRepository>();
+        services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<IConsentRepository, ConsentRepository>();
         services.AddScoped<IDataRequestRepository, DataRequestRepository>();
         services.AddSingleton<IConsentLookup, ConsentLookup>();
@@ -134,6 +138,9 @@ public static class DependencyInjection
         services.AddScoped<INotificationPlanner, ClinicDecidedPlanner>();
         services.AddScoped<INotificationPlanner, AffiliationRequestedPlanner>();
         services.AddScoped<INotificationPlanner, DoctorDecidedPlanner>();
+        services.AddScoped<BookingMessages>();
+        services.AddScoped<INotificationPlanner, BookingConfirmedPlanner>();
+        services.AddScoped<INotificationPlanner, BookingCancelledPlanner>();
         services.AddHostedService<OutboxPublisher>();
         services.AddHostedService<EventConsumer>();
         return services;

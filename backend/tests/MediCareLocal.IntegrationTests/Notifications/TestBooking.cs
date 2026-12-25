@@ -3,7 +3,7 @@ using MediCareLocal.Application.Notifications;
 
 namespace MediCareLocal.IntegrationTests.Notifications;
 
-/// <summary>Stands in for the booking planner, until bookings exist. One patient gets an SMS and an email.</summary>
+/// <summary>Stands in for the booking planner, so that these tests need no booking. One patient gets an SMS and an email.</summary>
 internal sealed class TestBookingPlanner : INotificationPlanner
 {
     public const string PatientId = "65f0c0ffee65f0c0ffee65f0";

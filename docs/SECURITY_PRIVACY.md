@@ -46,11 +46,11 @@ The notice is short, in the language of the user, and lists the data, the purpos
 - **Notices** are in `backend/src/MediCareLocal.Application/Privacy/Notices/`, one file for each version, in English, Hindi and Bengali. The name of the file is a date and is the version. The latest one is shown. Never change or delete a version that people have seen, because the consent records point to it.
 - **A consent** is only accepted for the current notice, in a language that has one. A new consent is a new record, so the history stays.
 - **A withdrawal** never depends on the notice, and its effect starts in the same transaction:
-  - `account_booking`: the account is `CLOSED`, every other consent and every session of the person ends, and an `ERASE` data request with a due date of 30 days is saved. The person cannot log in to it. A new login with the phone starts a new account.
+  - `account_booking`: the account is `CLOSED`, every other consent and every session of the person ends, every booking that has not started is cancelled, and an `ERASE` data request with a due date of 30 days is saved. The person cannot log in to it. A new login with the phone starts a new account.
   - `whatsapp_messages`: every planner asks `PhoneChannel` before a message, so the next one is an SMS.
   - `public_review`: the withdrawal is recorded. REV-01 adds the removal of the text.
   - `staff_account`: the owner of a clinic gives it at the registration, or after the first login when an admin created the clinic. A withdrawal makes the clinic `CLOSED`, so its listing ends. Giving it again makes the clinic `PENDING`, and an admin decides again. A doctor gives it after the first login, and the same rules make the doctor `CLOSED` and `PENDING`. A clinic cannot give it for a doctor (decision D-20). The front desk and admins have no listing, so the purpose is not theirs (403).
-- **Still to build** with their tasks: cancelling future bookings at the withdrawal (BOOK-03), and refusing a booking of an account that is not `ACTIVE` (BOOK-03). A hold of such an account is refused already.
+- A hold and a booking of an account that is not `ACTIVE` are refused.
 
 ## 4. Rights
 
@@ -76,7 +76,7 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 - Staff password: at least 12 characters, checked against known leaked passwords. Lock for 15 minutes after 5 failures, passwords and codes together. The check asks the public list Pwned Passwords and sends only the first 5 characters of a hash. When the list does not answer, the password is accepted and a warning is logged.
 - Invitation links work once, for 72 hours. Password reset links work once, for 1 hour, at most 3 for each email in 15 minutes. The answer is the same whether or not the email is known.
 - TOTP is required for admins and clinic admins. Secrets are encrypted.
-- A lost authenticator app is removed by an admin with `admin.support`, and for an admin by a root admin only (decision D-23). The password, all sessions and all older links end with it, and a link goes to the mailbox. So a stolen password and a friendly voice are not enough. The only root admin uses a command on the server. Ask who it is by another way than email, for example a call to the number of the clinic.
+- A lost authenticator app is removed by an admin with `admin.support`, and for an admin by a root admin only (decision D-24). The password, all sessions and all older links end with it, and a link goes to the mailbox. So a stolen password and a friendly voice are not enough. The only root admin uses a command on the server. Ask who it is by another way than email, for example a call to the number of the clinic.
 - There is always one root admin who can log in. The last one cannot be closed. Changes to admins also check that the account of the root admin is still open, because an access token lives for 15 minutes.
 
 **Access**
@@ -95,7 +95,7 @@ The account holder confirms that they are 18 or older. A booking for a child is 
 
 **Abuse**
 - One active hold per device, and per patient when somebody is logged in. The device is a random value in the cookie `cm_device`, which ends with the hold and is stored as a hash. Somebody who deletes the cookie can hold again, so a script is stopped only by the rate limit: 30 requests in a minute from one address. With a hold of 5 minutes, that is up to 150 slots held at once. A limit for each address and doctor is still open, because many phones in India share one address. Decide it before launch.
-- The audit log names the patient who held a slot, also when no booking follows. Treat such records like bookings. At most 5 upcoming bookings for a patient, configurable.
+- The audit log names the patient who held a slot, also when no booking follows. Treat such records like bookings. At most 5 upcoming bookings for a patient. An admin can change it, from 1 to 20. Confirming is limited to 30 requests in a minute from one address.
 - Rate limits on search, OTP, hold, login, support, invitations and changes of a schedule. The registration of a clinic counts as an invitation.
 - An admin can create at most 60 clinics in 15 minutes from one address, because each one sends an invitation.
 - At most 20 certificate uploads and 10 corrections of a registration in 15 minutes from one address.

@@ -72,7 +72,7 @@ The rules behind this are in the `booking-integrity` skill and in `WORKFLOWS.md`
 - Base path `/api/v1`. Nginx passes the path through unchanged.
 - The contract is `docs/api/openapi.yaml`. Change it first, then the code.
 - Errors: `{ "error": { "code": "SLOT_UNAVAILABLE", "message": "...", "traceId": "..." } }`. The frontend branches on `code` only. `traceId` is `@tr` in the logs and `traceId` in the audit log. `VALIDATION_FAILED` also has `fields`.
-- Rate limits have the named policies `search`, `otp`, `login`, `hold` and `support`, and count requests from one address. Change one with a setting such as `RateLimits__search__Requests`.
+- Rate limits have the named policies `search`, `otp`, `login`, `hold`, `booking` and `support`, and count requests from one address. Change one with a setting such as `RateLimits__search__Requests`.
 - Lists use cursor paging: `?cursor=&limit=`, limit 50 at most.
 - `Idempotency-Key` is required on `POST /bookings`.
 - Times are stored in UTC and shown in Asia/Kolkata. A `serviceDate` is the local calendar date.

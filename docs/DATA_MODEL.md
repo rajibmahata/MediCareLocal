@@ -57,7 +57,7 @@ Who holds a slot, so that nobody holds two: `_id` = hash of the device, or of th
 `name` P, `email` P, `phone` P (E.164), `phoneVerifiedAt`, `locale`, `adultConfirmedAt` (no blood group, allergy or record), `status` (ACTIVE, CLOSED, ERASED). CLOSED: the consent for the account is withdrawn, and erasure follows
 
 ### bookings
-`patientId`, `clinicId`, `doctorId`, `sessionId`, `slotId`, `serviceDate`, `startAt`, `serialNumber`, `bookingFor` (SELF, FAMILY), `status`, `statusHistory[]`, `idempotencyKey`
+`patientId`, `clinicId`, `doctorId`, `sessionId`, `slotId`, `serviceDate`, `startAt`, `serialNumber`, `bookingFor` (SELF, FAMILY), `status`, `statusHistory[]` (`status`, `at`), `slotActive` (section 3), `idempotencyKey`. The names of the doctor and the clinic are not stored, so a corrected name counts for old bookings too
 
 There is **no field for a reason, symptom, note, age or gender**. The prototype has them. Do not carry them over.
 
@@ -153,7 +153,7 @@ One document for each setting that an admin has changed: `_id` = `booking.holdMi
 | holdOwners | `holdTokenHash` | Release |
 | holdOwners | `expiresAt` TTL | These may be deleted |
 | bookings | `slotId` unique, where `slotActive` is true | BR-3, safety net |
-| bookings | `patientId, startAt desc` | My bookings |
+| bookings | `patientId, startAt desc, _id desc` | My bookings, and upcoming ones |
 | bookings | `clinicId, serviceDate, serialNumber` | Queue |
 | bookings | `doctorId, clinicId, serviceDate, serialNumber` unique | Serial numbers |
 | bookings | `patientId, idempotencyKey` unique | Safe retry |

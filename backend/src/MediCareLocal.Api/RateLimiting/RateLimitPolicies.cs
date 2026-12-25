@@ -7,6 +7,7 @@ public static class RateLimitPolicies
     public const string Otp = "otp";
     public const string Login = "login";
     public const string Hold = "hold";
+    public const string Booking = "booking";
     public const string Support = "support";
 
     /// <summary>Everything that sends an invitation by email to an address that the caller types, such as the registration of a clinic.</summary>
@@ -38,6 +39,7 @@ public static class RateLimitPolicies
         [Otp] = new() { Requests = 30, Window = TimeSpan.FromMinutes(15) },
         [Login] = new() { Requests = 30, Window = TimeSpan.FromMinutes(15) },
         [Hold] = new() { Requests = 30, Window = TimeSpan.FromMinutes(1) },
+        [Booking] = new() { Requests = 30, Window = TimeSpan.FromMinutes(1) },
         [Support] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
         [Invitation] = new() { Requests = 10, Window = TimeSpan.FromMinutes(15) },
         [Recovery] = new() { Requests = 20, Window = TimeSpan.FromMinutes(15) },
